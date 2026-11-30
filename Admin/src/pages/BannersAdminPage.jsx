@@ -396,8 +396,8 @@ const BannersAdminPage = () => {
     }
 
     const file = imageFile || fileInputRef.current?.files?.[0];
-    if (!file && !editing) {
-      setUploadError('Please select a banner image file.');
+    if (!file && !imagePreview) {
+      setUploadError('Banner image is required.');
       setSaving(false); setUploadProgress(null); return;
     }
 
@@ -1148,7 +1148,7 @@ const BannersAdminPage = () => {
 
                 {/* Banner Image Upload & Live Dimension Inspector */}
                 <div>
-                  <label className="block text-xs font-semibold text-brand-grey mb-1.5">Banner Image {!editing && '*'}</label>
+                  <label className="block text-xs font-semibold text-brand-grey mb-1.5">Banner Image *</label>
                   <div
                     className={`border-2 border-dashed rounded-lg p-4 text-center transition-colors cursor-pointer ${
                       !dimValidation.isValid
