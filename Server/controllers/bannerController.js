@@ -138,6 +138,26 @@ const getAll = async (req, res) => {
   }
 };
 
+const resequenceBanners = async (type, targetBanner = null, desiredPos = null) => {
+  const list = await Banner.findAll({
+    where: { type },
+    order: [['position', 'ASC'], ['id', 'ASC']],
+  });
+
+  const others = targetBanner ? list.filter(b => b.id !== targetBanner.id) : list;
+  if (targetBanner) {
+    const pos = Math.max(1, Math.min(others.length + 1, parseInt(desiredPos, 10) || (others.length + 1)));
+    others.splice(pos - 1, 0, targetBanner);
+  }
+
+  for (let i = 0; i < others.length; i++) {
+    const nextPos = i + 1;
+    if (others[i].position !== nextPos) {
+      await others[i].update({ position: nextPos });
+    }
+  }
+};
+
 const create = async (req, res) => {
   try {
     const data = prepareBannerData(req.body);
@@ -164,8 +184,27 @@ const create = async (req, res) => {
       }
       data.image = await getUploadedUrl(req.file, 'banners');
     }
+    const existingCount = await Banner.count({ where: { type: data.type } });
+    const maxPos = existingCount + 1;
+    const requestedPos = req.body.position !== undefined && req.body.position !== ''
+      ? parseInt(req.body.position, 10)
+      : maxPos;
+
+    if (isNaN(requestedPos) || requestedPos < 1 || requestedPos > maxPos) {
+      if (req.file) {
+        try { fs.unlinkSync(req.file.path); } catch (e) {}
+      }
+      return res.status(400).json({
+        success: false,
+        message: `Position must be between 1 and ${maxPos}.`,
+      });
+    }
+
+    data.position = requestedPos;
     const banner = await Banner.create(data);
-    res.status(201).json({ success: true, banner: formatBanner(banner, req) });
+    await resequenceBanners(data.type, banner, requestedPos);
+    const fresh = await Banner.findByPk(banner.id);
+    res.status(201).json({ success: true, banner: formatBanner(fresh || banner, req) });
   } catch (err) {
     return handleDBError(err, res, 'banner');
   }
@@ -205,8 +244,34 @@ const update = async (req, res) => {
       await deleteFile(banner.image);
       data.image = await getUploadedUrl(req.file, 'banners');
     }
+    const oldType = banner.type;
+    const { Op } = require('sequelize');
+    const targetTypeCount = await Banner.count({
+      where: { type: data.type, id: { [Op.ne]: banner.id } },
+    });
+    const maxPos = targetTypeCount + 1;
+    const requestedPos = req.body.position !== undefined && req.body.position !== ''
+      ? parseInt(req.body.position, 10)
+      : banner.position;
+
+    if (isNaN(requestedPos) || requestedPos < 1 || requestedPos > maxPos) {
+      if (req.file) {
+        try { fs.unlinkSync(req.file.path); } catch (e) {}
+      }
+      return res.status(400).json({
+        success: false,
+        message: `Position must be between 1 and ${maxPos}.`,
+      });
+    }
+
+    data.position = requestedPos;
     await banner.update(data);
-    res.json({ success: true, banner: formatBanner(banner, req) });
+    await resequenceBanners(data.type, banner, requestedPos);
+    if (oldType !== data.type) {
+      await resequenceBanners(oldType);
+    }
+    const fresh = await Banner.findByPk(banner.id);
+    res.json({ success: true, banner: formatBanner(fresh || banner, req) });
   } catch (err) {
     return handleDBError(err, res, 'banner');
   }
@@ -217,7 +282,9 @@ const remove = async (req, res) => {
     const banner = await Banner.findByPk(req.params.id);
     if (!banner) return res.status(404).json({ success: false, message: 'Banner not found' });
     await deleteFile(banner.image);
+    const oldType = banner.type;
     await banner.destroy();
+    await resequenceBanners(oldType);
     res.json({ success: true, message: 'Banner deleted' });
   } catch (err) {
     return handleDBError(err, res, 'banner');

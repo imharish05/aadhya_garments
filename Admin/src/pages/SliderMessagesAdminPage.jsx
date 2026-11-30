@@ -331,34 +331,15 @@ const SliderMessagesAdminPage = () => {
                     placeholder="e.g. Free shipping on orders above ₹1499 · Use code WELCOME20 for 20% off"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-brand-grey mb-1.5" htmlFor="msg-pos">
-                      Position
-                    </label>
-                    <input
-                      id="msg-pos"
-                      type="number"
-                      value={form.position}
-                      onChange={(e) => setForm((p) => ({ ...p, position: parseInt(e.target.value, 10) || 1 }))}
-                      required
-                      min={1}
-                      className="w-full border border-brand-light bg-white px-3 py-2 text-sm text-brand-text focus:outline-none focus:border-brand-gold transition-colors rounded-lg font-mono"
+                <div className="pt-1">
+                  <label className="flex items-center gap-2 cursor-pointer text-sm text-brand-text select-none" htmlFor="sm-active">
+                    <Switch
+                      id="sm-active"
+                      checked={form.isActive}
+                      onChange={(e) => setForm((p) => ({ ...p, isActive: typeof e === 'boolean' ? e : Boolean(e?.target?.checked) }))}
                     />
-                    <p className="text-[11px] text-brand-grey mt-1">
-                      Existing items at this position will automatically shift down.
-                    </p>
-                  </div>
-                  <div className="flex flex-col justify-start pt-6">
-                    <label className="flex items-center gap-2 cursor-pointer text-sm text-brand-text select-none" htmlFor="sm-active">
-                      <Switch
-                        id="sm-active"
-                        checked={form.isActive}
-                        onChange={(e) => setForm((p) => ({ ...p, isActive: typeof e === 'boolean' ? e : Boolean(e?.target?.checked) }))}
-                      />
-                      <span>Active Message</span>
-                    </label>
-                  </div>
+                    <span>Active Message</span>
+                  </label>
                 </div>
                 <div className="flex gap-3 pt-4 border-t border-brand-light">
                   <button

@@ -221,6 +221,13 @@ const BannersAdminPage = () => {
 
   useEffect(() => { load(); }, []);
 
+  const getMaxPosition = (type, editingBanner = editing) => {
+    const otherCount = banners.filter(
+      x => x.type === type && (!editingBanner || Number(x.id) !== Number(editingBanner.id))
+    ).length;
+    return otherCount + 1;
+  };
+
   const openModal = (b = null) => {
     let defaultType = (activeTab === 'Offers & Countdown' || activeTab === 'Countdown') ? 'COUNTDOWN' : 'HERO';
     setEditing(b);
@@ -237,12 +244,12 @@ const BannersAdminPage = () => {
           type: b.type || 'HERO',
           ctaText: b.ctaText || '',
           ctaLink: b.ctaLink || '',
-          position: b.position !== undefined ? b.position : 1,
+          position: b.position !== undefined ? Math.min(Math.max(1, Number(b.position) || 1), getMaxPosition(b.type || 'HERO', b)) : 1,
           isActive: b.isActive !== false,
           badgeText: b.badgeText || '',
           countdown: b.countdown ? formatDatetimeLocal(b.countdown) : ''
         }
-      : { title: '', subtitle: '', type: defaultType, ctaText: '', ctaLink: '', position: 1, isActive: true, badgeText: '', countdown: '' }
+      : { title: '', subtitle: '', type: defaultType, ctaText: '', ctaLink: '', position: getMaxPosition(defaultType, null), isActive: true, badgeText: '', countdown: '' }
     );
     setModalOpen(true);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -268,7 +275,8 @@ const BannersAdminPage = () => {
   };
 
   const handleTypeChange = (newType) => {
-    setForm(p => ({ ...p, type: newType }));
+    const maxPos = getMaxPosition(newType, editing);
+    setForm(p => ({ ...p, type: newType, position: Math.min(Math.max(1, Number(p.position) || 1), maxPos) }));
     if (imageDims) {
       const val = validateBannerImageDimensions(imageDims, newType, imageFile);
       setDimValidation(val);
@@ -304,6 +312,13 @@ const BannersAdminPage = () => {
     }
 
     // Form validations
+    const maxPos = getMaxPosition(form.type, editing);
+    const posNum = parseInt(form.position, 10);
+    if (isNaN(posNum) || posNum < 1 || posNum > maxPos) {
+      setUploadError(`Position must be between 1 and ${maxPos}.`);
+      setSaving(false); setUploadProgress(null); return;
+    }
+
     if (form.type === 'HERO') {
       if (!form.ctaLink?.trim()) {
         setUploadError('CTA Link is required for Hero banners.');
@@ -1116,14 +1131,18 @@ const BannersAdminPage = () => {
                     <label className="block text-xs font-semibold text-brand-grey mb-1.5" htmlFor="ban-pos">
                       Position Order
                     </label>
-                    <input
+                    <select
                       id="ban-pos"
-                      type="number"
-                      min="1"
                       value={form.position}
                       onChange={e => setForm(p => ({ ...p, position: Number(e.target.value) }))}
-                      className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm"
-                    />
+                      className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold bg-white rounded-sm font-medium text-brand-text"
+                    >
+                      {Array.from({ length: getMaxPosition(form.type, editing) }, (_, idx) => idx + 1).map(pos => (
+                        <option key={pos} value={pos}>
+                          {pos}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
