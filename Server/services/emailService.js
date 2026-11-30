@@ -174,7 +174,7 @@ const sendOtpEmail = async (toEmail, name, otp) => {
                   <td style="background:#FAF9F6;padding:20px 40px;border-top:1px solid #EAEAEA;text-align:center;">
                     <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;line-height:1.6;">
-                      Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.<br/>
+                      &copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.<br/>
                       This is an automated email â€” please do not reply directly.
                     </p>
                   </td>
@@ -263,7 +263,7 @@ const sendFraudOtpEmail = async (toEmail, name, otp) => {
                   <td style="background:#FAF9F6;padding:20px 40px;border-top:1px solid #EAEAEA;text-align:center;">
                     <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;line-height:1.6;">
-                      Â© ${new Date().getFullYear()} Twin A Apparels Security Concierge. All rights reserved.<br/>
+                      &copy; ${new Date().getFullYear()} Twin A Apparels Security Concierge. All rights reserved.<br/>
                       This is an automated security email â€” please do not reply.
                     </p>
                   </td>
@@ -434,7 +434,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
     };
 
     // Currency symbol formatting
-    const currencySymbol = order.currency === 'AED' ? 'AED ' : 'â‚¹';
+    const currencySymbol = order.currency === 'AED' ? 'AED ' : '&#8377;';
 
     // Format items HTML table rows
     let itemsHtml = '';
@@ -687,7 +687,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
                       Need help? Contact us at <a href="mailto:${process.env.EMAIL_USER}" style="color:#C9A24B;text-decoration:underline;font-weight:600;">${process.env.EMAIL_USER}</a>
                     </p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;">
-                      Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.
+                      &copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.
                     </p>
                   </td>
                 </tr>
@@ -935,7 +935,7 @@ const sendRestockAlertEmail = async (toEmail, productName, productSlug, image) =
                     <td style="background-color:#FAF9F6;padding:24px 40px;text-align:center;color:#888888;font-size:11px;line-height:1.6;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                       <p style="margin:0 0 8px;color:#888888;">You received this email because you requested restock notifications for this item.</p>
-                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1075,7 +1075,7 @@ const sendContactEnquiryAdminNotification = async (enquiryData) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels ADMIN CONCIERGE</p>
-                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
 
@@ -1184,7 +1184,7 @@ const sendContactEnquiryCustomerAcknowledgment = async (enquiryData) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
 
@@ -1259,7 +1259,7 @@ const sendMarketingAutomationReport = async ({
 }) => {
   try {
     const transporter = createTransporter();
-    const currencySymbol = currency === 'AED' ? 'AED ' : 'â‚¹';
+    const currencySymbol = currency === 'AED' ? 'AED ' : '&#8377;';
     const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
     const supportEmail = process.env.ADMIN_EMAIL || process.env.EMAIL_USER;
     const cartCheckoutUrl = couponCode ? `${clientUrl}/cart?discount=${couponCode}` : `${clientUrl}/cart`;
@@ -1380,7 +1380,7 @@ const sendMarketingAutomationReport = async ({
       }
 
       const productRows = recentProducts.map(p => {
-        const pCurrency = p.currency === 'AED' ? 'AED ' : 'â‚¹';
+        const pCurrency = p.currency === 'AED' ? 'AED ' : '&#8377;';
         const pPrice = parseFloat(p.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
         return `
           <tr>
@@ -1495,7 +1495,7 @@ const sendMarketingAutomationReport = async ({
                   <tr>
                     <td style="background-color:#161616;padding:20px 40px;text-align:center;color:#888888;font-size:11px;line-height:1.6;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#888888;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#888888;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1575,7 +1575,7 @@ const sendMarketingAutomationReport = async ({
                   <tr>
                     <td style="background-color:#0F172A;padding:20px 40px;text-align:center;color:#94A3B8;font-size:11px;line-height:1.6;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#64748B;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#64748B;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1683,7 +1683,7 @@ const sendMarketingAutomationReport = async ({
                   <tr>
                     <td style="background-color:#111827;padding:20px 40px;text-align:center;color:#9CA3AF;font-size:11px;line-height:1.6;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1768,7 +1768,7 @@ const sendWelcomeEmail = async (toEmail, name) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;line-height:1.6;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1841,7 +1841,7 @@ const sendPasswordChangedEmail = async (toEmail, name) => {
                   <tr>
                     <td style="background:#FAF9F6;padding:20px 40px;border-top:1px solid #EAEAEA;text-align:center;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels SECURITY</p>
-                      <p style="margin:0;font-size:11px;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;font-size:11px;color:#9CA3AF;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1931,7 +1931,7 @@ const sendLowStockAdminAlert = async (lowStockItems = []) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;font-size:12px;">Twin A Apparels INVENTORY</p>
-                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>

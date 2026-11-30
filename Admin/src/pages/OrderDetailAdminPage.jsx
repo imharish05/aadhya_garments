@@ -628,7 +628,7 @@ const OrderDetailAdminPage = () => {
                   className="border border-neutral-300 rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer focus:outline-none focus:border-brand-gold bg-white"
                   title="Direct Status Selection"
                 >
-                  {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED','REFUNDED'].map(s => (
+                  {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].map(s => (
                     <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
                   ))}
                 </select>
@@ -1126,7 +1126,7 @@ const OrderDetailAdminPage = () => {
                       onChange={(e) => handleStatusUpdate(e.target.value)}
                       className={`w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer focus:outline-none focus:border-brand-gold bg-white ${STATUS_COLORS[order.status] || ''}`}
                     >
-                      {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED','REFUNDED'].map(s => (
+                      {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].map(s => (
                         <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
                       ))}
                     </select>

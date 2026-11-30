@@ -91,7 +91,7 @@ const WishlistPage = () => {
         <div className="bg-white p-16 text-center rounded-lg">
           <Heart size={48} className="text-brand-gold/40 mx-auto mb-4 animate-pulse" strokeWidth={1} />
           <StaggeredText as="p" text="Your Wishlist is Empty" segmentBy="chars" startDelay={0.1} className="font-playfair text-xl text-brand-text mb-2" />
-          <StaggeredText as="p" text="Explore our collections and save your favorite products, apparel, and lifestyle curations here." segmentBy="words" blur={false} duration={0.4} startDelay={0.25} className="text-brand-grey text-xs md:text-sm mb-6 max-w-sm mx-auto">
+          <StaggeredText as="p" text="Explore your collections here." segmentBy="words" blur={false} duration={0.4} startDelay={0.25} className="text-brand-grey text-xs md:text-sm mb-6 max-w-sm mx-auto">
 
           </StaggeredText>
           <Link to="/products" className="btn-primary inline-block" id="wishlist-empty-shop">Explore Products</Link>

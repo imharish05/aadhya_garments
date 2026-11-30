@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { motion, useInView, AnimatePresence } from 'framer-motion';
+import { motion, useInView, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Play, Star, ArrowRight, Clock, Sparkles, Volume2, Compass, Eye, Plus, X } from 'lucide-react';
 import { fetchProducts, fetchNewArrivals, fetchBestSellers } from '../redux/slices/productsSlice';
 import { fetchCategories } from '../redux/slices/categoriesSlice';
@@ -14,7 +14,7 @@ import OfferCountdownCarousel from '../components/OfferCountdownCarousel';
 import CategoryGridExpand from '../components/CategoryGridExpand';
 import NewArrivalsSection from '../components/NewArrivalsSection';
 import SectionHeading from '../components/SectionHeading';
-import { SplitTextReveal, FadeUp, EyebrowReveal, StaggeredText } from '../components/animations';
+import { SplitTextReveal, FadeUp, EyebrowReveal, StaggeredText, ButtonReveal } from '../components/animations';
 import Footer from '../components/Footer';
 import OurPromise from '../components/OurPromise';
 import AboutTeaser from '../components/AboutTeaser';
@@ -361,7 +361,13 @@ const HomePage = () => {
             {isCarouselLoading ? (
               <ProductGridSkeleton count={4} layout="carousel" />
             ) : (
-              <div className="relative group/carousel px-4">
+              <motion.div
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                className="relative group/carousel px-4"
+              >
                 {/* Left Arrow Button */}
                 {showCarouselLeftArrow && (
                   <button
@@ -401,22 +407,24 @@ const HomePage = () => {
                     <ChevronRight size={20} />
                   </button>
                 )}
-              </div>
+              </motion.div>
             )}
 
             {/* Centered VIEW ALL button at the bottom */}
             {!isCarouselLoading && productsToRender.length > 0 && (
               <div className="flex justify-center mt-5">
-                <Link
-                  to="/products?bestSeller=true"
-                  className="group inline-flex items-center gap-3 rounded-full bg-neutral-950 pl-7 pr-2 py-2 font-montserrat text-xs sm:text-sm font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:bg-brand-gold hover:text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold shadow-sm"
-                  id="carousel-view-all-btn"
-                >
-                  <span className="group-hover:text-black transition-colors">View All Best Sellers</span>
-                  <span className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-300 group-hover:bg-black/10 group-hover:text-black group-hover:translate-x-1">
-                    <ArrowRight size={16} />
-                  </span>
-                </Link>
+                <ButtonReveal delay={0.2}>
+                  <Link
+                    to="/products?bestSeller=true"
+                    className="group inline-flex items-center gap-3 rounded-full bg-neutral-950 pl-7 pr-2 py-2 font-montserrat text-xs sm:text-sm font-semibold uppercase tracking-[0.16em] text-white transition-all duration-300 hover:bg-brand-gold hover:text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold shadow-sm"
+                    id="carousel-view-all-btn"
+                  >
+                    <span className="group-hover:text-black transition-colors">View All Best Sellers</span>
+                    <span className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/15 text-white transition-all duration-300 group-hover:bg-black/10 group-hover:text-black group-hover:translate-x-1">
+                      <ArrowRight size={16} />
+                    </span>
+                  </Link>
+                </ButtonReveal>
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { StaggeredText } from "./animations";
 import SectionHeading from "./SectionHeading";
 
@@ -38,6 +38,7 @@ const Chevron = ({ flip = false }) => (
 export default function CategoryGridExpand({ categories = [], allHref = "/products" }) {
   const trackRef = useRef(null);
   const reduceMotion = useReducedMotion();
+  const isInView = useInView(trackRef, { once: true, amount: 0.15 });
 
   const scrollByCards = (dir) => {
     const el = trackRef.current;
@@ -98,27 +99,18 @@ export default function CategoryGridExpand({ categories = [], allHref = "/produc
             className={`relative flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth px-1 -mx-1 py-1 ${categories.length <= 3 ? "md:justify-center" : ""}`}
             style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
           >
-            {categories.map((cat, idx) => {
-              const centerOffset = idx - Math.min(categories.length - 1, 2) / 2;
-              const initialRotate = Math.max(-6, Math.min(6, centerOffset * 3.5));
-              const initialX = -centerOffset * 28;
-              return (
-                <motion.div
-                  key={cat.id}
-                  initial={
-                    reduceMotion
-                      ? false
-                      : { opacity: 0, y: 36, x: initialX, rotate: initialRotate, scale: 0.9 }
-                  }
-                  whileInView={{ opacity: 1, y: 0, x: 0, rotate: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{
-                    duration: 0.75,
-                    delay: reduceMotion ? 0 : Math.min(idx, 5) * 0.07,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  className="w-[36vw] min-w-[125px] max-w-[155px] sm:w-[32vw] md:w-[calc((100%-24px)/3)] md:max-w-none shrink-0 snap-start"
-                >
+            {categories.map((cat, idx) => (
+              <motion.div
+                key={cat.id}
+                initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.97 }}
+                animate={isInView || reduceMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 24, scale: 0.97 }}
+                transition={{
+                  duration: 0.55,
+                  delay: reduceMotion ? 0 : Math.min(idx, 5) * 0.06,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="w-[36vw] min-w-[125px] max-w-[155px] sm:w-[32vw] md:w-[calc((100%-24px)/3)] md:max-w-none shrink-0 snap-start"
+              >
                   <Link
                     to={cat.href}
                     aria-label={cat.name}
@@ -149,8 +141,7 @@ export default function CategoryGridExpand({ categories = [], allHref = "/produc
                     </div>
                   </Link>
                 </motion.div>
-              );
-            })}
+            ))}
           </div>
         </div>
 

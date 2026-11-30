@@ -12,24 +12,14 @@ export const COUNTRIES = [
     maxLength: 10,
     hint: '10 digits starting with 6–9',
   },
-  {
-    code: 'AE',
-    dialCode: '+971',
-    name: 'United Arab Emirates',
-    flag: '🇦🇪',
-    placeholder: '50 123 4567',
-    maxLength: 9,
-    hint: '9 digits starting with 5',
-  },
 ];
 
 /**
- * Reusable PhoneInput component strictly supporting India (+91) and UAE/Dubai (+971).
+ * Reusable PhoneInput component strictly supporting India (+91).
  * Features:
- * - Country dropdown (only IN & AE)
  * - Digits-only restriction on input & paste
  * - Dynamic validation & max length
- * - Automatic conversion & output in international format (+91XXXXXXXXXX / +971XXXXXXXXX)
+ * - Automatic conversion & output in international format (+91XXXXXXXXXX)
  * - Direct inline error rendering
  */
 const PhoneInput = ({
@@ -44,7 +34,7 @@ const PhoneInput = ({
   error: externalError,
   showError = true,
   defaultCountry = 'IN',
-  allowedCountries = ['IN', 'AE'],
+  allowedCountries = ['IN'],
   className = '',
   inputClassName = '',
 }) => {

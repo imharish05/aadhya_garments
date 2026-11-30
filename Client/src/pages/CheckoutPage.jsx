@@ -226,6 +226,8 @@ const CheckoutPage = () => {
     } catch {}
     return true;
   });
+  const [saveThisAddress, setSaveThisAddress] = useState(true);
+  const lastSavedAddressKeyRef = useRef('');
 
   const [address, setAddress] = useState(() => {
     try {
@@ -373,36 +375,43 @@ const CheckoutPage = () => {
   const [selectedCourier, setSelectedCourier] = useState(null);
   const [courierModalOpen, setCourierModalOpen] = useState(false);
   const [loadingCouriers, setLoadingCouriers] = useState(false);
+  const lastCheckedPincodeRef = useRef('');
   const activePincode = (deliverySameAsBilling ? billingAddress.pincode : address.pincode || '').toString().trim();
 
   useEffect(() => {
-    if (!activePincode || activePincode.length < 3) {
+    if (!activePincode || activePincode.length !== 6) {
+      lastCheckedPincodeRef.current = '';
       setPincodeZoneData(null);
       setShiprocketCouriers([]);
       setSelectedCourier(null);
       return;
     }
 
+    if (lastCheckedPincodeRef.current === activePincode) {
+      return;
+    }
+
     const timer = setTimeout(async () => {
       setPincodeZoneData(null);
-
-      // Fetch live Shiprocket courier serviceability (Lowest price default)
-      if (activePincode.length === 6) {
-        setLoadingCouriers(true);
-        try {
-          const srRes = await api.get(`/orders/courier-serviceability?pincode=${activePincode}&declaredValue=${subtotal || 498}`);
-          if (srRes.data && srRes.data.success && Array.isArray(srRes.data.couriers) && srRes.data.couriers.length > 0) {
-            setShiprocketCouriers(srRes.data.couriers);
-            // Default to the lowest price courier (Less amount!)
-            setSelectedCourier(srRes.data.recommendedCourier || srRes.data.couriers[0]);
-          }
-        } catch (e) {
-          console.log('Shiprocket couriers check note:', e.message);
-        } finally {
-          setLoadingCouriers(false);
+      setLoadingCouriers(true);
+      lastCheckedPincodeRef.current = activePincode;
+      try {
+        const srRes = await api.get(`/orders/courier-serviceability?pincode=${activePincode}&declaredValue=${subtotal || 498}`);
+        if (srRes.data && srRes.data.success && Array.isArray(srRes.data.couriers) && srRes.data.couriers.length > 0) {
+          setShiprocketCouriers(srRes.data.couriers);
+          // Default to the lowest price courier (Less amount!)
+          setSelectedCourier(srRes.data.recommendedCourier || srRes.data.couriers[0]);
+        } else {
+          setShiprocketCouriers([]);
+          setSelectedCourier(null);
         }
+      } catch (e) {
+        console.log('Shiprocket couriers check note:', e.message);
+        lastCheckedPincodeRef.current = '';
+      } finally {
+        setLoadingCouriers(false);
       }
-    }, 350);
+    }, 600);
 
     return () => clearTimeout(timer);
   }, [activePincode]);
@@ -1378,8 +1387,20 @@ const CheckoutPage = () => {
                     )}
                   </AnimatePresence>
 
-                  {/* ── BILLING ADDRESS SECTION (SAME EXACT FIELDS) ── */}
-                  <div className="pt-2">
+                  {/* ── SAVE THIS ADDRESS + BILLING ADDRESS SECTION ── */}
+                  <div className="pt-2 space-y-2.5">
+                    {showBillingInputs && (
+                      <label htmlFor="save-this-address" className="flex items-center gap-2.5 cursor-pointer select-none text-xs sm:text-sm font-semibold text-neutral-800">
+                        <input
+                          id="save-this-address"
+                          type="checkbox"
+                          checked={saveThisAddress}
+                          onChange={e => setSaveThisAddress(e.target.checked)}
+                          className="w-4 h-4 accent-[#BEA266] rounded cursor-pointer"
+                        />
+                        Save this address for future orders
+                      </label>
+                    )}
                     <label htmlFor="same-delivery" className="flex items-center gap-2.5 cursor-pointer select-none text-xs sm:text-sm font-semibold text-neutral-800">
                       <input
                         id="same-delivery"
@@ -1678,8 +1699,6 @@ const CheckoutPage = () => {
                           if (createAccount && newPassword && newPassword.length >= 6) {
                             try {
                               await handleRegister();
-                              if (validateStep1()) setStep(2);
-                              return;
                             } catch {
                               return;
                             }
@@ -1689,7 +1708,31 @@ const CheckoutPage = () => {
                             return;
                           }
                         }
-                        if (validateStep1()) setStep(2);
+                        if (!validateStep1()) return;
+
+                        const addrKey = `${billingAddress.flatHouse}|${billingAddress.pincode}|${billingAddress.phone}`;
+                        if (saveThisAddress && showBillingInputs && lastSavedAddressKeyRef.current !== addrKey) {
+                          try {
+                            await api.post('/customers/addresses', {
+                              label: 'Home',
+                              name: billingAddress.fullName,
+                              phone: billingAddress.phone,
+                              email: billingAddress.email,
+                              address: billingAddress.flatHouse,
+                              landmark: billingAddress.landmark || '',
+                              city: billingAddress.city,
+                              state: billingAddress.state,
+                              pincode: billingAddress.pincode,
+                              country: billingAddress.country || 'India',
+                              isDefault: !billingMode.hasSaved,
+                            });
+                            lastSavedAddressKeyRef.current = addrKey;
+                            window.dispatchEvent(new Event('saved-addresses-changed'));
+                          } catch {
+                            // Do not block checkout if saving fails
+                          }
+                        }
+                        setStep(2);
                       }}
                       disabled={geoBlocked}
                       className="w-full py-3.5 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.99]"
@@ -2021,7 +2064,15 @@ const CheckoutPage = () => {
                     )}
                   </div>
                   <span>
-                    {shipping === 0 ? (
+                    {loadingCouriers ? (
+                      <span className="text-xs text-neutral-500 italic">Calculating...</span>
+                    ) : !activePincode || activePincode.length < 6 ? (
+                      <span className="text-xs text-neutral-500 font-medium">Enter pincode</span>
+                    ) : shippingStatus === 'NOT_DELIVERABLE' ? (
+                      <span className="text-xs font-semibold text-red-600">Not deliverable</span>
+                    ) : shippingStatus === 'PENDING' ? (
+                      <span className="text-xs text-neutral-500 font-medium">Calculated at pincode</span>
+                    ) : shipping === 0 ? (
                       <span className="font-bold text-emerald-700 uppercase text-xs">FREE</span>
                     ) : (
                       <span className="font-semibold text-neutral-900 tabular-nums">{fmt(shipping)}</span>

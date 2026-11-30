@@ -332,7 +332,7 @@ const ProfilePage = () => {
               </span>
             </div>
             <p className="font-semibold text-sm text-neutral-900 break-all">{display.email}</p>
-            <p className="text-[11px] text-neutral-400 mt-1">Primary communication email</p>
+            {/* <p className="text-[11px] text-neutral-400 mt-1">Primary communication email</p> */}
           </div>
 
           {/* Phone Number */}
@@ -359,10 +359,10 @@ const ProfilePage = () => {
           <div className="bg-neutral-50/70 rounded-xl p-3.5 sm:p-4 border border-neutral-200/60">
             <div className="flex items-center gap-2 text-neutral-500 text-xs font-medium mb-1.5">
               <Calendar size={14} className="text-[#C9A24B] shrink-0" />
-              <span>Membership Date</span>
+              <span>Joined Date</span>
             </div>
             <p className="font-semibold text-sm text-neutral-900">{display.memberSince}</p>
-            <p className="text-[11px] text-neutral-400 mt-1">Twin A Apparels client registry</p>
+            {/* <p className="text-[11px] text-neutral-400 mt-1">Twin A Apparels client registry</p> */}
           </div>
         </div>
       </div>

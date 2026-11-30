@@ -18,7 +18,7 @@ const fmt = (v, currency = 'INR') => {
   return currencyJs(v || 0, { symbol: sym, precision: isAed ? 2 : 0 }).format();
 };
 
-const STATUS_TABS = ['All', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
+const STATUS_TABS = ['All', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
 const STATUS_LABELS = {
   All: 'All',
   PENDING: 'New Orders',
@@ -222,7 +222,7 @@ const OrdersAdminPage = () => {
                         id={`status-${order.id}`}
                         aria-label="Order status"
                       >
-                        {['PENDING','CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED','REFUNDED'].map(s => (
+                        {['PENDING','CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].map(s => (
                           <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
                         ))}
                       </select>

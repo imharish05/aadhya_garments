@@ -42,6 +42,9 @@ const AccountLayout = () => {
     }
   }, [pathname, isAuthenticated, dispatch]);
 
+  const { items: wishlistItems } = useSelector(s => s.wishlist);
+  const { items: ordersItems } = useSelector(s => s.orders);
+
   // ── Auth form state ─────────────────────────────────────────────────────────
   const [view, setView]             = useState(VIEW_LOGIN);
   const [showPassword, setShowPw]   = useState(false);
@@ -650,8 +653,6 @@ const AccountLayout = () => {
   }
 
   // ── Authenticated layout ────────────────────────────────────────────────────
-  const { items: wishlistItems } = useSelector(s => s.wishlist);
-  const { items: ordersItems } = useSelector(s => s.orders);
   const wishlistCount = (wishlistItems || []).length;
   const ordersCount = (ordersItems || []).length;
   const isProfilePage = location.pathname === '/account' || location.pathname === '/account/';

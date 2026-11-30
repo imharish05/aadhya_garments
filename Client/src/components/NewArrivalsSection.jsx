@@ -110,30 +110,6 @@ export const NewArrivalsSection = () => {
                 </span>
               </Link>
             </ButtonReveal>
-
-            {/* Arrows: only when more cards than fit */}
-            {showArrows && (
-              <div className="hidden lg:flex items-center gap-1.5 mt-auto pt-8">
-                <button
-                  type="button"
-                  onClick={() => scrollSlider('left')}
-                  disabled={!canScrollLeft}
-                  className={arrowBtn(canScrollLeft)}
-                  aria-label="Previous products"
-                >
-                  <ChevronLeft size={15} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollSlider('right')}
-                  disabled={!canScrollRight}
-                  className={arrowBtn(canScrollRight)}
-                  aria-label="Next products"
-                >
-                  <ChevronRight size={15} />
-                </button>
-              </div>
-            )}
           </div>
 
           {/* ── RIGHT: ProductCard row ── */}
@@ -142,8 +118,19 @@ export const NewArrivalsSection = () => {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-9 min-w-0"
+            className="lg:col-span-9 min-w-0 relative"
           >
+            {canScrollLeft && (
+              <button
+                type="button"
+                onClick={() => scrollSlider('left')}
+                className="hidden sm:flex absolute -left-4 lg:-left-5 top-1/2 -translate-y-1/2 z-10 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border border-neutral-200 hover:bg-brand-gold hover:border-brand-gold text-neutral-800 hover:text-black items-center justify-center active:scale-95 transition-all shadow-md cursor-pointer"
+                aria-label="Previous products"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            )}
+
             <div
               ref={sliderRef}
               className="flex gap-2.5 sm:gap-4 overflow-x-auto scrollbar-none scroll-smooth snap-x snap-mandatory"
@@ -157,6 +144,17 @@ export const NewArrivalsSection = () => {
                 </div>
               ))}
             </div>
+
+            {canScrollRight && (
+              <button
+                type="button"
+                onClick={() => scrollSlider('right')}
+                className="hidden sm:flex absolute -right-4 lg:-right-5 top-1/2 -translate-y-1/2 z-10 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border border-neutral-200 hover:bg-brand-gold hover:border-brand-gold text-neutral-800 hover:text-black items-center justify-center active:scale-95 transition-all shadow-md cursor-pointer"
+                aria-label="Next products"
+              >
+                <ChevronRight size={18} />
+              </button>
+            )}
           </motion.div>
 
         </div>

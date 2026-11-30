@@ -50,6 +50,16 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const forceAdminLogout = () => {
+  localStorage.removeItem('bb_admin_token');
+  localStorage.removeItem('bb_admin_refresh_token');
+  const storeInstance = getStore();
+  storeInstance?.dispatch(logout());
+  if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    window.location.replace('/login');
+  }
+};
+
 api.interceptors.response.use(
   r => r,
   async err => {
@@ -65,15 +75,17 @@ api.interceptors.response.use(
       return Promise.reject(err);
     }
 
-    if (err.response?.status === 401 && !originalRequest._retry) {
+    if (err.response?.status === 401) {
+      if (originalRequest._retry) {
+        forceAdminLogout();
+        return Promise.reject(err);
+      }
+
       const refreshToken = localStorage.getItem('bb_admin_refresh_token');
       if (!refreshToken) {
         isRefreshing = false;
         processQueue(err, null);
-        localStorage.removeItem('bb_admin_token');
-        localStorage.removeItem('bb_admin_refresh_token');
-        const storeInstance = getStore();
-        storeInstance?.dispatch(logout());
+        forceAdminLogout();
         return Promise.reject(err);
       }
 
@@ -109,12 +121,7 @@ api.interceptors.response.use(
       } catch (refreshErr) {
         processQueue(refreshErr, null);
         isRefreshing = false;
-        
-        localStorage.removeItem('bb_admin_token');
-        localStorage.removeItem('bb_admin_refresh_token');
-        const storeInstance = getStore();
-        storeInstance?.dispatch(logout());
-        
+        forceAdminLogout();
         return Promise.reject(refreshErr);
       }
     }
