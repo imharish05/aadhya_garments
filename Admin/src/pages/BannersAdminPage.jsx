@@ -576,7 +576,7 @@ const BannersAdminPage = () => {
       fd.append('ctaText', aboutForm.ctaText || 'Discover Our Heritage');
       fd.append('ctaLink', aboutForm.ctaLink || '/about');
       fd.append('isActive', 'true');
-      fd.append('position', '0');
+      fd.append('position', '1');
 
       if (aboutImageFile) {
         fd.append('image', aboutImageFile);

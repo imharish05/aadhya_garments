@@ -184,25 +184,35 @@ const create = async (req, res) => {
       }
       data.image = await getUploadedUrl(req.file, 'banners');
     }
-    const existingCount = await Banner.count({ where: { type: data.type } });
-    const maxPos = existingCount + 1;
-    const requestedPos = req.body.position !== undefined && req.body.position !== ''
+    const isOrderedCarousel = data.type === 'HERO' || data.type === 'COUNTDOWN';
+    let requestedPos = req.body.position !== undefined && req.body.position !== ''
       ? parseInt(req.body.position, 10)
-      : maxPos;
+      : 1;
 
-    if (isNaN(requestedPos) || requestedPos < 1 || requestedPos > maxPos) {
-      if (req.file) {
-        try { fs.unlinkSync(req.file.path); } catch (e) {}
+    if (isOrderedCarousel) {
+      const existingCount = await Banner.count({ where: { type: data.type } });
+      const maxPos = existingCount + 1;
+      if (req.body.position === undefined || req.body.position === '') {
+        requestedPos = maxPos;
       }
-      return res.status(400).json({
-        success: false,
-        message: `Position must be between 1 and ${maxPos}.`,
-      });
+      if (isNaN(requestedPos) || requestedPos < 1 || requestedPos > maxPos) {
+        if (req.file) {
+          try { fs.unlinkSync(req.file.path); } catch (e) {}
+        }
+        return res.status(400).json({
+          success: false,
+          message: `Position must be between 1 and ${maxPos}.`,
+        });
+      }
+      data.position = requestedPos;
+    } else {
+      data.position = isNaN(requestedPos) ? 0 : requestedPos;
     }
 
-    data.position = requestedPos;
     const banner = await Banner.create(data);
-    await resequenceBanners(data.type, banner, requestedPos);
+    if (isOrderedCarousel) {
+      await resequenceBanners(data.type, banner, requestedPos);
+    }
     const fresh = await Banner.findByPk(banner.id);
     res.status(201).json({ success: true, banner: formatBanner(fresh || banner, req) });
   } catch (err) {
@@ -245,29 +255,36 @@ const update = async (req, res) => {
       data.image = await getUploadedUrl(req.file, 'banners');
     }
     const oldType = banner.type;
-    const { Op } = require('sequelize');
-    const targetTypeCount = await Banner.count({
-      where: { type: data.type, id: { [Op.ne]: banner.id } },
-    });
-    const maxPos = targetTypeCount + 1;
-    const requestedPos = req.body.position !== undefined && req.body.position !== ''
+    const isOrderedCarousel = data.type === 'HERO' || data.type === 'COUNTDOWN';
+    let requestedPos = req.body.position !== undefined && req.body.position !== ''
       ? parseInt(req.body.position, 10)
       : banner.position;
 
-    if (isNaN(requestedPos) || requestedPos < 1 || requestedPos > maxPos) {
-      if (req.file) {
-        try { fs.unlinkSync(req.file.path); } catch (e) {}
-      }
-      return res.status(400).json({
-        success: false,
-        message: `Position must be between 1 and ${maxPos}.`,
+    if (isOrderedCarousel) {
+      const { Op } = require('sequelize');
+      const targetTypeCount = await Banner.count({
+        where: { type: data.type, id: { [Op.ne]: banner.id } },
       });
+      const maxPos = targetTypeCount + 1;
+      if (isNaN(requestedPos) || requestedPos < 1 || requestedPos > maxPos) {
+        if (req.file) {
+          try { fs.unlinkSync(req.file.path); } catch (e) {}
+        }
+        return res.status(400).json({
+          success: false,
+          message: `Position must be between 1 and ${maxPos}.`,
+        });
+      }
+      data.position = requestedPos;
+    } else {
+      data.position = isNaN(requestedPos) ? 0 : requestedPos;
     }
 
-    data.position = requestedPos;
     await banner.update(data);
-    await resequenceBanners(data.type, banner, requestedPos);
-    if (oldType !== data.type) {
+    if (isOrderedCarousel) {
+      await resequenceBanners(data.type, banner, requestedPos);
+    }
+    if (oldType !== data.type && (oldType === 'HERO' || oldType === 'COUNTDOWN')) {
       await resequenceBanners(oldType);
     }
     const fresh = await Banner.findByPk(banner.id);
