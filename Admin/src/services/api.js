@@ -3,13 +3,10 @@ import axios from 'axios';
 import { logout, updateAccessToken } from '../redux/slices/authSlice';
 
 let store;
-const getStore = async () => {
-  if (!store) {
-    const module = await import('../redux/store');
-    store = module.default;
-  }
-  return store;
+export const injectStore = (_store) => {
+  store = _store;
 };
+const getStore = () => store;
 
 // Queue for holding requests while refreshing access token
 let isRefreshing = false;
@@ -75,8 +72,8 @@ api.interceptors.response.use(
         processQueue(err, null);
         localStorage.removeItem('bb_admin_token');
         localStorage.removeItem('bb_admin_refresh_token');
-        const storeInstance = await getStore();
-        storeInstance.dispatch(logout());
+        const storeInstance = getStore();
+        storeInstance?.dispatch(logout());
         return Promise.reject(err);
       }
 
@@ -100,8 +97,8 @@ api.interceptors.response.use(
         const newToken = res.data.token;
 
         localStorage.setItem('bb_admin_token', newToken);
-        const storeInstance = await getStore();
-        storeInstance.dispatch(updateAccessToken(newToken));
+        const storeInstance = getStore();
+        storeInstance?.dispatch(updateAccessToken(newToken));
 
         api.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
@@ -115,8 +112,8 @@ api.interceptors.response.use(
         
         localStorage.removeItem('bb_admin_token');
         localStorage.removeItem('bb_admin_refresh_token');
-        const storeInstance = await getStore();
-        storeInstance.dispatch(logout());
+        const storeInstance = getStore();
+        storeInstance?.dispatch(logout());
         
         return Promise.reject(refreshErr);
       }

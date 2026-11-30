@@ -17,8 +17,7 @@ const POLICIES = [
   { to: '/privacy', label: 'Privacy' },
   { to: '/terms', label: 'Terms' },
   { to: '/shipping', label: 'Shipping' },
-  { to: '/returns', label: 'Returns' },
-  { to: '/cancellation', label: 'Cancellation' },
+  { to: '/cancellation-policy', label: 'Cancellation & Refund' },
 ];
 
 const CARD_THEMES = [

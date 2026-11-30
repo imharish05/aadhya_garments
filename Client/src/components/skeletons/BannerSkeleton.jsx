@@ -7,7 +7,7 @@ import Skeleton from './Skeleton';
 export const HeroBannerSkeleton = ({ className = '' }) => {
   return (
     <section
-      className={`relative w-full h-[52vw] min-h-[320px] max-h-[750px] lg:max-h-[85vh] overflow-hidden bg-neutral-900 border-b border-neutral-800 ${className}`}
+      className={`relative w-full h-[56vw] min-h-[240px] md:h-[calc(100vh-var(--header-h))] md:h-[calc(100svh-var(--header-h))] md:min-h-[420px] overflow-hidden bg-neutral-900 border-b border-neutral-800 ${className}`}
       aria-label="Loading banner"
     >
       {/* Background dark shimmer */}

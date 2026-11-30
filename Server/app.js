@@ -64,17 +64,12 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
 
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth',       require('./routes/authRoutes'));
-try {
-  app.use('/mob-api', require('./mob-api'));
-  app.use('/api/mob', require('./mob-api'));
-} catch (e) {
-  // Mobile API unmounted if directory not present
-}
 app.use('/api/products',   require('./routes/productRoutes'));
 app.use('/api/variants',   require('./routes/variantRoutes'));
 app.use('/api/categories', require('./routes/categoryRoutes'));
 app.use('/api/subcategories', require('./routes/subCategoryRoutes'));
 app.use('/api/orders',     require('./routes/orderRoutes'));
+app.post('/api/shiprocket/webhook', require('./controllers/orderController').handleShiprocketWebhook);
 app.use('/api/cart',       require('./routes/cartRoutes'));
 app.use('/api/stock-status', require('./routes/stockRoutes'));
 app.use('/api/payments',     require('./routes/paymentRoutes'));
@@ -87,7 +82,6 @@ app.use('/api/coupons',     require('./routes/couponRoutes'));
 app.use('/api/site-settings', require('./routes/siteSettingRoutes'));
 app.use('/api/settings', require('./routes/siteSettingRoutes'));
 app.use('/api/reviews',       require('./routes/reviewRoutes'));
-app.use('/api/returns',       require('./routes/returnRoutes'));
 app.use('/api/contact-enquiries', require('./routes/contactEnquiryRoutes'));
 app.use('/api/currency',          require('./routes/currencyRoutes'));
 app.use('/api/roles',             require('./routes/roleRoutes'));

@@ -4,7 +4,7 @@ const { v4: uuidv4 } = require('uuid');
 const {
   Role, AdminUser, Category, Product, ProductVariant,
   Banner, Customer, Order, OrderItem,
-  Cart, CartItem, Coupon, Wishlist, MarketingMessage, SiteSetting, ReturnRequest
+  Cart, CartItem, Coupon, Wishlist, MarketingMessage, SiteSetting
 } = require('../models');
 
 const isTableEmpty = async (Model) => {
@@ -89,7 +89,11 @@ const seedAll = async () => {
         shortDescription: 'Hand-embroidered pure silk kaftan with gold zari borders.',
         images: ['https://images.unsplash.com/photo-1618932260643-eee4a2f652a6?w=600', 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?w=600', 'https://images.unsplash.com/photo-1583391733956-6c78276477e2?w=600'],
         tags: ['festive', 'silk', 'kaftan', 'party-wear'],
-        attributes: { fabric: 'Pure Silk', occasion: 'Festive', sizes: ['S', 'M', 'L', 'XL', 'XXL'] }
+        attributes: { fabric: 'Pure Silk', occasion: 'Festive', sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
+        shippingWeight: 0.50,
+        shippingLength: 60.00,
+        shippingWidth: 40.00,
+        shippingBreadth: 5.00
       },
       {
         name: 'Rose Gold Lehenga Set',
@@ -107,7 +111,11 @@ const seedAll = async () => {
         shortDescription: 'Micro-sequin rose gold lehenga for weddings and receptions.',
         images: ['https://images.unsplash.com/photo-1583391733956-6c78276477e2?w=600', 'https://images.unsplash.com/photo-1594552072238-b8a33785b6cd?w=600', 'https://images.unsplash.com/photo-1619679640967-4a1b13498acf?w=600'],
         tags: ['lehenga', 'wedding', 'bridal', 'rose-gold'],
-        attributes: { fabric: 'Georgette + Tissue', occasion: 'Wedding', sizes: ['S', 'M', 'L', 'XL'] }
+        attributes: { fabric: 'Georgette + Tissue', occasion: 'Wedding', sizes: ['S', 'M', 'L', 'XL'] },
+        shippingWeight: 1.20,
+        shippingLength: 70.00,
+        shippingWidth: 50.00,
+        shippingBreadth: 8.00
       },
       {
         name: 'Midnight Navy Anarkali',
@@ -124,7 +132,11 @@ const seedAll = async () => {
         shortDescription: 'Chanderi silk Anarkali with silver threadwork. Floor-length grace.',
         images: ['https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?w=600', 'https://images.unsplash.com/photo-1583391733956-6c78276477e2?w=600', 'https://images.unsplash.com/photo-1594552072238-b8a33785b6cd?w=600'],
         tags: ['anarkali', 'festive', 'navy', 'chanderi'],
-        attributes: { fabric: 'Chanderi Silk', occasion: 'Festive', sizes: ['S', 'M', 'L', 'XL', 'XXL'] }
+        attributes: { fabric: 'Chanderi Silk', occasion: 'Festive', sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
+        shippingWeight: 0.80,
+        shippingLength: 65.00,
+        shippingWidth: 45.00,
+        shippingBreadth: 6.00
       },
       {
         name: 'Scarlet Velvet Gown',
@@ -141,7 +153,11 @@ const seedAll = async () => {
         shortDescription: 'Floor-length scarlet velvet gown with sweetheart neckline.',
         images: ['https://images.unsplash.com/photo-1566174053879-31528523f8ae?w=600', 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=600', 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600'],
         tags: ['gown', 'velvet', 'evening', 'party-wear'],
-        attributes: { fabric: 'Italian Velvet', occasion: 'Gala', sizes: ['XS', 'S', 'M', 'L', 'XL'] }
+        attributes: { fabric: 'Italian Velvet', occasion: 'Gala', sizes: ['XS', 'S', 'M', 'L', 'XL'] },
+        shippingWeight: 1.10,
+        shippingLength: 65.00,
+        shippingWidth: 45.00,
+        shippingBreadth: 7.00
       },
       {
         name: 'Saffron Banarasi Silk Saree',
@@ -159,7 +175,11 @@ const seedAll = async () => {
         shortDescription: 'Handloom Banarasi pure silk saree in saffron, zari brocade.',
         images: ['https://images.unsplash.com/photo-1596783074918-c84cb06531ca?w=600', 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=600', 'https://images.unsplash.com/photo-1583391733956-6c78276477e2?w=600'],
         tags: ['banarasi', 'saree', 'silk', 'zari', 'bridal', 'handloom'],
-        attributes: { fabric: 'Pure Banarasi Silk', technique: 'Handloom', blouse: 'Included (unstitched)' }
+        attributes: { fabric: 'Pure Banarasi Silk', technique: 'Handloom', blouse: 'Included (unstitched)' },
+        shippingWeight: 0.90,
+        shippingLength: 45.00,
+        shippingWidth: 35.00,
+        shippingBreadth: 5.00
       }
     ];
 
@@ -242,12 +262,12 @@ const seedAll = async () => {
         totalPrice: products[1] ? products[1].price : products[0].price
       });
 
-      // 3. Cancelled Order
+      // 3. Processing Order
       const order3 = await Order.create({
         orderNumber: `TA${uuidv4().slice(0, 8).toUpperCase()}`,
         customerId: customers[2].id,
-        status: 'CANCELLED',
-        paymentStatus: 'REFUNDED',
+        status: 'PROCESSING',
+        paymentStatus: 'PAID',
         paymentMethod: 'Razorpay Secure Online',
         subtotal: products[2] ? products[2].price : products[0].price,
         discountAmount: 0,
@@ -258,10 +278,7 @@ const seedAll = async () => {
         shippingAddress: customers[2].address || { line1: '5 Jubilee Hills', city: 'Hyderabad', state: 'Telangana', pincode: '500033' },
         statusTimeline: {
           CONFIRMED: new Date(Date.now() - 3600000).toISOString(),
-          CANCELLED: new Date().toISOString(),
-          cancelReason: 'Customer requested cancellation (ordered wrong size)',
-          cancelledBy: 'CUSTOMER',
-          refundStatus: 'COMPLETED'
+          PROCESSING: new Date().toISOString()
         }
       });
       await OrderItem.create({
@@ -274,29 +291,7 @@ const seedAll = async () => {
         totalPrice: products[2] ? products[2].price : products[0].price
       });
 
-      // 4. Return Request on delivered order
-      if (await isTableEmpty(ReturnRequest)) {
-        await ReturnRequest.create({
-          returnNumber: `RET${uuidv4().slice(0, 6).toUpperCase()}`,
-          orderId: order2.id,
-          orderItemId: orderItem2.id,
-          customerId: customers[1].id,
-          productId: products[1] ? products[1].id : products[0].id,
-          productName: products[1] ? products[1].name : products[0].name,
-          productImage: Array.isArray(products[1]?.images) ? products[1].images[0] : '',
-          quantity: 1,
-          refundAmount: products[1] ? products[1].price : products[0].price,
-          currency: 'INR',
-          reason: 'Size fitting issue',
-          reasonDetails: 'Item is slightly larger than expected size chart.',
-          unboxingVideoUrl: 'https://images.unsplash.com/photo-1583391733956-6c78276477e2',
-          status: 'REQUESTED',
-          statusTimeline: { REQUESTED: new Date().toISOString() }
-        });
-        console.log('✅ Sample return request seeded');
-      }
-
-      console.log('✅ Orders (Confirmed, Delivered, Cancelled) & OrderItems seeded');
+      console.log('✅ Orders (Confirmed, Delivered, Processing) & OrderItems seeded');
     }
   }
 

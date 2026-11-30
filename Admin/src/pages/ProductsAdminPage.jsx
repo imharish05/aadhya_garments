@@ -1,8 +1,9 @@
 import { getImageUrl } from '../utils/imageUrl';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Check, Eye, Play, Pause, RotateCw, RefreshCw, Sparkles, Box, ShieldCheck, Tag, Camera, Palette, Ruler, Lightbulb } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Check, Eye, Play, Pause, RotateCw, RefreshCw, Sparkles, Box, ShieldCheck, Tag, Camera, Palette, Ruler, Lightbulb, ArrowLeft } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import Switch from '../components/Switch';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
@@ -204,6 +205,7 @@ const EMPTY_FORM = {
   gstRate: '0%',
   isNewArrival: false, isBestSeller: false, isActive: true,
   defaultProductImage: null,
+  shippingWeight: '', shippingLength: '', shippingWidth: '', shippingBreadth: '',
 };
 
 const getFullImageUrl = getImageUrl;
@@ -377,6 +379,10 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
     isBestSeller: parseBool(product.isBestSeller),
         isActive: parseBool(product.isActive, true),
             defaultProductImage: product.defaultProductImage || product.images?.[0] || null,
+    shippingWeight: product.shippingWeight ?? product.weight ?? '',
+    shippingLength: product.shippingLength ?? product.length ?? '',
+    shippingWidth: product.shippingWidth ?? product.width ?? '',
+    shippingBreadth: product.shippingBreadth ?? product.breadth ?? '',
   } : { ...EMPTY_FORM });
 
 
@@ -927,6 +933,25 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
       toast.error('Category is required');
       return;
     }
+    if (filteredSubCategories.length > 0 && !form.subCategoryId) {
+      toast.error('Sub-Category is required');
+      return;
+    }
+
+    if (!form.shortDescription || !form.shortDescription.trim()) {
+      toast.error('Short Description is required');
+      return;
+    }
+
+    const sanitizedLongDesc = (form.description || '').replace(/<img[^>]*>/gi, '');
+    const plainLongDesc = sanitizedLongDesc
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .trim();
+    if (!plainLongDesc) {
+      toast.error('Long Description is required');
+      return;
+    }
     
 
     const validOptions = optionRows.filter(r => {
@@ -944,13 +969,61 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
       return;
     }
 
+    // Required Shipping dimensions for Shiprocket
+    const weightVal = parseFloat(form.shippingWeight);
+    if (!form.shippingWeight || isNaN(weightVal) || weightVal <= 0) {
+      toast.error('Shipping Weight (kg) is required and must be greater than 0');
+      return;
+    }
+    const lengthVal = parseFloat(form.shippingLength);
+    if (!form.shippingLength || isNaN(lengthVal) || lengthVal <= 0) {
+      toast.error('Shipping Length (cm) is required and must be greater than 0');
+      return;
+    }
+    const widthVal = parseFloat(form.shippingWidth);
+    if (!form.shippingWidth || isNaN(widthVal) || widthVal <= 0) {
+      toast.error('Shipping Width (cm) is required and must be greater than 0');
+      return;
+    }
+    const breadthVal = parseFloat(form.shippingBreadth);
+    if (!form.shippingBreadth || isNaN(breadthVal) || breadthVal <= 0) {
+      toast.error('Shipping Breadth/Height (cm) is required and must be greater than 0');
+      return;
+    }
+
     if (productVariants.length > 0) {
       for (let i = 0; i < productVariants.length; i++) {
         const v = productVariants[i];
-        const hasMain = Boolean(v.mainImageFile || (v.mainImagePreview && String(v.mainImagePreview).trim()) || (v.existingImages && v.existingImages.length > 0));
+        const nameStr = v.attributes ? Object.values(v.attributes).filter(Boolean).join(' / ') : `Variant ${i + 1}`;
+        const vPrice = parseFloat(v.price);
+        if (v.price === '' || v.price === null || v.price === undefined || isNaN(vPrice) || vPrice <= 0) {
+          toast.error(`Selling Price must be greater than 0 for variant (${nameStr})`);
+          return;
+        }
+        if (v.mrp !== '' && v.mrp !== null && v.mrp !== undefined) {
+          const vMrp = parseFloat(v.mrp);
+          if (isNaN(vMrp) || vMrp < 0) {
+            toast.error(`MRP must be a valid number for variant (${nameStr})`);
+            return;
+          }
+          if (vMrp <= vPrice) {
+            toast.error(`MRP (₹${vMrp}) must be greater than Selling Price (₹${vPrice}) for variant (${nameStr})`);
+            return;
+          }
+        }
+        const vStock = parseInt(v.stock, 10);
+        if (v.stock === '' || v.stock === null || v.stock === undefined || isNaN(vStock) || vStock < 0) {
+          toast.error(`Stock Units must be 0 or greater for variant (${nameStr})`);
+          return;
+        }
+        const hasMain = Boolean(
+          v.mainImageFile ||
+          (v.mainImagePreview && String(v.mainImagePreview).trim()) ||
+          (v.existingImages && v.existingImages.length > 0) ||
+          (v.newFiles && v.newFiles.length > 0)
+        );
         if (!hasMain) {
-          const nameStr = v.attributes ? Object.values(v.attributes).join(' / ') : `Variant ${i + 1}`;
-          toast.error(`Main Variant Image is required for variant (${nameStr})`);
+          toast.error(`At least one variant image is required for variant (${nameStr})`);
           return;
         }
       }
@@ -975,12 +1048,28 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
       fd.append('comparePrice', String(topComparePrice));
     }
     fd.append('stock', form.stock === '' ? '0' : String(form.stock));
-    fd.append('shortDescription', form.shortDescription || '');
-    fd.append('description', form.description || '');
+    fd.append('shortDescription', form.shortDescription.trim());
+    fd.append('description', sanitizedLongDesc);
     fd.append('categoryId', form.categoryId || '');
     fd.append('subCategoryId', finalSubCategoryId || '');
     fd.append('gstRate', form.gstRate || '0%');
 
+    if (form.shippingWeight !== undefined && form.shippingWeight !== '') {
+      fd.append('shippingWeight', String(form.shippingWeight));
+      fd.append('weight', String(form.shippingWeight));
+    }
+    if (form.shippingLength !== undefined && form.shippingLength !== '') {
+      fd.append('shippingLength', String(form.shippingLength));
+      fd.append('length', String(form.shippingLength));
+    }
+    if (form.shippingWidth !== undefined && form.shippingWidth !== '') {
+      fd.append('shippingWidth', String(form.shippingWidth));
+      fd.append('width', String(form.shippingWidth));
+    }
+    if (form.shippingBreadth !== undefined && form.shippingBreadth !== '') {
+      fd.append('shippingBreadth', String(form.shippingBreadth));
+      fd.append('breadth', String(form.shippingBreadth));
+    }
 
     fd.append('isFeatured', 'false');
     fd.append('isNewArrival', String(form.isNewArrival));
@@ -1068,46 +1157,66 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" {...safeBackdropProps(onClose, !saving)}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.96 }}
-        className="bg-white rounded-xl w-full max-w-6xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-brand-light bg-neutral-900 text-white">
-          <div>
-            <h2 className="font-playfair text-xl font-semibold">{product ? 'Edit Product' : 'Add New Product'}</h2>
-            <p className="text-xs text-neutral-400 font-sans">Single Base Variant Catalog Architecture</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Live Preview button commented out as requested */}
-            {/* <button
-              type="button"
-              onClick={() => setPreviewOpen(true)}
-              className="px-3 py-1.5 bg-brand-gold text-black hover:bg-brand-gold/90 text-xs font-bold rounded flex items-center gap-1.5 transition-colors uppercase tracking-wider"
-            >
-              <Eye size={14} /> Live Preview
-            </button> */}
-            <button onClick={() => !saving && onClose()} disabled={saving} className="p-1.5 text-neutral-400 hover:text-white transition-colors disabled:opacity-40" aria-label="Close">
-              <X size={20} />
-            </button>
-          </div>
+    <div className="w-full space-y-6 pb-12">
+      {/* Top Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-brand-light">
+        <div>
+          <button
+            type="button"
+            onClick={() => !saving && onClose()}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-brand-gold transition-colors mb-1.5"
+          >
+            <ArrowLeft size={14} /> Back to Products
+          </button>
+          <h1 className="font-playfair text-2xl font-bold text-brand-text">
+            {product ? (form.name || 'Edit Product') : 'Add New Product'}
+          </h1>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            Single Base Variant Catalog Architecture
+          </p>
         </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded-sm transition-colors uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={saving}
+            className="px-6 py-2 text-xs font-bold text-white bg-brand-gold hover:bg-brand-gold/90 rounded-sm transition-colors uppercase tracking-wider shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {saving ? (
+              <>
+                <RefreshCw size={14} className="animate-spin" />
+                {uploadProgress !== null && uploadProgress > 0 ? `${uploadProgress}%` : (product ? 'Updating...' : 'Saving...')}
+              </>
+            ) : (
+              product ? 'Save Changes' : 'Add Product'
+            )}
+          </button>
+        </div>
+      </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-8 overflow-y-auto flex-1 text-neutral-800">
+      {/* Main Form */}
+      <form onSubmit={handleSubmit} noValidate className="space-y-6 text-neutral-800">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           
-          {/* SECTION 1: BASIC INFORMATION */}
-          <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold">1. Basic Information</h3>
-              <span className="text-[10px] text-neutral-400">* Required Fields</span>
-            </div>
+          {/* Left Column (2 Cols): Details, Description, Images, Shipping, Variant Options */}
+          <div className="lg:col-span-2 space-y-6">
+            
+            {/* SECTION 1: DETAILS */}
+            <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold">1. Details</h3>
+                <span className="text-[10px] text-neutral-400">* Required Fields</span>
+              </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {/* Product Name */}
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">Product Name *</label>
                 <input
@@ -1119,62 +1228,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                   className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                 />
               </div>
-
-              {/* Product SKU */}
-              <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Product SKU <span className="text-neutral-400 font-normal">(leave blank for auto genarate)</span>
-                </label>
-                <input
-                  type="text"
-                  value={form.sku}
-                  onChange={e => set('sku', e.target.value)}
-                  placeholder="Auto-assigned (e.g. SKU-P104)"
-                  className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white font-mono uppercase"
-                />
-              </div>
-
-
-
-              {/* Category */}
-              <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1">Category *</label>
-                <select
-                  value={form.categoryId}
-                  onChange={e => handleCategoryChange(e.target.value)}
-                  required
-                  className="w-full border border-brand-light bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm"
-                >
-                  <option value="">Select Category</option>
-                  {categories.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Sub-Category */}
-              <div>
-                <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Sub-Category {filteredSubCategories.length > 0 ? '*' : ''}
-                </label>
-                <select
-                  value={form.subCategoryId}
-                  onChange={e => handleSubCategoryChange(e.target.value)}
-                  required={filteredSubCategories.length > 0}
-                  disabled={!form.categoryId}
-                  className="w-full border border-brand-light bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm disabled:bg-neutral-100 disabled:text-neutral-400 font-medium text-neutral-800"
-                >
-                  <option value="">
-                    {!form.categoryId ? '— Select Category First —' : 'Select Sub-Category'}
-                  </option>
-                  {filteredSubCategories.map(s => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
-              </div>
-
             </div>
-          </div>
 
           {/* SECTION 2: DESCRIPTION */}
           <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4">
@@ -1182,7 +1236,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
             
             <div>
               <div className="flex justify-between items-center mb-1">
-                <label className="text-xs font-semibold text-neutral-700">Short Description (Cards/Listings)</label>
+                <label className="text-xs font-semibold text-neutral-700">Short Description (Cards/Listings) *</label>
                 <span className={`text-[11px] font-mono font-semibold ${form.shortDescription.length > 160 ? 'text-red-500' : 'text-neutral-500'}`}>
                   {form.shortDescription.length} / 160 chars
                 </span>
@@ -1190,6 +1244,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
               <textarea
                 rows={2}
                 maxLength={200}
+                required
                 value={form.shortDescription}
                 onChange={e => set('shortDescription', e.target.value)}
                 placeholder="Brief excerpt shown on product cards."
@@ -1198,7 +1253,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">Long Description (Product Detail Page)</label>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1">Long Description (Product Detail Page) *</label>
               <div className="border border-brand-light rounded-sm bg-white overflow-hidden">
                 {/* Toolbar */}
                 <div className="flex flex-wrap items-center gap-1 p-2 bg-neutral-100 border-b border-brand-light text-xs font-semibold text-neutral-700">
@@ -1249,8 +1304,36 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                   contentEditable
                   suppressContentEditableWarning
                   onKeyDown={handleEditorKeyDown}
+                  onPaste={(e) => {
+                    const items = Array.from(e.clipboardData?.items || []);
+                    const hasImageFile = items.some(item => item.type.startsWith('image/'));
+                    const html = e.clipboardData?.getData('text/html') || '';
+                    if (hasImageFile || /<img\b/i.test(html)) {
+                      e.preventDefault();
+                      toast.error('Images are not allowed in Long Description');
+                      const plain = e.clipboardData?.getData('text/plain');
+                      if (plain) document.execCommand('insertText', false, plain);
+                      return;
+                    }
+                    e.preventDefault();
+                    const text = e.clipboardData?.getData('text/plain') || '';
+                    document.execCommand('insertText', false, text);
+                  }}
+                  onDrop={(e) => {
+                    const files = Array.from(e.dataTransfer?.files || []);
+                    const html = e.dataTransfer?.getData('text/html') || '';
+                    if (files.length > 0 || /<img\b/i.test(html)) {
+                      e.preventDefault();
+                      toast.error('Images are not allowed in Long Description');
+                    }
+                  }}
                   onInput={() => {
                     if (richEditorRef.current) {
+                      const imgs = richEditorRef.current.querySelectorAll('img');
+                      if (imgs.length > 0) {
+                        imgs.forEach(img => img.remove());
+                        toast.error('Images are not allowed in Long Description');
+                      }
                       set('description', richEditorRef.current.innerHTML);
                     }
                   }}
@@ -1303,11 +1386,84 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
             </div>
           </div>
 
-          {/* SECTION 4: VARIANT OPTIONS & COLOR PICKER */}
+          {/* SECTION 4: SHIPPING DIMENSIONS */}
           <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4">
             <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold">4. Variant Options & Color Picker</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold">4. Shipping Dimensions (Shiprocket) *</h3>
+                <p className="text-[11px] text-neutral-500 mt-0.5">Required for Shiprocket logistics. Enter dimensions of the packed product.</p>
+              </div>
+              {/* <span className="text-[10px] text-red-600 font-bold uppercase tracking-wider bg-red-50 border border-red-200 px-2 py-0.5 rounded">* Required</span> */}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Weight (kg) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={form.shippingWeight}
+                  onChange={e => set('shippingWeight', e.target.value)}
+                  placeholder="e.g. 0.5"
+                  className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Length (cm) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  required
+                  value={form.shippingLength}
+                  onChange={e => set('shippingLength', e.target.value)}
+                  placeholder="e.g. 60"
+                  className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Width (cm) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  required
+                  value={form.shippingWidth}
+                  onChange={e => set('shippingWidth', e.target.value)}
+                  placeholder="e.g. 40"
+                  className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Breadth/Height (cm) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  required
+                  value={form.shippingBreadth}
+                  onChange={e => set('shippingBreadth', e.target.value)}
+                  placeholder="e.g. 5"
+                  className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 5: VARIANT OPTIONS & COLOR PICKER */}
+          <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold">5. Variant Options & Color Picker</h3>
                 <p className="text-[11px] text-neutral-500">Select pre-determined options (Color, Size, Material) or type custom specs.</p>
               </div>
               <span className="text-xs font-bold text-neutral-600 bg-neutral-200 px-2 py-0.5 rounded">{optionRows.length} Options</span>
@@ -1557,7 +1713,6 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                                 className="w-full pl-7 pr-3 py-2 text-xs font-sans font-semibold text-neutral-900 bg-white border border-neutral-300 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold rounded-lg outline-none transition-all"
                               />
                             </div>
-                            <p className="text-[9px] text-neutral-400 mt-1">Base price in INR</p>
                           </div>
 
                           {/* 2. MRP (₹) */}
@@ -1578,7 +1733,7 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                                 className="w-full pl-7 pr-3 py-2 text-xs font-sans font-semibold text-neutral-900 bg-white border border-neutral-300 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold rounded-lg outline-none transition-all"
                               />
                             </div>
-                            <p className="text-[9px] text-neutral-400 mt-1">Base MRP in INR</p>
+
                           </div>
                         </div>
                       </div>
@@ -1708,70 +1863,152 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
               </div>
             )}
           </div>
-
-          {/* SECTION 6: STATUS & STOREFRONT TOGGLES */}
-          <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold border-b border-neutral-200 pb-2">5. Status & Storefront Toggles</h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <label className="flex items-center justify-between bg-white p-3 border border-brand-light rounded-sm cursor-pointer">
-                <span className="text-xs font-semibold text-neutral-700">New Arrival</span>
-                <Switch checked={form.isNewArrival} onChange={val => set('isNewArrival', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
-              </label>
-
-              <label className="flex items-center justify-between bg-white p-3 border border-brand-light rounded-sm cursor-pointer">
-                <span className="text-xs font-semibold text-neutral-700">Best Seller</span>
-                <Switch checked={form.isBestSeller} onChange={val => set('isBestSeller', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
-              </label>
-
-
-
-              <label className="flex items-center justify-between bg-white p-3 border border-brand-light rounded-sm cursor-pointer">
-                <span className="text-xs font-semibold text-neutral-700">Active (Visible)</span>
-                <Switch checked={form.isActive} onChange={val => set('isActive', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
-              </label>
-            </div>
+          {/* END SECTION 5 */}
           </div>
+          {/* END LEFT COLUMN (lg:col-span-2) */}
 
-          {/* Footer Action Buttons */}
-          <div className="flex items-center justify-between pt-4 border-t border-brand-light">
-            {/* Preview Product button commented out as requested */}
-            {/* <button
+          {/* Right 1 Column: Organisation (TOP) & Visibility (BELOW) - STICKY */}
+          <div className="lg:col-span-1 space-y-6 lg:sticky lg:top-4 self-start">
+            
+            {/* 1. ORGANISATION CARD (ON TOP) */}
+            <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4 shadow-sm">
+              <div className="border-b border-neutral-200 pb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold">Organisation</h3>
+                <p className="text-[11px] text-neutral-500 mt-0.5">Category classification and tracking SKU</p>
+              </div>
+
+              {/* Category */}
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">Category *</label>
+                <select
+                  value={form.categoryId}
+                  onChange={e => handleCategoryChange(e.target.value)}
+                  required
+                  className="w-full border border-brand-light bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm"
+                >
+                  <option value="">Select Category</option>
+                  {categories.map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Sub-Category */}
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Sub-Category {filteredSubCategories.length > 0 ? '*' : ''}
+                </label>
+                <select
+                  value={form.subCategoryId}
+                  onChange={e => handleSubCategoryChange(e.target.value)}
+                  required={filteredSubCategories.length > 0}
+                  disabled={!form.categoryId}
+                  className="w-full border border-brand-light bg-white px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm disabled:bg-neutral-100 disabled:text-neutral-400 font-medium text-neutral-800"
+                >
+                  <option value="">
+                    {!form.categoryId ? '— Select Category First —' : 'Select Sub-Category'}
+                  </option>
+                  {filteredSubCategories.map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Product SKU */}
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  SKU (optional) <span className="text-neutral-400 font-normal text-[11px]">(leave blank to auto-generate)</span>
+                </label>
+                <input
+                  type="text"
+                  value={form.sku}
+                  onChange={e => set('sku', e.target.value)}
+                  placeholder="Auto-assigned (e.g. SKU-P104)"
+                  className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white font-mono uppercase"
+                />
+              </div>
+            </div>
+
+            {/* 2. VISIBILITY CARD (BELOW ORGANISATION) */}
+            <div className="bg-neutral-50 p-5 rounded-lg border border-brand-light space-y-4 shadow-sm">
+              <div className="border-b border-neutral-200 pb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-brand-gold">Visibility</h3>
+                <p className="text-[11px] text-neutral-500 mt-0.5">Control where and how this product appears</p>
+              </div>
+
+              <div className="space-y-4">
+                {/* Visible in store */}
+                <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
+                  <div>
+                    <p className="text-xs font-semibold text-neutral-800">Visible in store</p>
+                    <p className="text-[11px] text-neutral-500">Switch off to hide without deleting</p>
+                  </div>
+                  <Switch checked={form.isActive} onChange={val => set('isActive', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
+                </div>
+
+                {/* Best seller */}
+                <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
+                  <div>
+                    <p className="text-xs font-semibold text-neutral-800">Best seller</p>
+                    <p className="text-[11px] text-neutral-500">Shown in the home page best sellers</p>
+                  </div>
+                  <Switch checked={form.isBestSeller} onChange={val => set('isBestSeller', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
+                </div>
+
+                {/* New arrival */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-neutral-800">New arrival</p>
+                    <p className="text-[11px] text-neutral-500">Shows a "New" tag across listings</p>
+                  </div>
+                  <Switch checked={form.isNewArrival} onChange={val => set('isNewArrival', typeof val === 'boolean' ? val : Boolean(val?.target?.checked))} />
+                </div>
+              </div>
+            </div>
+
+          </div>
+          {/* END RIGHT COLUMN */}
+
+        </div>
+        {/* END GRID */}
+
+        {/* Footer Action Buttons */}
+        <div className="flex items-center justify-between pt-6 border-t border-brand-light">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-neutral-900 transition-colors"
+          >
+            <ArrowLeft size={14} /> Back to Products
+          </button>
+
+          <div className="flex gap-3">
+            <button
               type="button"
-              onClick={() => setPreviewOpen(true)}
-              className="px-4 py-2 text-xs font-bold text-neutral-800 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded-sm transition-colors flex items-center gap-1.5 uppercase tracking-wider"
+              onClick={onClose}
+              disabled={saving}
+              className="px-5 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded-sm transition-colors uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Eye size={14} className="text-brand-gold" /> Preview Product
-            </button> */}
-            <div />
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="px-5 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded-sm transition-colors uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2 text-xs font-bold text-white bg-brand-gold hover:bg-brand-gold/90 rounded-sm transition-colors uppercase tracking-wider shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {saving ? (
-                  <>
-                    <RefreshCw size={14} className="animate-spin" />
-                    {uploadProgress !== null && uploadProgress > 0 ? `${uploadProgress}%` : (product ? 'Updating...' : 'Saving...')}
-                  </>
-                ) : (
-                  product ? 'Update Product' : 'Add Product'
-                )}
-              </button>
-            </div>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-6 py-2 text-xs font-bold text-white bg-brand-gold hover:bg-brand-gold/90 rounded-sm transition-colors uppercase tracking-wider shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {saving ? (
+                <>
+                  <RefreshCw size={14} className="animate-spin" />
+                  {uploadProgress !== null && uploadProgress > 0 ? `${uploadProgress}%` : (product ? 'Updating...' : 'Saving...')}
+                </>
+              ) : (
+                product ? 'Save Changes' : 'Add Product'
+              )}
+            </button>
           </div>
-        </form>
-      </motion.div>
+        </div>
+      </form>
 
       {/* Live Storefront Preview Modal */}
       <AnimatePresence>
@@ -1789,15 +2026,12 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
 // ── Main Products Admin Page ────────────────────────────────────────────────
 const ProductsAdminPage = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { items, loading, total, totalPages, page: serverPage, limit: serverLimit } = useSelector(s => s.products);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState(null);
   const [previewProduct, setPreviewProduct] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(null);
 
   useEffect(() => {
     dispatch(fetchAdminProducts({ search: search || undefined, page, limit }));
@@ -1885,7 +2119,7 @@ const ProductsAdminPage = () => {
     <AdminLayout title="Products">
       {canAddProduct && (
         <div className="mb-6 flex justify-end">
-          <button onClick={() => { setEditing(null); setModalOpen(true); }} className="btn-primary flex items-center gap-2 whitespace-nowrap" id="add-product-btn">
+          <button onClick={() => navigate('/products/new')} className="btn-primary flex items-center gap-2 whitespace-nowrap" id="add-product-btn">
             <Plus size={16} /> Add Product
           </button>
         </div>
@@ -1959,7 +2193,7 @@ const ProductsAdminPage = () => {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         {canEditProduct && (
-                          <button onClick={() => { setEditing(product); setModalOpen(true); }} className="p-1.5 text-brand-grey hover:text-brand-gold transition-colors" title="Edit">
+                          <button onClick={() => navigate(`/products/${product.id}`)} className="p-1.5 text-brand-grey hover:text-brand-gold transition-colors" title="Edit">
                             <Edit2 size={14} />
                           </button>
                         )}
@@ -1985,15 +2219,6 @@ const ProductsAdminPage = () => {
       </div>
 
       <AnimatePresence>
-        {modalOpen && (
-          <ProductModal
-            product={editing}
-            onClose={() => { if (!saving) { setModalOpen(false); setEditing(null); } }}
-            onSave={handleSave}
-            saving={saving}
-            uploadProgress={uploadProgress}
-          />
-        )}
         {previewProduct && <ProductLivePreviewModal product={previewProduct} onClose={() => setPreviewProduct(null)} />}
       </AnimatePresence>
     </AdminLayout>

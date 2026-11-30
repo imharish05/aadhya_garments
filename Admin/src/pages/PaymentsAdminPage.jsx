@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from 'react';
 import AdminLayout from '../components/AdminLayout';
 import api from '../services/api';
 import toast from 'react-hot-toast';
-import * as XLSX from 'xlsx';
+import { exportObjectsToExcel } from '../utils/exportExcel';
 import { FileSpreadsheet, Search, X } from 'lucide-react';
 
 const PAY_STATUS = {
@@ -70,7 +70,7 @@ const PaymentsAdminPage = () => {
     });
   }, [data.payments, searchQuery]);
 
-  const handleExportToExcel = () => {
+  const handleExportToExcel = async () => {
     try {
       const listToExport = filteredPayments;
       if (!listToExport || listToExport.length === 0) {
@@ -97,19 +97,14 @@ const PaymentsAdminPage = () => {
         })
       }));
 
-      const worksheet = XLSX.utils.json_to_sheet(exportRows);
-      const colWidths = Object.keys(exportRows[0] || {}).map(key => ({
-        wch: Math.max(key.length + 4, 18)
-      }));
-      worksheet['!cols'] = colWidths;
-
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Payments');
-
       const todayStr = new Date().toISOString().split('T')[0];
       const fileName = `TwinAApparels_Payments_${todayStr}.xlsx`;
 
-      XLSX.writeFile(workbook, fileName);
+      await exportObjectsToExcel(exportRows, {
+        sheetName: 'Payments',
+        fileName,
+        minColWidth: 18,
+      });
       toast.success(`Successfully exported ${exportRows.length} transactions to ${fileName}`);
     } catch (err) {
       console.error('Payments export error:', err);

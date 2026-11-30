@@ -9,14 +9,13 @@ const {
   StockAlert,
   OrderItem,
   InventoryMovementLog,
-  ReturnRequest,
 } = require('../models');
 
 /**
  * Permanently deletes products, their variants, and all associated relational data,
  * safely unlinking order history to avoid MySQL foreign key constraints:
  *
- * 1. Unlinks OrderItem and ReturnRequest (sets productId and variantId to null)
+ * 1. Unlinks OrderItem (sets productId and variantId to null)
  *    so customer past orders remain valid and viewable in Order History.
  * 2. Destroys all dependent records:
  *    - CartItem (both variant-level and product-level)
@@ -27,7 +26,7 @@ const {
  * 3. Destroys all ProductVariant database records.
  * 4. Destroys all Product database records.
  * 5. NOTE: Product and variant image files on disk (/uploads/...) are explicitly
- *    PRESERVED so historical customer invoices, order details, and return requests
+ *    PRESERVED so historical customer invoices and order details
  *    continue rendering their item images without broken image icons.
  *
  * @param {number[]|number} productIds - Product ID or array of product IDs to delete
@@ -57,9 +56,6 @@ const deleteProductsCascade = async (productIds, transaction) => {
     if (OrderItem) {
       await OrderItem.update({ variantId: null }, { where: { variantId: variantIds }, transaction });
     }
-    if (ReturnRequest) {
-      await ReturnRequest.update({ variantId: null }, { where: { variantId: variantIds }, transaction });
-    }
     if (CartItem) {
       await CartItem.destroy({ where: { variantId: variantIds }, transaction });
     }
@@ -77,9 +73,6 @@ const deleteProductsCascade = async (productIds, transaction) => {
   // 3. Clean up product-level dependencies and unbind FKs
   if (OrderItem) {
     await OrderItem.update({ productId: null }, { where: { productId: pIds }, transaction });
-  }
-  if (ReturnRequest) {
-    await ReturnRequest.update({ productId: null }, { where: { productId: pIds }, transaction });
   }
   if (CartItem) {
     await CartItem.destroy({ where: { productId: pIds }, transaction });

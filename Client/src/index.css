@@ -704,10 +704,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-gold); ou
   display: flex;
   width: max-content;
   height: 100%;
-  animation: topbar-scroll var(--topbar-duration, 40s) linear infinite;
+  animation: topbar-scroll var(--topbar-duration, 35s) linear infinite;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.topbar:hover .topbar__track { animation-play-state: paused; }
 .topbar__group { display: flex; flex-shrink: 0; height: 100%; margin: 0; padding: 0; list-style: none; }
 
 /* one announcement; its edges are the gold rule, so lines join up across cells */
@@ -759,8 +761,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--color-gold); ou
 .topbar__rule--bottom .topbar__diamond { top: 1px; }
 
 @keyframes topbar-scroll {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
 @media (max-width: 767px) {

@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { ShoppingBag, Users, TrendingUp, Clock, Package, AlertTriangle, Plus, ArrowRight, Eye, RotateCcw } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AdminLayout from '../components/AdminLayout';
 import AdminOrderDetailsModal from '../components/AdminOrderDetailsModal';
@@ -71,11 +71,11 @@ const STATUS_COLORS = {
   SHIPPED: 'bg-indigo-50 text-indigo-700',
   OUT_FOR_DELIVERY: 'bg-orange-50 text-orange-700',
   DELIVERED: 'bg-green-50 text-green-600',
-  CANCELLED: 'bg-red-50 text-red-500',
 };
 
 const DashboardPage = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { stats, loading } = useSelector(s => s.dashboard);
   const { items: orders } = useSelector(s => s.orders);
   const [selectedOrderModal, setSelectedOrderModal] = useState(null);
@@ -131,7 +131,7 @@ const DashboardPage = () => {
   // Dynamic Chart Revenue Calculation based on INR orders
   const chartData = useMemo(() => {
     const today = new Date();
-    const filteredOrders = orders.filter(o => o.status !== 'CANCELLED');
+    const filteredOrders = orders;
     const roundVal = (v) => Math.round(Number(v || 0));
 
     const getLocalDateStr = (dateObj) => {
@@ -407,7 +407,7 @@ const DashboardPage = () => {
                       </td>
                       <td className="px-4 py-3">
                         <button
-                          onClick={() => setSelectedOrderModal(order)}
+                          onClick={() => navigate(`/orders/${order.id}`)}
                           className="p-1.5 bg-brand-gold/10 hover:bg-brand-gold hover:text-white text-brand-gold rounded-lg transition-all flex items-center gap-1 text-xs font-medium border border-brand-gold/20"
                           title="View Order Details"
                           id={`dashboard-view-order-${order.id}`}
@@ -426,7 +426,7 @@ const DashboardPage = () => {
         {/* Quick Actions */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { label: 'Add Product', to: '/products', icon: Plus },
+            { label: 'Add Product', to: '/products/new', icon: Plus },
             { label: 'View Orders', to: '/orders', icon: ShoppingBag },
             { label: 'Reports', to: '/reports', icon: TrendingUp },
             { label: 'Settings', to: '/settings', icon: Package },

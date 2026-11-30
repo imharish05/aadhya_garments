@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import api from '../services/api';
-import * as XLSX from 'xlsx';
+import { exportObjectsToExcel } from '../utils/exportExcel';
 import { toast } from 'react-hot-toast';
 
 // Helper for formatting INR currency
@@ -278,13 +278,13 @@ const ReportsAdminPage = () => {
       const totalOrd = sourceData.length;
       const pendingOrd = sourceData.filter(r => r.status === 'PENDING' || r.status === 'PAID' || r.status === 'CONFIRMED' || r.status === 'PROCESSING').length;
       const deliveredOrd = sourceData.filter(r => r.status === 'DELIVERED').length;
-      const cancelledOrd = sourceData.filter(r => r.status === 'CANCELLED' || r.status === 'RETURNED' || r.status === 'REFUNDED' || r.paymentStatus === 'REFUNDED').length;
+      const refundedOrd = sourceData.filter(r => r.status === 'REFUNDED' || r.paymentStatus === 'REFUNDED').length;
 
       return [
         { label: 'Total Orders Count', value: totalOrd.toLocaleString('en-IN'), icon: ShoppingBag },
         { label: 'Pending / Processing', value: pendingOrd.toLocaleString('en-IN'), icon: Clock },
         { label: 'Successfully Delivered', value: deliveredOrd.toLocaleString('en-IN'), icon: PackageCheck },
-        { label: 'Cancelled / Refunded', value: cancelledOrd.toLocaleString('en-IN'), icon: AlertCircle },
+        { label: 'Refunded Orders', value: refundedOrd.toLocaleString('en-IN'), icon: AlertCircle },
       ];
     }
 
@@ -306,7 +306,7 @@ const ReportsAdminPage = () => {
   }, [reportType, filteredData, rawReportData, dashboardStats]);
 
   // Export Filtered Dataset to Excel (.xlsx)
-  const handleExportToExcel = () => {
+  const handleExportToExcel = async () => {
     try {
       if (!filteredData || filteredData.length === 0) {
         toast.error('No real data available to export');
@@ -362,20 +362,14 @@ const ReportsAdminPage = () => {
       };
 
       const sheetName = sheetNames[reportType] || 'Report';
-      const worksheet = XLSX.utils.json_to_sheet(exportRows);
-      
-      const colWidths = Object.keys(exportRows[0] || {}).map(key => ({
-        wch: Math.max(key.length + 4, 16)
-      }));
-      worksheet['!cols'] = colWidths;
-
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
-      
       const todayStr = new Date().toISOString().split('T')[0];
       const fileName = `TwinAApparels_${sheetName}_${todayStr}.xlsx`;
-      
-      XLSX.writeFile(workbook, fileName);
+
+      await exportObjectsToExcel(exportRows, {
+        sheetName,
+        fileName,
+        minColWidth: 16,
+      });
       toast.success(`Successfully exported ${exportRows.length} rows to ${fileName}`);
     } catch (err) {
       console.error('Export error:', err);
@@ -522,8 +516,6 @@ const ReportsAdminPage = () => {
                   <option value="SHIPPED">Dispatched</option>
                   <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
                   <option value="DELIVERED">Delivered</option>
-                  <option value="CANCELLED">Cancelled</option>
-                  <option value="RETURNED">Returned</option>
                   <option value="REFUNDED">Refunded</option>
                 </select>
               </div>
@@ -741,7 +733,6 @@ const ReportsAdminPage = () => {
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                               row.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' :
                               row.status === 'SHIPPED' || row.status === 'OUT_FOR_DELIVERY' ? 'bg-blue-100 text-blue-800' :
-                              row.status === 'CANCELLED' ? 'bg-rose-100 text-rose-800' :
                               row.status === 'REFUNDED' ? 'bg-purple-100 text-purple-800' :
                               'bg-amber-100 text-amber-800'
                             }`}>

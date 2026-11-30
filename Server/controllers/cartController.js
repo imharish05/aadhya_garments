@@ -45,7 +45,7 @@ const getCart = async (req, res) => {
         model: CartItem,
         as: 'items',
         include: [
-          { model: Product, as: 'product', attributes: ['id', 'name', 'price', 'images', 'stock', 'slug', 'gstRate'] },
+          { model: Product, as: 'product', attributes: ['id', 'name', 'price', 'defaultProductImage', 'images', 'stock', 'slug', 'gstRate'] },
           { model: ProductVariant, as: 'variant', attributes: ['id', 'sku', 'price', 'stock', 'attributes', 'gstRate', 'image', 'images'] }
         ]
       }],

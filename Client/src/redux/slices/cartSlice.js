@@ -1,4 +1,4 @@
-﻿import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import api from '../../services/api';
 import { getAccessToken } from '../../utils/tokenStorage';
 import { areVariantsEqual } from '../../utils/variantFormatter';
@@ -116,6 +116,7 @@ const cartSlice = createSlice({
     buyNowItem: loadPersistedBuyNow(),
     isOpen: false,   // cart drawer open state
     loading: false,
+    syncing: false,
     error: null,
   },
   reducers: {
@@ -143,7 +144,17 @@ const cartSlice = createSlice({
       const targetVariantId = payload.variantId || null;
 
       const resolvedName = payload.name || payload.productName || payload.product?.name || '';
-      const resolvedImage = payload.image || payload.productImage || payload.product?.image || (payload.product?.images && payload.product.images[0]) || '';
+      const rawResolvedImage =
+        payload.image ||
+        payload.productImage ||
+        payload.defaultProductImage ||
+        payload.product?.defaultProductImage ||
+        payload.product?.image ||
+        (payload.product?.images && payload.product.images[0]) ||
+        '';
+      const resolvedImage = (rawResolvedImage && rawResolvedImage !== 'null' && rawResolvedImage !== 'undefined')
+        ? rawResolvedImage
+        : '';
       const resolvedVariant = payload.selectedVariant || payload.variant?.attributes || {};
       const resolvedPrice = parseFloat(payload.priceAtAdd || payload.price || payload.product?.price || 0);
       const addedQty = parseInt(payload.quantity || 1, 10);
@@ -204,6 +215,7 @@ const cartSlice = createSlice({
     },
     clearLocalState: (state) => { state.items = []; state.subtotal = 0; persistCart([]); },
     cartSynced: (state, action) => {
+      state.syncing = false;
       const serverItems = action.payload?.items;
       if (Array.isArray(serverItems) && serverItems.length > 0) {
         if (serverItems.length >= state.items.length) {
@@ -254,7 +266,17 @@ const cartSlice = createSlice({
       .addCase('auth/logout', (state) => {
         state.items = [];
         state.subtotal = 0;
+        state.syncing = false;
         persistCart([]);
+      })
+      .addCase('cart/addLocalSync/pending', (state) => {
+        state.syncing = true;
+      })
+      .addCase('cart/addLocalSync/fulfilled', (state) => {
+        state.syncing = false;
+      })
+      .addCase('cart/addLocalSync/rejected', (state) => {
+        state.syncing = false;
       });
 
   },

@@ -147,6 +147,8 @@ export const checkPermission = (admin, permKey) => {
  */
 export const canAccessNav = (adminObj, path) => {
   if (!adminObj) return true;
+  if (path.startsWith('/products')) return checkPermission(adminObj, 'view_products');
+  if (path.startsWith('/orders')) return checkPermission(adminObj, 'view_orders');
   switch (path) {
     case '/dashboard': return true;
     case '/products':

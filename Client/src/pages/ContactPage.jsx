@@ -26,13 +26,13 @@ const CONTACT = {
       icon: MapPin,
       title: 'Visit us',
       lines: ['14 Linking Road, Bandra West,', 'Mumbai, Maharashtra 400050'],
-      theme: 'gold',
+      theme: 'white',
     },
     {
       icon: Phone,
       title: 'Call us',
       lines: [{ text: '+91 99999 99999', href: 'tel:+919999999999' }],
-      theme: 'black',
+      theme: 'white',
     },
     {
       icon: Mail,

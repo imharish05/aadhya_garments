@@ -93,9 +93,6 @@ const ProductDetailsPage = () => {
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  const [notifyEmail, setNotifyEmail] = useState('');
-  const [notifySuccess, setNotifySuccess] = useState(false);
-
   const [searchParams, setSearchParams] = useSearchParams();
   const { isAuthenticated } = useSelector(s => s.auth || {});
   const reviewsState = useSelector(s => s.reviews);
@@ -109,6 +106,7 @@ const ProductDetailsPage = () => {
   const [reviewSort, setReviewSort] = useState('newest');
   const [reviewImage, setReviewImage] = useState(null);
   const [reviewImagePreview, setReviewImagePreview] = useState(null);
+  const [isBuyingNow, setIsBuyingNow] = useState(false);
   const reviewImageRef = useRef(null);
 
   useEffect(() => {
@@ -264,7 +262,6 @@ const ProductDetailsPage = () => {
     { value: '3', label: '3 Stars ★★★☆☆' },
     { value: '2', label: '2 Stars ★★☆☆☆' },
     { value: '1', label: '1 Star ★☆☆☆☆' },
-    { value: 'verified', label: 'Verified Buyers' },
   ], []);
 
   const reviewSortOptions = useMemo(() => [
@@ -280,7 +277,6 @@ const ProductDetailsPage = () => {
     else if (reviewFilter === '3') list = list.filter(r => Math.round(r.rating) === 3);
     else if (reviewFilter === '2') list = list.filter(r => Math.round(r.rating) === 2);
     else if (reviewFilter === '1') list = list.filter(r => Math.round(r.rating) === 1);
-    else if (reviewFilter === 'verified') list = list.filter(r => r.isVerifiedPurchase);
 
     if (reviewSort === 'highest') {
       list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
@@ -693,21 +689,25 @@ const ProductDetailsPage = () => {
       toast.error('Item is out of stock.');
       return;
     }
-    const finalQty = Math.min(quantity, displayStock);
+    setIsBuyingNow(true);
+    const finalQty = Math.min(quantity, Math.max(1, displayStock));
     const cartItem = {
+      id: product.id,
       productId: product.id,
       name: product.name,
-      image: (selectedVariant && selectedVariant.image) || images[0],
+      slug: product.slug,
+      image: (selectedVariant && selectedVariant.image) || images[0] || '',
+      price: displayPrice,
       priceAtAdd: displayPrice,
       quantity: finalQty,
       variantId: selectedVariant ? selectedVariant.id : null,
       gstRate: (selectedVariant && selectedVariant.gstRate) || product.gstRate || '0%',
-      product: product,
       selectedVariant: selectedVariant 
-        ? { ...selectedVariant.attributes, gstRate: selectedVariant.gstRate || product.gstRate || '0%' } 
+        ? { ...selectedVariant.attributes, id: selectedVariant.id, price: displayPrice, gstRate: selectedVariant.gstRate || product.gstRate || '0%' } 
         : (selectedSize ? { size: selectedSize } : {})
     };
     dispatch(setBuyNowItem(cartItem));
+    window.scrollTo(0, 0);
     navigate('/checkout?mode=buynow');
   };
 
@@ -770,33 +770,14 @@ const ProductDetailsPage = () => {
     ? selectedVariant.mrpAED
     : (product.comparePriceAED || null);
 
-  const displayStock = selectedVariant
+  const rawStock = selectedVariant
     ? parseInt(selectedVariant.stock, 10)
     : parseInt(product.stock, 10);
+  const displayStock = isNaN(rawStock) ? 0 : rawStock;
 
   const discount = displayComparePrice && displayComparePrice > displayPrice
     ? Math.round(((displayComparePrice - displayPrice) / displayComparePrice) * 100)
     : null;
-
-
-
-
-  const handleNotifySubmit = async (e) => {
-    e.preventDefault();
-    if (!notifyEmail.trim()) return;
-    try {
-      await api.post('/stock-alerts', {
-        productId: product.id,
-        variantId: selectedVariant ? selectedVariant.id : null,
-        selectedVariant: currentSelectedAttrs,
-        email: notifyEmail.trim()
-      });
-      setNotifySuccess(true);
-      toast.success(`Restock notification alert registered for ${notifyEmail.trim()}!`);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to register restock alert.');
-    }
-  };
 
   return (
     <main id="main-content" className="overflow-x-hidden w-full max-w-full">
@@ -1155,10 +1136,11 @@ const ProductDetailsPage = () => {
                   </button>
                   <button
                     onClick={handleBuyNow}
-                    className="bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-xs sm:text-sm tracking-wider uppercase py-3.5 sm:py-4 w-full sm:flex-1 flex items-center justify-center gap-2 transition-all duration-200 rounded-lg shadow-sm cursor-pointer"
+                    disabled={isBuyingNow}
+                    className="bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-xs sm:text-sm tracking-wider uppercase py-3.5 sm:py-4 w-full sm:flex-1 flex items-center justify-center gap-2 transition-all duration-200 rounded-lg shadow-sm cursor-pointer disabled:opacity-75"
                     id="pdp-buy-now"
                   >
-                    Buy Now
+                    {isBuyingNow ? 'Proceeding...' : 'Buy Now'}
                   </button>
                 </div>
               ) : (
@@ -1437,7 +1419,7 @@ const ProductDetailsPage = () => {
                       <p className="font-sans text-xs text-neutral-500 mb-4">
                         {reviewFilter !== 'all'
                           ? 'Try choosing a different rating filter or view all customer reviews.'
-                          : 'Be the first to share your thoughts after delivery! Every verified order is invited to review.'}
+                          : 'Be the first to share your thoughts after delivery! Every order is invited to review.'}
                       </p>
                       {reviewFilter !== 'all' && (
                         <button
@@ -1458,11 +1440,6 @@ const ProductDetailsPage = () => {
                               <span className="font-sans font-semibold text-sm text-neutral-950">
                                 {review.reviewerName}
                               </span>
-                              {review.isVerifiedPurchase && (
-                                <span className="text-[10px] font-sans font-semibold text-[#1F7A4C] bg-[#E8F6EE] px-2.5 py-0.5 rounded-full border border-[#C5E8D4]">
-                                  Verified Buyer
-                                </span>
-                              )}
                             </div>
                             <span className="font-sans text-[11px] text-neutral-400">
                               {new Date(review.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -1547,7 +1524,7 @@ const ProductDetailsPage = () => {
 
                 <div className="mb-6">
                   <p className="font-montserrat text-[11px] font-semibold uppercase tracking-[0.24em] text-[#BEA266] mb-1">
-                    VERIFIED BUYER FEEDBACK
+                    CUSTOMER REVIEW
                   </p>
                   <h3 className="font-playfair text-2xl sm:text-3xl font-light text-neutral-950">
                     {editingReviewId ? 'Edit Your Review' : 'Write a Product Review'}

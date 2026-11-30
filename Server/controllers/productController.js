@@ -56,6 +56,16 @@ const processProductData = async (req) => {
   if (data.categoryId !== undefined) data.categoryId = data.categoryId === '' || data.categoryId === 'null' ? null : parseInt(data.categoryId, 10);
   if (data.subCategoryId !== undefined) data.subCategoryId = data.subCategoryId === '' || data.subCategoryId === 'null' ? null : parseInt(data.subCategoryId, 10);
 
+  const rawWeight = data.shippingWeight !== undefined ? data.shippingWeight : data.weight;
+  const rawLength = data.shippingLength !== undefined ? data.shippingLength : data.length;
+  const rawWidth = data.shippingWidth !== undefined ? data.shippingWidth : data.width;
+  const rawBreadth = data.shippingBreadth !== undefined ? data.shippingBreadth : data.breadth;
+
+  if (rawWeight !== undefined) data.shippingWeight = rawWeight === '' || rawWeight === null ? null : parseFloat(rawWeight);
+  if (rawLength !== undefined) data.shippingLength = rawLength === '' || rawLength === null ? null : parseFloat(rawLength);
+  if (rawWidth !== undefined) data.shippingWidth = rawWidth === '' || rawWidth === null ? null : parseFloat(rawWidth);
+  if (rawBreadth !== undefined) data.shippingBreadth = rawBreadth === '' || rawBreadth === null ? null : parseFloat(rawBreadth);
+
   if (data.isFeatured !== undefined) data.isFeatured = data.isFeatured === 'true' || data.isFeatured === true;
   if (data.isNewArrival !== undefined) data.isNewArrival = data.isNewArrival === 'true' || data.isNewArrival === true;
   if (data.isBestSeller !== undefined) data.isBestSeller = data.isBestSeller === 'true' || data.isBestSeller === true;
@@ -108,6 +118,21 @@ const { toAbsoluteUrl, toRelativeUrl } = require('../utils/imageUrl');
 const formatProduct = (product, req) => {
   if (!product) return product;
   const json = typeof product.toJSON === 'function' ? product.toJSON() : { ...product };
+
+  // Shipping details for Shiprocket (supporting both shippingX and direct length/width/breadth/weight)
+  const weight = json.shippingWeight !== null && json.shippingWeight !== undefined ? parseFloat(json.shippingWeight) : (json.weight !== null && json.weight !== undefined ? parseFloat(json.weight) : null);
+  const length = json.shippingLength !== null && json.shippingLength !== undefined ? parseFloat(json.shippingLength) : (json.length !== null && json.length !== undefined ? parseFloat(json.length) : null);
+  const width = json.shippingWidth !== null && json.shippingWidth !== undefined ? parseFloat(json.shippingWidth) : (json.width !== null && json.width !== undefined ? parseFloat(json.width) : null);
+  const breadth = json.shippingBreadth !== null && json.shippingBreadth !== undefined ? parseFloat(json.shippingBreadth) : (json.breadth !== null && json.breadth !== undefined ? parseFloat(json.breadth) : null);
+
+  json.shippingWeight = weight;
+  json.shippingLength = length;
+  json.shippingWidth = width;
+  json.shippingBreadth = breadth;
+  json.weight = weight;
+  json.length = length;
+  json.width = width;
+  json.breadth = breadth;
 
   if (json.defaultProductImage) {
     json.defaultProductImage = toAbsoluteUrl(json.defaultProductImage, req);
@@ -210,8 +235,12 @@ const getAll = async (req, res) => {
 
 const getOne = async (req, res) => {
   try {
+    const param = req.params.slug;
+    const isNumeric = /^\d+$/.test(param);
+    const where = isNumeric ? { id: param } : { slug: param, isActive: true };
+
     const product = await Product.findOne({
-      where: { slug: req.params.slug, isActive: true },
+      where,
       include: [
         { model: Category, as: 'category' },
         { model: SubCategory, as: 'subcategory' },
@@ -228,6 +257,35 @@ const getOne = async (req, res) => {
 const create = async (req, res) => {
   try {
     const { data } = await processProductData(req);
+
+    // Validate shipping dimensions if updated
+    if (data.shippingWeight !== undefined && (data.shippingWeight === null || isNaN(data.shippingWeight) || data.shippingWeight <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Weight (kg) is required and must be greater than 0' });
+    }
+    if (data.shippingLength !== undefined && (data.shippingLength === null || isNaN(data.shippingLength) || data.shippingLength <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Length (cm) is required and must be greater than 0' });
+    }
+    if (data.shippingWidth !== undefined && (data.shippingWidth === null || isNaN(data.shippingWidth) || data.shippingWidth <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Width (cm) is required and must be greater than 0' });
+    }
+    if (data.shippingBreadth !== undefined && (data.shippingBreadth === null || isNaN(data.shippingBreadth) || data.shippingBreadth <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Breadth/Height (cm) is required and must be greater than 0' });
+    }
+
+    // Required Shipping dimensions for Shiprocket
+    if (data.shippingWeight === null || data.shippingWeight === undefined || isNaN(data.shippingWeight) || data.shippingWeight <= 0) {
+      return res.status(400).json({ success: false, message: 'Package Weight (kg) is required and must be greater than 0 for Shiprocket' });
+    }
+    if (data.shippingLength === null || data.shippingLength === undefined || isNaN(data.shippingLength) || data.shippingLength <= 0) {
+      return res.status(400).json({ success: false, message: 'Package Length (cm) is required and must be greater than 0 for Shiprocket' });
+    }
+    if (data.shippingWidth === null || data.shippingWidth === undefined || isNaN(data.shippingWidth) || data.shippingWidth <= 0) {
+      return res.status(400).json({ success: false, message: 'Package Width (cm) is required and must be greater than 0 for Shiprocket' });
+    }
+    if (data.shippingBreadth === null || data.shippingBreadth === undefined || isNaN(data.shippingBreadth) || data.shippingBreadth <= 0) {
+      return res.status(400).json({ success: false, message: 'Package Breadth/Height (cm) is required and must be greater than 0 for Shiprocket' });
+    }
+
     const product = await Product.create(data);
 
     // Handle single default variant sync if req.body.variants is not supplied
@@ -328,6 +386,20 @@ const update = async (req, res) => {
 
     const { data } = await processProductData(req);
 
+    // Validate shipping dimensions if updated
+    if (data.shippingWeight !== undefined && (data.shippingWeight === null || isNaN(data.shippingWeight) || data.shippingWeight <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Weight (kg) is required and must be greater than 0' });
+    }
+    if (data.shippingLength !== undefined && (data.shippingLength === null || isNaN(data.shippingLength) || data.shippingLength <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Length (cm) is required and must be greater than 0' });
+    }
+    if (data.shippingWidth !== undefined && (data.shippingWidth === null || isNaN(data.shippingWidth) || data.shippingWidth <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Width (cm) is required and must be greater than 0' });
+    }
+    if (data.shippingBreadth !== undefined && (data.shippingBreadth === null || isNaN(data.shippingBreadth) || data.shippingBreadth <= 0)) {
+      return res.status(400).json({ success: false, message: 'Package Breadth/Height (cm) is required and must be greater than 0' });
+    }
+
     // Identify and delete removed files safely
     const oldImages = product.images || [];
     const activeImages = new Set([
@@ -373,7 +445,7 @@ const update = async (req, res) => {
           });
 
           const existingGallery = v.images ? (typeof v.images === 'string' ? JSON.parse(v.images) : v.images) : (v.existingImages || []);
-          const mainVarImg = vMainPath || v.image || product.defaultProductImage || null;
+          const mainVarImg = vMainPath || v.image || newGalleryPaths[0] || product.defaultProductImage || null;
           const galleryFiltered = existingGallery.filter(img => img && img !== mainVarImg);
           const vImages = [...galleryFiltered, ...newGalleryPaths].slice(0, 5);
 

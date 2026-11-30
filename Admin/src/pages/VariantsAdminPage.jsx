@@ -425,6 +425,28 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
       finalSku = `SKU-P${selectedProductId}-V${prodVariants.length + 1}`;
     }
 
+    const pVal = parseFloat(price);
+    if (price === '' || price === null || price === undefined || isNaN(pVal) || pVal <= 0) {
+      toast.error('Selling Price is required and must be greater than 0');
+      return;
+    }
+    if (mrp !== '' && mrp !== null && mrp !== undefined) {
+      const mVal = parseFloat(mrp);
+      if (isNaN(mVal) || mVal <= 0) {
+        toast.error('MRP must be a valid number greater than 0');
+        return;
+      }
+      if (mVal <= pVal) {
+        toast.error(`MRP (₹${mVal}) must be greater than Selling Price (₹${pVal})`);
+        return;
+      }
+    }
+    const sVal = parseInt(stock, 10);
+    if (stock === '' || stock === null || stock === undefined || isNaN(sVal) || sVal < 0) {
+      toast.error('Stock must be 0 or greater');
+      return;
+    }
+
     if (!mainImageFile && !mainImagePreview) {
       toast.error('Main Variant Image is required');
       return;

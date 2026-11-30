@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
+import CtaLinkInput from '../components/CtaLinkInput';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { validateImageFile } from '../utils/fileValidation';
@@ -1271,20 +1272,19 @@ const SiteSettingsAdminPage = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-brand-grey mb-1.5">
+                      <label className="block text-xs font-semibold text-brand-grey mb-1.5" htmlFor="contact-cta-to">
                         Button Link Target
                       </label>
-                      <input
-                        type="text"
+                      <CtaLinkInput
+                        id="contact-cta-to"
                         value={settings.contact.to}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setSettings({
                             ...settings,
-                            contact: { ...settings.contact, to: e.target.value },
+                            contact: { ...settings.contact, to: val },
                           })
                         }
-                        className="w-full border border-brand-light px-3.5 py-2.5 rounded-lg text-sm focus:outline-none focus:border-brand-gold"
-                        placeholder="/contact"
+                        placeholder="e.g. /contact or select a page"
                       />
                     </div>
 

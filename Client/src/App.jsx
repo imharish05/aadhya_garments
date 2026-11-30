@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
@@ -10,29 +10,27 @@ import CartDrawer from './components/CartDrawer';
 import QuickViewModal from './components/QuickViewModal';
 import HomePage from './pages/HomePage';
 import ProductListingPage from './pages/ProductListingPage';
-import ProductDetailsPage from './pages/ProductDetailsPage';
-import CartPage from './pages/CartPage';
-import CheckoutPage from './pages/CheckoutPage';
-import OrderConfirmationPage from './pages/OrderConfirmationPage';
-import AccountLayout from './pages/account/AccountLayout';
-import ProfilePage from './pages/account/ProfilePage';
-import SavedAddressesPage from './pages/account/SavedAddressesPage';
-import OrdersPage from './pages/account/OrdersPage';
-import OrderDetailPage from './pages/account/OrderDetailPage';
-import ReturnDetailPage from './pages/account/ReturnDetailPage';
-import WishlistPage from './pages/account/WishlistPage';
-import SupportPage from './pages/account/SupportPage';
-import MyReviewsPage from './pages/account/MyReviewsPage';
-import ReturnsRefundsPage from './pages/account/ReturnsRefundsPage';
 import NotFoundPage from './pages/NotFoundPage';
 import LoaderPreviewPage from './pages/LoaderPreviewPage';
-import ContactPage from './pages/ContactPage';
-import AboutPage from './pages/AboutPage';
-import PrivacyPage from './pages/PrivacyPage';
-import TermsPage from './pages/TermsPage';
-import ShippingPage from './pages/ShippingPage';
-import CancellationPage from './pages/CancellationPage';
-import ReturnsPage from './pages/ReturnsPage';
+
+const ProductDetailsPage = lazy(() => import('./pages/ProductDetailsPage'));
+const CartPage = lazy(() => import('./pages/CartPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const OrderConfirmationPage = lazy(() => import('./pages/OrderConfirmationPage'));
+const AccountLayout = lazy(() => import('./pages/account/AccountLayout'));
+const ProfilePage = lazy(() => import('./pages/account/ProfilePage'));
+const SavedAddressesPage = lazy(() => import('./pages/account/SavedAddressesPage'));
+const OrdersPage = lazy(() => import('./pages/account/OrdersPage'));
+const OrderDetailPage = lazy(() => import('./pages/account/OrderDetailPage'));
+const WishlistPage = lazy(() => import('./pages/account/WishlistPage'));
+const SupportPage = lazy(() => import('./pages/account/SupportPage'));
+const MyReviewsPage = lazy(() => import('./pages/account/MyReviewsPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const ShippingPage = lazy(() => import('./pages/ShippingPage'));
+const CancellationPage = lazy(() => import('./pages/CancellationPage'));
 import api from './services/api';
 import { fetchProfile } from './redux/slices/authSlice';
 import { fetchWishlist } from './redux/slices/wishlistSlice';
@@ -82,10 +80,9 @@ const App = () => {
           success: { iconTheme: { primary: '#C9A24B', secondary: 'white' } },
         }}
       />
-      {/* Page fade transitions — Framer Motion */}
-      <AnimatePresence mode="wait">
-        <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<HomePage />} />
+      <Suspense fallback={null}>
+        <Routes>
+        <Route path="/" element={<HomePage />} />
           <Route path="/products" element={<ProductListingPage />} />
           <Route path="/category/:slug" element={<ProductListingPage />} />
           <Route path="/category/:slug/:sub" element={<ProductListingPage />} />
@@ -101,7 +98,9 @@ const App = () => {
           <Route path="/terms-and-conditions" element={<Navigate to="/terms" replace />} />
           <Route path="/shipping" element={<ShippingPage />} />
           <Route path="/cancellation" element={<CancellationPage />} />
-          <Route path="/returns" element={<ReturnsPage />} />
+          <Route path="/cancellation-policy" element={<CancellationPage />} />
+          <Route path="/refund-policy" element={<CancellationPage />} />
+          <Route path="/returns" element={<CancellationPage />} />
           <Route path="/login" element={<Navigate to={isAuthenticated ? "/account" : "/account?view=login"} replace />} />
           <Route path="/signin" element={<Navigate to={isAuthenticated ? "/account" : "/account?view=login"} replace />} />
           <Route path="/sign-in" element={<Navigate to={isAuthenticated ? "/account" : "/account?view=login"} replace />} />
@@ -114,8 +113,6 @@ const App = () => {
             <Route path="addresses" element={<SavedAddressesPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderDetailPage />} />
-            <Route path="orders/:orderId/returns/:id" element={<ReturnDetailPage />} />
-            <Route path="returns/:id" element={<ReturnDetailPage />} />
             <Route path="returns" element={<Navigate to="/account/orders" replace />} />
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="loyalty" element={<Navigate to="/account" replace />} />
@@ -125,7 +122,7 @@ const App = () => {
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </AnimatePresence>
+      </Suspense>
     </>
   );
 };

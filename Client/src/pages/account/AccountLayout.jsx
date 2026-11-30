@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { User, MapPin, Package, Heart, Star, Headphones, LogOut, Lock, Mail, Eye, EyeOff, Phone, ArrowLeft, CheckCircle, RefreshCw, MessageSquare, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
@@ -654,34 +654,37 @@ const AccountLayout = () => {
   const { items: ordersItems } = useSelector(s => s.orders);
   const wishlistCount = (wishlistItems || []).length;
   const ordersCount = (ordersItems || []).length;
+  const isProfilePage = location.pathname === '/account' || location.pathname === '/account/';
 
   return (
     <main id="main-content">
-      <div className="max-w-site mx-auto px-4 md:px-8 py-6 md:py-12">
+      <div className="max-w-site mx-auto px-4 md:px-8 py-4 sm:py-6 md:py-12">
         {/* Mobile Navigation Header & Horizontal Pill Strip (< md) */}
-        <div className="block md:hidden mb-6">
-          {/* User Info Bar */}
-          <div className="bg-gradient-to-r from-white via-[#FCFAF6] to-white shadow-xs px-3.5 py-3 rounded-2xl border border-neutral-200/80 flex items-center justify-between">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1C1812] to-[#2E271D] text-[#E8D49E] border border-[#C9A24B]/50 flex items-center justify-center flex-shrink-0 shadow-xs">
-                <span className="font-playfair font-bold text-xs">{customer?.name?.[0]?.toUpperCase() || 'A'}</span>
+        <div className="block md:hidden mb-4 sm:mb-6">
+          {/* User Info Bar (shown on sub-pages so users retain quick profile context & signout) */}
+          {!isProfilePage && (
+            <div className="bg-gradient-to-r from-white via-[#FCFAF6] to-white shadow-xs px-3.5 py-3 rounded-2xl border border-neutral-200/80 flex items-center justify-between mb-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1C1812] to-[#2E271D] text-[#E8D49E] border border-[#C9A24B]/50 flex items-center justify-center flex-shrink-0 shadow-xs">
+                  <span className="font-playfair font-bold text-xs">{customer?.name?.[0]?.toUpperCase() || 'A'}</span>
+                </div>
+                <div className="min-w-0">
+                  <p className="font-semibold text-xs text-neutral-900 truncate leading-tight">{customer?.name || 'Valued Member'}</p>
+                  <p className="text-[10px] text-neutral-500 truncate leading-tight">{customer?.email || '—'}</p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="font-semibold text-xs text-neutral-900 truncate leading-tight">{customer?.name || 'Valued Member'}</p>
-                <p className="text-[10px] text-neutral-500 truncate leading-tight">{customer?.email || '—'}</p>
-              </div>
+              <button
+                onClick={handleSignOut}
+                className="px-2.5 py-1 text-[11px] text-red-500 font-semibold hover:bg-red-50 rounded-lg flex items-center gap-1 transition-colors flex-shrink-0 border border-red-100"
+                id="mobile-account-logout"
+              >
+                <LogOut size={12} /> Sign Out
+              </button>
             </div>
-            <button
-              onClick={handleSignOut}
-              className="px-2.5 py-1 text-[11px] text-red-500 font-semibold hover:bg-red-50 rounded-lg flex items-center gap-1 transition-colors flex-shrink-0 border border-red-100"
-              id="mobile-account-logout"
-            >
-              <LogOut size={12} /> Sign Out
-            </button>
-          </div>
+          )}
 
           {/* Horizontal Nav Pills */}
-          <nav className="flex items-center gap-1.5 overflow-x-auto scrollbar-thin mt-2.5 py-1 select-none">
+          <nav className="flex items-center gap-1.5 overflow-x-auto scrollbar-thin py-1 select-none">
             {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
@@ -714,16 +717,16 @@ const AccountLayout = () => {
                 <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#1C1812] to-[#2E271D] text-[#E8D49E] border-2 border-[#C9A24B]/40 flex items-center justify-center mx-auto shadow-md ring-4 ring-[#C9A24B]/10">
                   <span className="font-playfair font-bold text-2xl tracking-wide">{customer?.name?.[0]?.toUpperCase() || 'A'}</span>
                 </div>
-                <div className="absolute -bottom-1 -right-1 bg-[#17130B] text-[#E5C778] p-1 rounded-full border border-[#C9A24B]/60 shadow-xs" title="Verified Account">
+                {/* <div className="absolute -bottom-1 -right-1 bg-[#17130B] text-[#E5C778] p-1 rounded-full border border-[#C9A24B]/60 shadow-xs" title="Verified Account">
                   <ShieldCheck size={12} strokeWidth={2.5} />
-                </div>
+                </div> */}
               </div>
               <p className="font-semibold text-neutral-900 text-sm tracking-tight truncate">{customer?.name || 'Valued Member'}</p>
               <p className="text-xs text-neutral-500 truncate mt-0.5">{customer?.email || '—'}</p>
-              <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FAF5E8] border border-[#E9D8A6]/60 text-[10px] font-semibold text-[#8B6E22] tracking-wider uppercase">
+              {/* <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FAF5E8] border border-[#E9D8A6]/60 text-[10px] font-semibold text-[#8B6E22] tracking-wider uppercase">
                 <Sparkles size={10} className="text-[#C9A24B]" />
                 <span>Verified Client</span>
-              </div>
+              </div> */}
             </div>
 
             {/* Navigation Menu */}
@@ -776,7 +779,7 @@ const AccountLayout = () => {
             </nav>
 
             {/* Concierge Assistance Card */}
-            <div className="mt-4 p-4 rounded-2xl bg-gradient-to-br from-[#FAF8F5] to-[#F3EEE3] border border-[#E8DFC8]/60 text-center">
+            {/* <div className="mt-4 p-4 rounded-2xl bg-gradient-to-br from-[#FAF8F5] to-[#F3EEE3] border border-[#E8DFC8]/60 text-center">
               <p className="text-[11px] font-semibold tracking-wider uppercase text-[#8B6E22]">Client Concierge</p>
               <p className="text-xs text-neutral-600 mt-1">Need assistance with your orders or sizing?</p>
               <a
@@ -785,7 +788,7 @@ const AccountLayout = () => {
               >
                 <Mail size={12} className="text-[#C9A24B]" /> Contact Support
               </a>
-            </div>
+            </div> */}
           </aside>
           <div className="flex-1 min-w-0"><Outlet /></div>
         </div>

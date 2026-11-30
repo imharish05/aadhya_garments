@@ -1,4 +1,4 @@
-﻿import { configureStore } from '@reduxjs/toolkit';
+import { configureStore } from '@reduxjs/toolkit';
 import authReducer from './slices/authSlice';
 import cartReducer from './slices/cartSlice';
 import productsReducer from './slices/productsSlice';
@@ -11,7 +11,6 @@ import currencyReducer from './slices/currencySlice';
 import searchReducer from './slices/searchSlice';
 
 import reviewsReducer from './slices/reviewsSlice';
-import returnsReducer from './slices/returnsSlice';
 
 const store = configureStore({
   reducer: {
@@ -26,7 +25,6 @@ const store = configureStore({
     currency: currencyReducer,
     search: searchReducer,
     reviews: reviewsReducer,
-    returns: returnsReducer,
   },
 });
 

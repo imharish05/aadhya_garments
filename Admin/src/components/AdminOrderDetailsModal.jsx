@@ -20,9 +20,8 @@ const STATUS_COLORS = {
   SHIPPED: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   OUT_FOR_DELIVERY: 'bg-orange-50 text-orange-700 border-orange-200',
   DELIVERED: 'bg-green-50 text-green-700 border-green-200',
-  CANCELLED: 'bg-red-50 text-red-700 border-red-200',
-  RETURNED: 'bg-pink-50 text-pink-700 border-pink-200',
   REFUNDED: 'bg-purple-50 text-purple-700 border-purple-200',
+  CANCELLED: 'bg-red-50 text-red-700 border-red-200',
   PAYMENT_RECEIVED_STOCK_FAILED: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
@@ -113,11 +112,6 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
   const billingObj = parseJsonObj(order.billingAddress) || {};
   const timeline = parseJsonObj(order.statusTimeline) || {};
 
-  const isCancelled = order.status === 'CANCELLED' || Boolean(timeline.CANCELLED) || Boolean(timeline.cancelReason);
-  const cancelReason = timeline.cancelReason || (typeof order.notes === 'string' ? (order.notes.match(/\[Cancelled by [^\]]+\]:\s*(.*)/)?.[1] || null) : null);
-  const cancelledBy = timeline.cancelledBy || (typeof order.notes === 'string' && order.notes.includes('[Cancelled by Customer]') ? 'CUSTOMER' : (isCancelled ? 'ADMIN / STORE' : null));
-  const cancelledAt = timeline.CANCELLED || (isCancelled ? order.updatedAt : null);
-
   const customerName = order.customer?.name || billingObj.fullName || billingObj.name || shippingObj.fullName || shippingObj.name || 'Guest / Customer';
   const customerEmail = order.customer?.email || billingObj.email || shippingObj.email || '';
   const customerPhone = order.customer?.phone || billingObj.phone || shippingObj.phone || '';
@@ -164,58 +158,6 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
 
         {/* Modal Body */}
         <div className="p-6 space-y-6">
-
-          {/* Cancellation Information Banner */}
-          {isCancelled && (
-            <div className="bg-red-50/90 border border-red-200 rounded-xl p-4 sm:p-5 text-xs text-red-950 space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-red-200/80">
-                <div className="flex items-center gap-2 text-red-700 font-bold text-sm">
-                  <AlertTriangle size={17} />
-                  <span>Order Cancellation Details</span>
-                </div>
-                {cancelledBy && (
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-300">
-                    Cancelled by: <strong>{cancelledBy === 'CUSTOMER' ? 'Customer' : cancelledBy}</strong>
-                  </span>
-                )}
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div className="bg-white p-3 rounded-lg border border-red-200/70">
-                  <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1">
-                    Cancellation Reason & Notes
-                  </span>
-                  <p className="font-semibold text-neutral-900 text-xs leading-relaxed">
-                    {cancelReason || 'No reason provided'}
-                  </p>
-                </div>
-
-                <div className="bg-white p-3 rounded-lg border border-red-200/70">
-                  <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1">
-                    Cancelled Date & Time
-                  </span>
-                  <p className="font-semibold text-neutral-900 text-xs">
-                    {cancelledAt 
-                      ? new Date(cancelledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-                      : 'Recently Cancelled'}
-                  </p>
-                </div>
-              </div>
-
-              {timeline.refundGatewayRef && (
-                <div className="text-[11px] text-emerald-900 bg-emerald-50 p-2.5 rounded-lg border border-emerald-300 flex items-center justify-between flex-wrap gap-2">
-                  <span>💳 <strong>Refund Reference ID:</strong> <span className="font-mono font-bold">{timeline.refundGatewayRef}</span></span>
-                  <span className="text-[10px] bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded uppercase">Full Refund Processed</span>
-                </div>
-              )}
-
-              {timeline.refundNote && (
-                <div className="text-[11px] text-red-800 bg-red-100/70 p-2.5 rounded-lg border border-red-200 flex items-center gap-2">
-                  <span>ℹ️ <strong>Refund Note:</strong> {timeline.refundNote}</span>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Customer Metadata Card */}
           <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-200/90 flex flex-wrap justify-between items-start gap-5 text-xs">
@@ -276,7 +218,7 @@ const AdminOrderDetailsModal = ({ order, onClose, onStatusUpdate }) => {
               <Package size={16} className="text-brand-gold" />
               Purchased Items ({order.items?.length || 0})
             </h3>
-            <div className="border border-neutral-200 rounded-lg overflow-hidden">
+            <div className="border border-neutral-200 rounded-lg overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-neutral-50 border-b border-neutral-200 text-[10px] uppercase tracking-wider font-semibold text-neutral-500">

@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 require('dotenv').config();
 const path = require('path');
 const fs = require('fs');
@@ -164,7 +164,7 @@ const sendOtpEmail = async (toEmail, name, otp) => {
                       Enter this OTP on the password reset screen. Do <strong>not</strong> share it with anyone.
                     </p>
                     <p style="margin:0;font-size:13px;color:#9CA3AF;line-height:1.6;">
-                      If you didn't request a password reset, you can safely ignore this email — your account remains secure.
+                      If you didn't request a password reset, you can safely ignore this email â€” your account remains secure.
                     </p>
                   </td>
                 </tr>
@@ -174,8 +174,8 @@ const sendOtpEmail = async (toEmail, name, otp) => {
                   <td style="background:#FAF9F6;padding:20px 40px;border-top:1px solid #EAEAEA;text-align:center;">
                     <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;line-height:1.6;">
-                      © ${new Date().getFullYear()} Twin A Apparels. All rights reserved.<br/>
-                      This is an automated email — please do not reply directly.
+                      Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.<br/>
+                      This is an automated email â€” please do not reply directly.
                     </p>
                   </td>
                 </tr>
@@ -189,7 +189,7 @@ const sendOtpEmail = async (toEmail, name, otp) => {
   };
 
   const info = await transporter.sendMail(mailOptions);
-  console.log(`✅ Reset OTP email sent to ${toEmail} — MessageID: ${info.messageId}`);
+  console.log(`âœ… Reset OTP email sent to ${toEmail} â€” MessageID: ${info.messageId}`);
   return info;
 };
 
@@ -231,7 +231,7 @@ const sendFraudOtpEmail = async (toEmail, name, otp) => {
                 <tr>
                   <td style="padding:36px 40px;">
                     <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#1A1A1A;">
-                      🔒 Order Security Verification
+                      ðŸ”’ Order Security Verification
                     </h1>
                     <p style="margin:0 0 12px;font-size:14px;color:#4B5563;line-height:1.6;">
                       Hi <strong style="color:#1A1A1A;">${name || 'Valued Customer'}</strong>,
@@ -263,8 +263,8 @@ const sendFraudOtpEmail = async (toEmail, name, otp) => {
                   <td style="background:#FAF9F6;padding:20px 40px;border-top:1px solid #EAEAEA;text-align:center;">
                     <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;line-height:1.6;">
-                      © ${new Date().getFullYear()} Twin A Apparels Security Concierge. All rights reserved.<br/>
-                      This is an automated security email — please do not reply.
+                      Â© ${new Date().getFullYear()} Twin A Apparels Security Concierge. All rights reserved.<br/>
+                      This is an automated security email â€” please do not reply.
                     </p>
                   </td>
                 </tr>
@@ -278,7 +278,7 @@ const sendFraudOtpEmail = async (toEmail, name, otp) => {
   };
 
   const info = await transporter.sendMail(mailOptions);
-  console.log(`✅ Order verification OTP email sent to ${toEmail} — MessageID: ${info.messageId}`);
+  console.log(`âœ… Order verification OTP email sent to ${toEmail} â€” MessageID: ${info.messageId}`);
   return info;
 };
 
@@ -415,20 +415,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
         icon: '',
         message: 'Your order has been successfully delivered. We hope you love your purchase!',
       },
-      CANCELLED: {
-        heading: 'Your Order Has Been Cancelled',
-        subject: `Your Order ${order.orderNumber} Has Been Cancelled`,
-        badgeText: 'Cancelled',
-        icon: '',
-        message: 'Your order has been cancelled. If you have any questions or require assistance, please contact support.',
-      },
-      RETURNED: {
-        heading: 'Your Return Has Been Processed',
-        subject: `Return Processed for Order ${order.orderNumber} - Twin A Apparels`,
-        badgeText: 'Returned',
-        icon: '',
-        message: 'Your return has been successfully received and processed. If a refund is due, it will be credited to your original payment method.',
-      },
+
       REFUNDED: {
         heading: 'Refund Has Been Processed',
         subject: `Refund Processed for Order ${order.orderNumber} - Twin A Apparels`,
@@ -447,7 +434,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
     };
 
     // Currency symbol formatting
-    const currencySymbol = order.currency === 'AED' ? 'AED ' : '₹';
+    const currencySymbol = order.currency === 'AED' ? 'AED ' : 'â‚¹';
 
     // Format items HTML table rows
     let itemsHtml = '';
@@ -468,7 +455,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
         }
 
         const variantText = (parsedVariant && typeof parsedVariant === 'object')
-          ? Object.entries(parsedVariant).map(([k, v]) => `${k}: ${v}`).join(' · ')
+          ? Object.entries(parsedVariant).map(([k, v]) => `${k}: ${v}`).join(' Â· ')
           : '';
 
         const itemUnitPrice = parseFloat(item.unitPrice || item.totalPrice || 0);
@@ -512,7 +499,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
         <div style="background: #FFFDF8; border: 1px solid #F3E8C9; border-radius: 8px; padding: 14px 16px; margin-bottom: 24px;">
           <p style="margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: #8A6714; letter-spacing: 0.08em; font-weight: 700;">Shipment Tracking</p>
           ${order.trackingNumber ? `<p style="margin: 0 0 4px; font-size: 13px; color: #1F2937;"><strong>Tracking ID:</strong> ${order.trackingNumber}</p>` : ''}
-          ${order.trackingUrl ? `<p style="margin: 4px 0 0; font-size: 13px;"><a href="${order.trackingUrl}" target="_blank" style="color: #C9A24B; text-decoration: underline; font-weight: bold;">Track Package Live →</a></p>` : ''}
+          ${order.trackingUrl ? `<p style="margin: 4px 0 0; font-size: 13px;"><a href="${order.trackingUrl}" target="_blank" style="color: #C9A24B; text-decoration: underline; font-weight: bold;">Track Package Live â†’</a></p>` : ''}
         </div>
       `;
     }
@@ -700,7 +687,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
                       Need help? Contact us at <a href="mailto:${process.env.EMAIL_USER}" style="color:#C9A24B;text-decoration:underline;font-weight:600;">${process.env.EMAIL_USER}</a>
                     </p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;">
-                      © ${new Date().getFullYear()} Twin A Apparels. All rights reserved.
+                      Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.
                     </p>
                   </td>
                 </tr>
@@ -760,7 +747,7 @@ const sendRestockAlertEmail = async (toEmail, productName, productSlug, image) =
 
     const attachments = [];
 
-    // ── 1. Resolve Brand Logo Attachment ──
+    // â”€â”€ 1. Resolve Brand Logo Attachment â”€â”€
     const clientLogoPath = path.join(__dirname, '../../Client/public/logo.png');
     const adminLogoPath = path.join(__dirname, '../../Admin/public/logo.jpg');
     let chosenLogoPath = null;
@@ -778,7 +765,7 @@ const sendRestockAlertEmail = async (toEmail, productName, productSlug, image) =
       });
     }
 
-    // ── 2. Resolve Product Image Attachment / URL ──
+    // â”€â”€ 2. Resolve Product Image Attachment / URL â”€â”€
     const serverBaseUrl = (process.env.SERVER_URL || process.env.API_URL || process.env.BACKEND_URL || process.env.VITE_API_URL || '').replace(/\/$/, '');
     let resolvedImageSrc = '';
     let rawImg = image;
@@ -948,7 +935,7 @@ const sendRestockAlertEmail = async (toEmail, productName, productSlug, image) =
                     <td style="background-color:#FAF9F6;padding:24px 40px;text-align:center;color:#888888;font-size:11px;line-height:1.6;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                       <p style="margin:0 0 8px;color:#888888;">You received this email because you requested restock notifications for this item.</p>
-                      <p style="margin:0;color:#9CA3AF;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1088,7 +1075,7 @@ const sendContactEnquiryAdminNotification = async (enquiryData) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels ADMIN CONCIERGE</p>
-                      <p style="margin:0;color:#9CA3AF;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
 
@@ -1102,13 +1089,13 @@ const sendContactEnquiryAdminNotification = async (enquiryData) => {
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log(`✅ Contact enquiry admin notification email sent to [${adminEmail}] — MsgID: ${info.messageId}`);
+    console.log(`âœ… Contact enquiry admin notification email sent to [${adminEmail}] â€” MsgID: ${info.messageId}`);
     return info;
   } catch (err) {
     if (err.message && (err.message.includes('550-5.4.5') || err.message.includes('Daily user sending limit exceeded'))) {
-      console.warn(`⚠️ [EMAIL SERVICE] Gmail daily sending quota exceeded (550-5.4.5) on sender account [${process.env.EMAIL_USER}]. Please wait for Google's quota reset or configure a fresh Gmail App Password / SMTP relay in Server/.env.`);
+      console.warn(`âš ï¸ [EMAIL SERVICE] Gmail daily sending quota exceeded (550-5.4.5) on sender account [${process.env.EMAIL_USER}]. Please wait for Google's quota reset or configure a fresh Gmail App Password / SMTP relay in Server/.env.`);
     } else {
-      console.error(`❌ Failed to send contact enquiry admin email:`, err.message);
+      console.error(`âŒ Failed to send contact enquiry admin email:`, err.message);
     }
     throw err;
   }
@@ -1131,7 +1118,7 @@ const sendContactEnquiryCustomerAcknowledgment = async (enquiryData) => {
     const mailOptions = {
       from: `"Twin A Apparels Concierge" <${process.env.EMAIL_USER}>`,
       to: email,
-      subject: `We've received your inquiry — Twin A Apparels Concierge`,
+      subject: `We've received your inquiry â€” Twin A Apparels Concierge`,
       text: `Dear ${name},\n\n` +
         `Thank you for reaching out to Twin A Apparels Concierge.\n\n` +
         `We have received your message regarding "${subject || 'General Inquiry'}". Our concierge desk is reviewing your details and will respond within 24 business hours.\n\n` +
@@ -1197,7 +1184,7 @@ const sendContactEnquiryCustomerAcknowledgment = async (enquiryData) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#9CA3AF;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
 
@@ -1211,13 +1198,13 @@ const sendContactEnquiryCustomerAcknowledgment = async (enquiryData) => {
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log(`✅ Contact inquiry customer acknowledgment sent to ${email} — MsgID: ${info.messageId}`);
+    console.log(`âœ… Contact inquiry customer acknowledgment sent to ${email} â€” MsgID: ${info.messageId}`);
     return info;
   } catch (err) {
     if (err.message && (err.message.includes('550-5.4.5') || err.message.includes('Daily user sending limit exceeded'))) {
-      console.warn(`⚠️ [EMAIL SERVICE] Gmail daily sending quota exceeded (550-5.4.5) on sender account [${process.env.EMAIL_USER}]. Customer auto-reply temporarily deferred.`);
+      console.warn(`âš ï¸ [EMAIL SERVICE] Gmail daily sending quota exceeded (550-5.4.5) on sender account [${process.env.EMAIL_USER}]. Customer auto-reply temporarily deferred.`);
     } else {
-      console.error(`❌ Failed to send customer contact acknowledgment to ${enquiryData?.email}:`, err.message);
+      console.error(`âŒ Failed to send customer contact acknowledgment to ${enquiryData?.email}:`, err.message);
     }
     return null;
   }
@@ -1233,7 +1220,7 @@ const sendTestNotificationEmail = async (targetEmail) => {
   const mailOptions = {
     from: `"Twin A Apparels System" <${process.env.EMAIL_USER}>`,
     to: recipient,
-    subject: `Test Email Alert — Twin A Apparels Notification System`,
+    subject: `Test Email Alert â€” Twin A Apparels Notification System`,
     text: `This is a test notification email from Twin A Apparels.\n\nYour SMTP email delivery system is functioning properly.\nTimestamp: ${new Date().toISOString()}`,
     html: `
       <div style="font-family:${SANS_SERIF_FONT};max-width:550px;margin:0 auto;padding:30px;background:#ffffff;border:1px solid #EAEAEA;border-radius:10px;">
@@ -1253,7 +1240,7 @@ const sendTestNotificationEmail = async (targetEmail) => {
   };
 
   const info = await transporter.sendMail(mailOptions);
-  console.log(`Test email successfully dispatched to [${recipient}] — MsgID: ${info.messageId}`);
+  console.log(`Test email successfully dispatched to [${recipient}] â€” MsgID: ${info.messageId}`);
   return info;
 };
 
@@ -1272,13 +1259,13 @@ const sendMarketingAutomationReport = async ({
 }) => {
   try {
     const transporter = createTransporter();
-    const currencySymbol = currency === 'AED' ? 'AED ' : '₹';
+    const currencySymbol = currency === 'AED' ? 'AED ' : 'â‚¹';
     const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
     const supportEmail = process.env.ADMIN_EMAIL || process.env.EMAIL_USER;
     const cartCheckoutUrl = couponCode ? `${clientUrl}/cart?discount=${couponCode}` : `${clientUrl}/cart`;
     const exploreUrl = `${clientUrl}/products`;
 
-    // ── Resolve Logo Attachment ──
+    // â”€â”€ Resolve Logo Attachment â”€â”€
     const clientLogoPath = path.join(__dirname, '../../Client/public/logo.png');
     const adminLogoPath = path.join(__dirname, '../../Admin/public/logo.jpg');
     let chosenLogoPath = null;
@@ -1297,7 +1284,7 @@ const sendMarketingAutomationReport = async ({
       });
     }
 
-    // ── Fetch Recent Collection Highlights from DB ──
+    // â”€â”€ Fetch Recent Collection Highlights from DB â”€â”€
     let recentProducts = [];
     try {
       const { Product } = require('../models');
@@ -1311,7 +1298,7 @@ const sendMarketingAutomationReport = async ({
       console.warn('[emailService] Could not fetch recent collection products:', err.message);
     }
 
-    // ── Header Logo or Brand HTML Helper ──
+    // â”€â”€ Header Logo or Brand HTML Helper â”€â”€
     const getHeaderHtml = (subtitle = 'Customer Services') => `
       <tr>
         <td style="background-color:#161616;padding:26px 40px;text-align:center;">
@@ -1330,7 +1317,7 @@ const sendMarketingAutomationReport = async ({
       <tr><td style="background:#C9A24B;height:3px;"></td></tr>
     `;
 
-    // ── Helper to build item rows ──
+    // â”€â”€ Helper to build item rows â”€â”€
     const buildItemsTableHtml = () => {
       if (!Array.isArray(items) || items.length === 0) return '';
       const rows = items.map(item => {
@@ -1382,7 +1369,7 @@ const sendMarketingAutomationReport = async ({
 
     const itemsHtml = buildItemsTableHtml();
 
-    // ── Helper to build Recent Collection Highlights HTML ──
+    // â”€â”€ Helper to build Recent Collection Highlights HTML â”€â”€
     const buildRecentCollectionsHtml = () => {
       if (!Array.isArray(recentProducts) || recentProducts.length === 0) {
         return `
@@ -1393,7 +1380,7 @@ const sendMarketingAutomationReport = async ({
       }
 
       const productRows = recentProducts.map(p => {
-        const pCurrency = p.currency === 'AED' ? 'AED ' : '₹';
+        const pCurrency = p.currency === 'AED' ? 'AED ' : 'â‚¹';
         const pPrice = parseFloat(p.price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
         return `
           <tr>
@@ -1454,7 +1441,7 @@ const sendMarketingAutomationReport = async ({
                         Hi ${customerName},
                       </p>
                       <p style="margin:0 0 20px;font-size:14px;color:#4B5563;line-height:1.6;">
-                        We noticed you didn't finish checking out! Don't worry—we’ve saved the items in your cart so you can pick up right where you left off.
+                        We noticed you didn't finish checking out! Don't worryâ€”weâ€™ve saved the items in your cart so you can pick up right where you left off.
                       </p>
 
                       <!-- Section: YOUR RESERVED CART -->
@@ -1508,7 +1495,7 @@ const sendMarketingAutomationReport = async ({
                   <tr>
                     <td style="background-color:#161616;padding:20px 40px;text-align:center;color:#888888;font-size:11px;line-height:1.6;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#888888;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#888888;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1588,7 +1575,7 @@ const sendMarketingAutomationReport = async ({
                   <tr>
                     <td style="background-color:#0F172A;padding:20px 40px;text-align:center;color:#94A3B8;font-size:11px;line-height:1.6;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#64748B;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#64748B;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1600,7 +1587,7 @@ const sendMarketingAutomationReport = async ({
       `;
 
     // =========================================================================
-    // 3. FULL NOTIFICATION / 360° AUTOMATION SUMMARY
+    // 3. FULL NOTIFICATION / 360Â° AUTOMATION SUMMARY
     // =========================================================================
     } else {
       subject = `Unified Shopping and Notification Summary for ${customerName} - Twin A Apparels`;
@@ -1629,7 +1616,7 @@ const sendMarketingAutomationReport = async ({
                         Hi ${customerName},
                       </p>
                       <p style="margin:0 0 24px;font-size:14px;color:#4B5563;line-height:1.6;">
-                        We’ve consolidated your active cart, channel updates, and special incentives into one unified summary.
+                        Weâ€™ve consolidated your active cart, channel updates, and special incentives into one unified summary.
                       </p>
 
                       <!-- Section 1: 1. SAVED CART SUMMARY -->
@@ -1696,7 +1683,7 @@ const sendMarketingAutomationReport = async ({
                   <tr>
                     <td style="background-color:#111827;padding:20px 40px;text-align:center;color:#9CA3AF;font-size:11px;line-height:1.6;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#9CA3AF;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -1726,249 +1713,6 @@ const sendMarketingAutomationReport = async ({
   }
 };
 
-/**
- * Send an email notification for a return request lifecycle status update
- * (REQUESTED, APPROVED, PICKUP_SCHEDULED, PICKED_UP, RECEIVED_AT_WAREHOUSE, REFUNDED, REJECTED)
- */
-const sendReturnStatusNotification = async (returnRequest, customer, order) => {
-  try {
-    const transporter = createTransporter();
-    const recipientEmail = customer?.email || order?.shippingAddress?.email || order?.billingAddress?.email;
-    if (!recipientEmail) {
-      console.warn(`[sendReturnStatusNotification] No email address found for return ${returnRequest.returnNumber}`);
-      return null;
-    }
-
-    const customerName = (
-      customer?.name ||
-      order?.shippingAddress?.name ||
-      order?.shippingAddress?.fullName ||
-      order?.billingAddress?.name ||
-      'Valued Customer'
-    ).trim();
-
-    const status = (returnRequest.status || 'REQUESTED').toUpperCase();
-    const currency = returnRequest.currency || order?.currency || 'INR';
-    const currencySymbol = currency === 'AED' ? 'AED ' : '₹';
-    const refundAmountFormatted = `${currencySymbol}${parseFloat(returnRequest.refundAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-    let pickupDateStr = '';
-    if (returnRequest.pickupDate) {
-      try {
-        pickupDateStr = new Date(returnRequest.pickupDate).toLocaleDateString('en-IN', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        });
-      } catch (e) {
-        pickupDateStr = String(returnRequest.pickupDate);
-      }
-    }
-
-    const statusConfigs = {
-      REQUESTED: {
-        subject: `Return Request Received: #${returnRequest.returnNumber} - Twin A Apparels`,
-        heading: 'Return Request Received',
-        badgeText: 'Under Review',
-        badgeBg: '#FEF3C7',
-        badgeColor: '#92400E',
-        message: `We have received your return request for <strong>${returnRequest.productName}</strong>. Our quality verification team is reviewing your claim and unboxing video.`,
-      },
-      APPROVED: {
-        subject: `Return Approved: #${returnRequest.returnNumber} - Twin A Apparels`,
-        heading: 'Return Claim Approved',
-        badgeText: 'Return Approved',
-        badgeBg: '#DBEAFE',
-        badgeColor: '#1E40AF',
-        message: `Great news! Your return request for <strong>${returnRequest.productName}</strong> has been approved. We are scheduling a courier pickup for your package.`,
-      },
-      PICKUP_SCHEDULED: {
-        subject: `Courier Pickup Scheduled: #${returnRequest.returnNumber} - Twin A Apparels`,
-        heading: 'Courier Pickup Scheduled',
-        badgeText: 'Pickup Scheduled',
-        badgeBg: '#F3E8FF',
-        badgeColor: '#6B21A8',
-        message: `Doorstep pickup has been scheduled for your return${pickupDateStr ? ` on <strong>${pickupDateStr}</strong>` : ''}. Please keep the item safely packed with all tags and original accessories for the courier executive.`,
-      },
-      PICKED_UP: {
-        subject: `Item Picked Up: #${returnRequest.returnNumber} - Twin A Apparels`,
-        heading: 'Item Picked Up',
-        badgeText: 'Item Collected',
-        badgeBg: '#E0E7FF',
-        badgeColor: '#3730A3',
-        message: `Your returned item <strong>${returnRequest.productName}</strong> has been collected by our courier partner and is in transit to our warehouse.`,
-      },
-      RECEIVED_AT_WAREHOUSE: {
-        subject: `Parcel Received at Warehouse: #${returnRequest.returnNumber} - Twin A Apparels`,
-        heading: 'Received at Warehouse',
-        badgeText: 'Under Inspection',
-        badgeBg: '#CCFBF1',
-        badgeColor: '#115E59',
-        message: `Your return package for <strong>${returnRequest.productName}</strong> has reached our warehouse facility and is undergoing final inspection prior to refund issuance.`,
-      },
-      REFUNDED: {
-        subject: `Refund Processed: #${returnRequest.returnNumber} - Twin A Apparels`,
-        heading: 'Refund Completed',
-        badgeText: 'Refunded',
-        badgeBg: '#D1FAE5',
-        badgeColor: '#065F46',
-        message: `Your refund of <strong>${refundAmountFormatted}</strong> for <strong>${returnRequest.productName}</strong> has been successfully processed! The funds have been initiated to your account${returnRequest.refundTransactionRef ? ` (Ref: ${returnRequest.refundTransactionRef})` : ''}.`,
-      },
-      REJECTED: {
-        subject: `Update on Return Request: #${returnRequest.returnNumber} - Twin A Apparels`,
-        heading: 'Return Request Declined',
-        badgeText: 'Rejected',
-        badgeBg: '#FEE2E2',
-        badgeColor: '#991B1B',
-        message: `After review, we regret to inform you that your return request for <strong>${returnRequest.productName}</strong> could not be approved.`,
-      },
-    };
-
-    const config = statusConfigs[status] || {
-      subject: `Update on Return Request: #${returnRequest.returnNumber} - Twin A Apparels`,
-      heading: `Return Status: ${status}`,
-      badgeText: status,
-      badgeBg: '#F3F4F6',
-      badgeColor: '#374151',
-      message: `The status of your return request for ${returnRequest.productName} has been updated to ${status}.`,
-    };
-
-    const logoAttachment = getBrandLogoAttachment();
-    const attachments = logoAttachment ? [logoAttachment] : [];
-    const logoSrc = logoAttachment ? 'cid:twin-a-apparels-logo' : '';
-
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${config.subject}</title>
-      </head>
-      <body style="margin: 0; padding: 0; background-color: #F8F9FA; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1F2937;">
-        <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 30px auto; background-color: #FFFFFF; border-radius: 12px; overflow: hidden; border: 1px solid #E5E7EB; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
-          <!-- Header -->
-          <tr>
-            <td style="background-color: #111827; padding: 28px 24px; text-align: center;">
-              ${logoSrc ? `<img src="${logoSrc}" alt="Twin A Apparels" style="max-height: 48px; width: auto; margin-bottom: 8px;" />` : `<h1 style="color: #D4AF37; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: 1px;">Twin A Apparels</h1>`}
-              <p style="color: #9CA3AF; margin: 4px 0 0; font-size: 11px; text-transform: uppercase; letter-spacing: 2px;">Returns & Customer Concierge</p>
-            </td>
-          </tr>
-
-          <!-- Main Body -->
-          <tr>
-            <td style="padding: 32px 28px;">
-              <div style="text-align: center; margin-bottom: 24px;">
-                <span style="display: inline-block; background-color: ${config.badgeBg}; color: ${config.badgeColor}; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 4px 14px; border-radius: 20px;">
-                  ${config.badgeText}
-                </span>
-                <h2 style="color: #111827; font-size: 20px; font-weight: 700; margin: 12px 0 6px;">
-                  ${config.heading}
-                </h2>
-                <p style="color: #6B7280; font-size: 13px; margin: 0;">
-                  Return Reference: <strong style="color: #111827; font-family: monospace;">${returnRequest.returnNumber}</strong>
-                </p>
-              </div>
-
-              <p style="font-size: 14px; line-height: 1.6; color: #374151; margin-bottom: 20px;">
-                Dear <strong>${customerName}</strong>,<br><br>
-                ${config.message}
-              </p>
-
-              <!-- Pickup Date Highlight Box -->
-              ${status === 'PICKUP_SCHEDULED' && pickupDateStr ? `
-                <div style="background-color: #FAF5FF; border: 1px solid #E9D5FF; border-radius: 8px; padding: 16px 20px; margin: 20px 0; text-align: center;">
-                  <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #6B21A8; text-transform: uppercase; letter-spacing: 1px;">
-                    🚚 Scheduled Pickup Date
-                  </p>
-                  <p style="margin: 0; font-size: 18px; font-weight: 800; color: #1E1B4B;">
-                    ${pickupDateStr}
-                  </p>
-                  <p style="margin: 6px 0 0; font-size: 12px; color: #7E22CE;">
-                    Please ensure the item is boxed with original accessories before the pickup partner arrives.
-                  </p>
-                </div>
-              ` : ''}
-
-              <!-- Refund Highlight Box -->
-              ${status === 'REFUNDED' ? `
-                <div style="background-color: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 8px; padding: 16px 20px; margin: 20px 0; text-align: center;">
-                  <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #065F46; text-transform: uppercase; letter-spacing: 1px;">
-                    💰 Amount Refunded
-                  </p>
-                  <p style="margin: 0; font-size: 22px; font-weight: 800; color: #047857; font-family: monospace;">
-                    ${refundAmountFormatted}
-                  </p>
-                  ${returnRequest.refundTransactionRef ? `
-                    <p style="margin: 6px 0 0; font-size: 12px; color: #065F46;">
-                      Transaction / Gateway Reference: <strong>${returnRequest.refundTransactionRef}</strong>
-                    </p>
-                  ` : ''}
-                </div>
-              ` : ''}
-
-              <!-- Rejection Reason Highlight Box -->
-              ${status === 'REJECTED' && returnRequest.rejectedReason ? `
-                <div style="background-color: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 14px 18px; margin: 20px 0;">
-                  <p style="margin: 0 0 4px; font-size: 11px; font-weight: 700; color: #991B1B; text-transform: uppercase;">
-                    Reason for Decision:
-                  </p>
-                  <p style="margin: 0; font-size: 13px; color: #B91C1C; line-height: 1.5;">
-                    "${returnRequest.rejectedReason}"
-                  </p>
-                </div>
-              ` : ''}
-
-              <!-- Item Snapshot Box -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="margin: 24px 0 20px; background-color: #F9FAFB; border: 1px solid #F3F4F6; border-radius: 8px; overflow: hidden;">
-                <tr>
-                  <td style="padding: 16px; font-size: 13px; color: #1F2937;">
-                    <p style="margin: 0 0 4px; font-weight: 700; font-size: 14px;">${returnRequest.productName}</p>
-                    <p style="margin: 0 0 4px; font-size: 12px; color: #6B7280;">Return Quantity: <strong>${returnRequest.quantity}</strong></p>
-                    <p style="margin: 0; font-size: 12px; color: #6B7280;">Refund Value: <strong style="color: #D4AF37;">${refundAmountFormatted}</strong></p>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- CTA Button -->
-              <div style="text-align: center; margin: 30px 0 10px;">
-                <a href="${(process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '')}/account/returns/${returnRequest.id || returnRequest.returnNumber}" style="display: inline-block; background-color: #111827; color: #FFFFFF; text-decoration: none; padding: 12px 28px; border-radius: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.5px;">
-                  Track Return Status
-                </a>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td style="background-color: #F9FAFB; padding: 20px 24px; text-align: center; border-top: 1px solid #E5E7EB; font-size: 12px; color: #9CA3AF;">
-              <p style="margin: 0 0 4px;">Twin A Apparels Concierge Support</p>
-              <p style="margin: 0;">If you have any questions regarding your return or pickup, simply reply to this email.</p>
-            </td>
-          </tr>
-        </table>
-      </body>
-      </html>
-    `;
-
-    const mailOptions = {
-      from: `"Twin A Apparels Customer Support" <${process.env.EMAIL_USER}>`,
-      to: recipientEmail,
-      subject: config.subject,
-      text: `Dear ${customerName},\n\nUpdate on Return Request #${returnRequest.returnNumber}:\n${config.title}\n\n${config.message}\n\nItem: ${returnRequest.productName} (Qty: ${returnRequest.quantity})\nRefund Value: ${refundAmountFormatted}\n\nTrack your return status:\n${(process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '')}/account/returns/${returnRequest.id || returnRequest.returnNumber}\n\nWarm regards,\nTwin A Apparels Concierge Support`,
-      html: htmlContent,
-      attachments,
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    console.log(`[sendReturnStatusNotification] Return email (${status}) sent to ${recipientEmail} - MsgID: ${info.messageId}`);
-    return info;
-  } catch (err) {
-    console.error(`[sendReturnStatusNotification] Error sending return email for ${returnRequest.returnNumber}:`, err.message);
-    return null;
-  }
-};
 
 /**
  * Sends a Welcome Registration Email to newly registered customers.
@@ -2024,7 +1768,7 @@ const sendWelcomeEmail = async (toEmail, name) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;line-height:1.6;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
-                      <p style="margin:0;color:#9CA3AF;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -2097,7 +1841,7 @@ const sendPasswordChangedEmail = async (toEmail, name) => {
                   <tr>
                     <td style="background:#FAF9F6;padding:20px 40px;border-top:1px solid #EAEAEA;text-align:center;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels SECURITY</p>
-                      <p style="margin:0;font-size:11px;color:#9CA3AF;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;font-size:11px;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -2110,10 +1854,10 @@ const sendPasswordChangedEmail = async (toEmail, name) => {
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log(`✅ Password changed alert sent to ${toEmail} - MsgID: ${info.messageId}`);
+    console.log(`âœ… Password changed alert sent to ${toEmail} - MsgID: ${info.messageId}`);
     return info;
   } catch (err) {
-    console.error(`❌ Failed to send password changed alert to ${toEmail}:`, err.message);
+    console.error(`âŒ Failed to send password changed alert to ${toEmail}:`, err.message);
     return null;
   }
 };
@@ -2166,7 +1910,7 @@ const sendLowStockAdminAlert = async (lowStockItems = []) => {
                         Low Stock Inventory Alert
                       </h2>
                       <p style="margin:0 0 20px;font-size:14px;color:#4B5563;line-height:1.6;">
-                        The following products have reached critical inventory thresholds (≤ 10 units remaining) and require reordering:
+                        The following products have reached critical inventory thresholds (â‰¤ 10 units remaining) and require reordering:
                       </p>
 
                       <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #E5E7EB;border-radius:8px;overflow:hidden;margin-bottom:24px;">
@@ -2187,7 +1931,7 @@ const sendLowStockAdminAlert = async (lowStockItems = []) => {
                   <tr>
                     <td style="background-color:#FAF9F6;padding:20px 40px;text-align:center;color:#888888;font-size:11px;border-top:1px solid #EAEAEA;">
                       <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;font-size:12px;">Twin A Apparels INVENTORY</p>
-                      <p style="margin:0;color:#9CA3AF;">© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                      <p style="margin:0;color:#9CA3AF;">Â© ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
                     </td>
                   </tr>
                 </table>
@@ -2200,10 +1944,10 @@ const sendLowStockAdminAlert = async (lowStockItems = []) => {
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log(`✅ Low stock alert email sent to ${adminEmail} - MsgID: ${info.messageId}`);
+    console.log(`âœ… Low stock alert email sent to ${adminEmail} - MsgID: ${info.messageId}`);
     return info;
   } catch (err) {
-    console.error(`❌ Failed to send low stock alert to admin:`, err.message);
+    console.error(`âŒ Failed to send low stock alert to admin:`, err.message);
     return null;
   }
 };
@@ -2212,7 +1956,7 @@ module.exports = {
   sendOtpEmail,
   sendFraudOtpEmail,
   sendOrderStatusNotification,
-  sendReturnStatusNotification,
+
   sendRestockAlertEmail,
   sendContactEnquiryAdminNotification,
   sendContactEnquiryCustomerAcknowledgment,

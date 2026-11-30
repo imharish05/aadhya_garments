@@ -11,13 +11,10 @@ import { isTokenExpired } from '../utils/tokenHelper';
 import { logout, updateAccessToken } from '../redux/slices/authSlice';
 
 let store;
-const getStore = async () => {
-  if (!store) {
-    const module = await import('../redux/store');
-    store = module.default;
-  }
-  return store;
+export const injectStore = (_store) => {
+  store = _store;
 };
+const getStore = () => store;
 
 // Queue for holding requests while refreshing access token
 let isRefreshing = false;
@@ -74,8 +71,8 @@ api.interceptors.request.use(async (config) => {
       if (refreshExpired || !refreshToken) {
         // Scenario 3: Both tokens expired -> logout
         clearTokens();
-        const storeInstance = await getStore();
-        storeInstance.dispatch(logout());
+        const storeInstance = getStore();
+        storeInstance?.dispatch(logout());
         return Promise.reject(new Error('Session expired. Please log in again.'));
       } else {
         // Scenario 1: Access token expired, Refresh token valid -> refresh access token
@@ -97,8 +94,8 @@ api.interceptors.request.use(async (config) => {
           const newAccessToken = res.data.token;
           
           saveAccessToken(newAccessToken);
-          const storeInstance = await getStore();
-          storeInstance.dispatch(updateAccessToken(newAccessToken));
+          const storeInstance = getStore();
+          storeInstance?.dispatch(updateAccessToken(newAccessToken));
           
           processQueue(null, newAccessToken);
           config.headers.Authorization = `Bearer ${newAccessToken}`;
@@ -108,8 +105,8 @@ api.interceptors.request.use(async (config) => {
           processQueue(err, null);
           isRefreshing = false;
           clearTokens();
-          const storeInstance = await getStore();
-          storeInstance.dispatch(logout());
+          const storeInstance = getStore();
+          storeInstance?.dispatch(logout());
           return Promise.reject(err);
         }
       }
@@ -153,8 +150,8 @@ api.interceptors.response.use(
   async (error) => {
     if (error.response?.status === 401) {
       clearTokens();
-      const storeInstance = await getStore();
-      storeInstance.dispatch(logout());
+      const storeInstance = getStore();
+      storeInstance?.dispatch(logout());
     }
     return Promise.reject(error);
   }

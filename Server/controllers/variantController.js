@@ -107,6 +107,14 @@ const add = async (req, res) => {
 
     if (!productId) return res.status(400).json({ success: false, message: 'productId is required' });
     if (price !== undefined && Number(price) < 0) return res.status(400).json({ success: false, message: 'Price cannot be negative' });
+    if (mrp !== undefined && mrp !== '' && mrp !== null) {
+      const pNum = Number(price);
+      const mNum = Number(mrp);
+      if (isNaN(mNum) || mNum <= 0) return res.status(400).json({ success: false, message: 'MRP must be greater than 0' });
+      if (!isNaN(pNum) && mNum <= pNum) {
+        return res.status(400).json({ success: false, message: 'MRP must be greater than Selling Price' });
+      }
+    }
     if (stock !== undefined && Number(stock) < 0) return res.status(400).json({ success: false, message: 'Stock cannot be negative' });
 
     const finalSku = (sku && sku.trim() !== '') ? sku.trim() : await generateSku(productId);
@@ -198,6 +206,14 @@ const update = async (req, res) => {
     const inheritedGstRate = parentProduct?.gstRate || variant.gstRate || '0%';
 
     if (price !== undefined && Number(price) < 0) return res.status(400).json({ success: false, message: 'Price cannot be negative' });
+    if (mrp !== undefined && mrp !== '' && mrp !== null) {
+      const effectivePrice = price !== undefined && price !== '' ? Number(price) : Number(variant.price);
+      const mNum = Number(mrp);
+      if (isNaN(mNum) || mNum <= 0) return res.status(400).json({ success: false, message: 'MRP must be greater than 0' });
+      if (!isNaN(effectivePrice) && mNum <= effectivePrice) {
+        return res.status(400).json({ success: false, message: 'MRP must be greater than Selling Price' });
+      }
+    }
     if (stock !== undefined && Number(stock) < 0) return res.status(400).json({ success: false, message: 'Stock cannot be negative' });
 
     if (sku && sku.trim() !== variant.sku) {

@@ -84,7 +84,7 @@ const HeroBanner = () => {
 
   return (
     <section
-      className="relative w-full h-auto lg:max-h-[105vh] overflow-hidden bg-white"
+      className="relative w-full h-auto md:h-[calc(100vh-var(--header-h))] md:h-[calc(100svh-var(--header-h))] md:min-h-[420px] overflow-hidden bg-white"
       aria-label="Featured banners"
       aria-roledescription="carousel"
       onTouchStart={handleTouchStart}
@@ -93,7 +93,7 @@ const HeroBanner = () => {
     >
       {/* Sliding Carousel Track */}
       <div
-        className="flex w-full items-start transition-transform duration-700 ease-out will-change-transform"
+        className="flex w-full md:h-full items-stretch transition-transform duration-700 ease-out will-change-transform"
         style={{ transform: `translateX(-${current * 100}%)` }}
       >
         {slides.map((s, i) => {
@@ -102,13 +102,13 @@ const HeroBanner = () => {
           return (
             <div
               key={s.id}
-              className="relative w-full h-auto lg:max-h-[105vh] flex-shrink-0 overflow-hidden"
+              className="relative w-full h-auto md:h-full flex-shrink-0 overflow-hidden bg-white"
               aria-hidden={!active}
             >
               <img
                 src={s.image}
                 alt={s.alt}
-                className="w-full h-auto lg:max-h-[105vh] block object-cover object-center"
+                className="w-full h-auto md:h-full block object-cover object-center"
                 loading={i === 0 ? 'eager' : 'lazy'}
                 draggable={false}
               />

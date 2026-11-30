@@ -95,8 +95,7 @@ const Footer = () => {
               { label: 'Privacy', to: '/privacy' },
               { label: 'Terms & Conditions', to: '/terms' },
               { label: 'Shipping', to: '/shipping' },
-              { label: 'Cancellation', to: '/cancellation' },
-              { label: 'Returns and Refunds', to: '/returns' },
+              { label: 'Cancellation & Refund', to: '/cancellation-policy' },
               { label: 'Contact Us', to: '/contact' }
             ].map(link => (
               <li key={link.label}>

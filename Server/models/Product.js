@@ -94,6 +94,30 @@ const Product = sequelize.define('Product', {
       return 0;
     }
   },
+  shippingWeight: { type: DataTypes.DECIMAL(8, 2), allowNull: true, comment: 'Weight in kg for Shiprocket' },
+  shippingLength: { type: DataTypes.DECIMAL(8, 2), allowNull: true, comment: 'Length in cm' },
+  shippingWidth:  { type: DataTypes.DECIMAL(8, 2), allowNull: true, comment: 'Width in cm' },
+  shippingBreadth: { type: DataTypes.DECIMAL(8, 2), allowNull: true, comment: 'Breadth/Height in cm' },
+  weight: {
+    type: DataTypes.VIRTUAL,
+    get() { return this.getDataValue('shippingWeight') !== null && this.getDataValue('shippingWeight') !== undefined ? parseFloat(this.getDataValue('shippingWeight')) : null; },
+    set(val) { this.setDataValue('shippingWeight', val); }
+  },
+  length: {
+    type: DataTypes.VIRTUAL,
+    get() { return this.getDataValue('shippingLength') !== null && this.getDataValue('shippingLength') !== undefined ? parseFloat(this.getDataValue('shippingLength')) : null; },
+    set(val) { this.setDataValue('shippingLength', val); }
+  },
+  width: {
+    type: DataTypes.VIRTUAL,
+    get() { return this.getDataValue('shippingWidth') !== null && this.getDataValue('shippingWidth') !== undefined ? parseFloat(this.getDataValue('shippingWidth')) : null; },
+    set(val) { this.setDataValue('shippingWidth', val); }
+  },
+  breadth: {
+    type: DataTypes.VIRTUAL,
+    get() { return this.getDataValue('shippingBreadth') !== null && this.getDataValue('shippingBreadth') !== undefined ? parseFloat(this.getDataValue('shippingBreadth')) : null; },
+    set(val) { this.setDataValue('shippingBreadth', val); }
+  },
 });
 
 Product.beforeValidate(async (product) => {

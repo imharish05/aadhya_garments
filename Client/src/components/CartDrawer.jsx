@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -22,11 +22,64 @@ import { formatVariantName } from '../utils/variantFormatter';
 import { toast } from 'react-hot-toast';
 
 const FREE_SHIPPING_THRESHOLD = 1499;
+const FALLBACK_CART_IMAGE = 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=240';
+
+const CartItemImage = ({ src, alt, onClick, isSyncing }) => {
+  const [loaded, setLoaded] = useState(false);
+  const [imgSrc, setImgSrc] = useState(src || '');
+
+  useEffect(() => {
+    setImgSrc(src || '');
+    setLoaded(false);
+  }, [src]);
+
+  useEffect(() => {
+    if (!isSyncing && !src && !imgSrc) {
+      setImgSrc(FALLBACK_CART_IMAGE);
+    }
+  }, [isSyncing, src, imgSrc]);
+
+  const showSkeleton = !loaded || (!imgSrc && isSyncing);
+
+  return (
+    <div
+      onClick={onClick}
+      className="w-[68px] sm:w-[74px] h-[86px] sm:h-[94px] shrink-0 rounded-lg overflow-hidden bg-neutral-100 border border-neutral-200/80 cursor-pointer relative group/img shadow-sm"
+    >
+      {showSkeleton && (
+        <div className="absolute inset-0 bg-neutral-200 animate-pulse" aria-hidden="true" />
+      )}
+      {imgSrc && (
+        <img
+          src={imgSrc}
+          alt={alt}
+          loading="lazy"
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            if (isSyncing) {
+              setImgSrc('');
+              setLoaded(false);
+              return;
+            }
+            if (imgSrc !== FALLBACK_CART_IMAGE) {
+              setImgSrc(FALLBACK_CART_IMAGE);
+            } else {
+              setLoaded(true);
+            }
+          }}
+          className={`w-full h-full object-cover group-hover/img:scale-105 transition-all duration-500 ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
+    </div>
+  );
+};
 
 const CartDrawer = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isOpen, items = [], subtotal = 0 } = useSelector(s => s.cart);
+  const { isOpen, items = [], subtotal = 0, syncing = false } = useSelector(s => s.cart);
   const { code: currencyCode, rate: currencyRate } = useSelector(s => s.currency);
 
   const totalItemCount = items.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
@@ -85,26 +138,26 @@ const CartDrawer = () => {
           />
 
           {/* Drawer Panel */}
-          <div className="fixed inset-y-0 right-0 flex max-w-full pl-6 pointer-events-none">
+          <div className="fixed inset-y-0 right-0 flex max-w-full pl-0 sm:pl-6 pointer-events-none">
             <motion.aside
               key="cart-panel"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 30, stiffness: 300, mass: 0.8 }}
-              className="pointer-events-auto w-screen max-w-[440px] sm:max-w-[470px] bg-[#FFFFFF] shadow-[-16px_0_40px_rgba(0,0,0,0.2)] flex flex-col h-full border-l border-neutral-200/80"
+              className="pointer-events-auto w-screen max-w-full sm:max-w-[440px] bg-[#FFFFFF] shadow-[-16px_0_40px_rgba(0,0,0,0.2)] flex flex-col h-full border-l border-neutral-200/80"
             >
               {/* ── Top Header ── */}
-              <div className="px-5 sm:px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-white z-10">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-[#17130B] text-[#DFC481] flex items-center justify-center shadow-sm">
-                    <ShoppingBag size={18} strokeWidth={1.75} />
+              <div className="px-5 sm:px-6 py-3.5 border-b border-neutral-100 flex items-center justify-between bg-white z-10">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-[#17130B] text-[#DFC481] flex items-center justify-center shadow-sm">
+                    <ShoppingBag size={16} strokeWidth={1.75} />
                   </div>
                   <div>
-                    <h2 className="font-playfair text-lg sm:text-xl font-bold text-neutral-900 tracking-tight leading-none">
+                    <h2 className="font-playfair text-base sm:text-lg font-bold text-neutral-900 tracking-tight leading-none">
                       Your Shopping Bag
                     </h2>
-                    <span className="text-[12px] font-medium text-neutral-500 mt-0.5 inline-block">
+                    <span className="text-[11.5px] font-medium text-neutral-500 mt-0.5 inline-block">
                       {totalItemCount} {totalItemCount === 1 ? 'item' : 'items'}
                     </span>
                   </div>
@@ -113,10 +166,10 @@ const CartDrawer = () => {
                 <button
                   type="button"
                   onClick={() => dispatch(closeCart())}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BEA266]"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BEA266]"
                   aria-label="Close cart drawer"
                 >
-                  <X size={20} strokeWidth={1.75} />
+                  <X size={18} strokeWidth={1.75} />
                 </button>
               </div>
 
@@ -154,7 +207,7 @@ const CartDrawer = () => {
               </div> */}
 
               {/* ── Cart Items List / Empty State ── */}
-              <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 divide-y divide-neutral-100">
+              <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-3 divide-y divide-neutral-100">
                 {items.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full text-center py-12 px-4">
                     <div className="w-20 h-20 rounded-full bg-neutral-50 border border-neutral-200/70 flex items-center justify-center text-neutral-300 mb-5 relative">
@@ -215,12 +268,18 @@ const CartDrawer = () => {
                       const name = item.product?.name || item.productName || item.name || 'Product';
                       const productSlug = item.product?.slug || item.slug || (typeof item.productId === 'string' ? item.productId : null);
 
-                      let img = item.variant?.image || item.variantImage || item.image || item.productImage || item.product?.defaultProductImage || (item.product?.images && item.product.images[0]);
-                      if (!img || img === 'undefined') {
-                        img = 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=240';
-                      } else {
-                        img = getImageUrl(img);
+                      let prodImgs = item.product?.images;
+                      if (typeof prodImgs === 'string') {
+                        try { prodImgs = JSON.parse(prodImgs); } catch { prodImgs = []; }
                       }
+                      const rawImg =
+                        item.variant?.image ||
+                        item.variantImage ||
+                        item.image ||
+                        item.productImage ||
+                        item.product?.defaultProductImage ||
+                        (Array.isArray(prodImgs) && prodImgs[0]);
+                      const img = (!rawImg || rawImg === 'undefined' || rawImg === 'null') ? '' : getImageUrl(rawImg);
 
                       const rawVar = item.selectedVariant || item.variant?.attributes || item.variant;
                       const variantFormatted = formatVariantName(rawVar);
@@ -241,24 +300,15 @@ const CartDrawer = () => {
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, x: 80, transition: { duration: 0.2 } }}
                           transition={{ duration: 0.25 }}
-                          className="py-4 first:pt-1 last:pb-1 flex gap-3.5 sm:gap-4 group"
+                          className="py-3 sm:py-3.5 first:pt-1 last:pb-1 flex gap-3 sm:gap-3.5 group"
                         >
                           {/* Product Image */}
-                          <div
+                          <CartItemImage
+                            src={img}
+                            alt={name}
+                            isSyncing={syncing}
                             onClick={() => handleProductClick(productSlug)}
-                            className="w-20 sm:w-22 h-26 sm:h-28 shrink-0 rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200/80 cursor-pointer relative group/img shadow-sm"
-                          >
-                            <img
-                              src={img}
-                              alt={name}
-                              loading="lazy"
-                              className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500"
-                              onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=240';
-                              }}
-                            />
-                          </div>
+                          />
 
                           {/* Item Details */}
                           <div className="flex-1 min-w-0 flex flex-col justify-between">
@@ -266,7 +316,7 @@ const CartDrawer = () => {
                               <div className="flex items-start justify-between gap-2">
                                 <h4
                                   onClick={() => handleProductClick(productSlug)}
-                                  className="font-playfair text-[14.5px] sm:text-[15.5px] font-bold text-neutral-900 leading-snug line-clamp-2 hover:text-[#996822] cursor-pointer transition-colors"
+                                  className="font-playfair text-[13.5px] sm:text-[14.5px] font-bold text-neutral-900 leading-snug line-clamp-2 hover:text-[#996822] cursor-pointer transition-colors"
                                 >
                                   {name}
                                 </h4>
@@ -281,18 +331,18 @@ const CartDrawer = () => {
                                   aria-label={`Remove ${name} from bag`}
                                   title="Remove item"
                                 >
-                                  <Trash2 size={15} />
+                                  <Trash2 size={14} />
                                 </button>
                               </div>
 
                               {variantFormatted && (
-                                <p className="text-[11px] font-medium text-neutral-600 bg-neutral-100/90 inline-block px-2 py-0.5 rounded-md mt-1 border border-neutral-200/50">
+                                <p className="text-[10.5px] font-medium text-neutral-600 bg-neutral-100/90 inline-block px-2 py-0.5 rounded-md mt-1 border border-neutral-200/50">
                                   {variantFormatted}
                                 </p>
                               )}
                             </div>
 
-                            <div className="flex items-end justify-between gap-2 mt-3">
+                            <div className="flex items-end justify-between gap-2 mt-2 sm:mt-2.5">
                               {/* Quantity Stepper */}
                               <div className="flex items-center border border-neutral-200 rounded-lg bg-neutral-50/80 overflow-hidden shadow-inner">
                                 <button
@@ -308,13 +358,13 @@ const CartDrawer = () => {
                                       dispatch(addLocal({ ...item, quantity: -1 }));
                                     }
                                   }}
-                                  className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 transition-colors focus-visible:outline-none"
+                                  className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 transition-colors focus-visible:outline-none"
                                   aria-label="Decrease quantity"
                                 >
-                                  <Minus size={12} strokeWidth={2} />
+                                  <Minus size={11} strokeWidth={2} />
                                 </button>
 
-                                <span className="w-8 text-center text-xs font-semibold text-neutral-900 tabular-nums">
+                                <span className="w-7 text-center text-[11px] sm:text-xs font-semibold text-neutral-900 tabular-nums">
                                   {item.quantity}
                                 </span>
 
@@ -328,7 +378,7 @@ const CartDrawer = () => {
                                     }
                                   }}
                                   disabled={isMax}
-                                  className={`w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center transition-colors focus-visible:outline-none ${
+                                  className={`w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center transition-colors focus-visible:outline-none ${
                                     isMax
                                       ? 'text-neutral-300 bg-neutral-100 cursor-not-allowed'
                                       : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60'
@@ -336,17 +386,17 @@ const CartDrawer = () => {
                                   aria-label="Increase quantity"
                                   title={isMax ? `Max available: ${availStock}` : 'Increase quantity'}
                                 >
-                                  <Plus size={12} strokeWidth={2} />
+                                  <Plus size={11} strokeWidth={2} />
                                 </button>
                               </div>
 
                               {/* Price Display */}
                               <div className="text-right">
-                                <p className="font-playfair text-[15px] sm:text-[16px] font-bold text-neutral-900 leading-none">
+                                <p className="font-playfair text-[14px] sm:text-[15px] font-bold text-neutral-900 leading-none">
                                   {fmt(lineTotal)}
                                 </p>
                                 {item.quantity > 1 && (
-                                  <p className="text-[11px] text-neutral-400 mt-1 tabular-nums">
+                                  <p className="text-[10.5px] text-neutral-400 mt-0.5 tabular-nums">
                                     {fmt(unitPrice)} each
                                   </p>
                                 )}
@@ -362,9 +412,9 @@ const CartDrawer = () => {
 
               {/* ── Bottom Summary & Actions ── */}
               {items.length > 0 && (
-                <div className="border-t border-neutral-200/80 bg-white px-5 sm:px-6 py-4 shadow-[0_-8px_20px_rgba(0,0,0,0.03)] z-10">
+                <div className="border-t border-neutral-200/80 bg-white px-5 sm:px-6 py-3.5 shadow-[0_-8px_20px_rgba(0,0,0,0.03)] z-10">
                   {/* Subtotal & Shipping breakdown */}
-                  <div className="space-y-1.5 text-xs mb-3.5">
+                  <div className="space-y-1.5 text-xs mb-3">
                     {/* <div className="flex justify-between items-center text-neutral-600">
                       <span>Subtotal ({totalItemCount} {totalItemCount === 1 ? 'item' : 'items'})</span>
                       <span className="font-semibold text-neutral-900 text-sm tabular-nums">{fmt(subtotal)}</span>
@@ -381,15 +431,15 @@ const CartDrawer = () => {
                       )}
                     </div> */}
 
-                    <div className="pt-2 border-t border-neutral-100 flex justify-between items-baseline">
-                      <span className="text-sm font-bold text-neutral-900 uppercase tracking-wider font-montserrat">
+                    <div className="pt-1.5 border-t border-neutral-100 flex justify-between items-baseline">
+                      <span className="text-xs sm:text-[13px] font-bold text-neutral-900 uppercase tracking-wider font-montserrat">
                         Estimated Total
                       </span>
-                      <span className="font-playfair text-xl font-bold text-neutral-900">
+                      <span className="font-playfair text-lg sm:text-xl font-bold text-neutral-900">
                         {fmt(subtotal)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-neutral-400 italic">Taxes included. Discounts applied at checkout.</p>
+                    <p className="text-[10.5px] text-neutral-400 italic">Taxes included. Discounts applied at checkout.</p>
                   </div>
 
                   {/* Primary Checkout CTA */}
@@ -397,14 +447,14 @@ const CartDrawer = () => {
                     type="button"
                     onClick={handleProceedToCheckout}
                     id="cart-drawer-checkout-btn"
-                    className="w-full py-3.5 px-6 rounded-xl bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] transition-all duration-200 shadow-lg hover:shadow-xl flex items-center justify-center gap-2 group active:scale-[0.99]"
+                    className="w-full py-3 px-5 rounded-xl bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-[13px] uppercase tracking-[0.14em] transition-all duration-200 shadow-lg hover:shadow-xl flex items-center justify-center gap-2 group active:scale-[0.99]"
                   >
                     Proceed to Checkout
-                    <ArrowRight size={16} className="text-[#DFC481] group-hover:translate-x-1 transition-transform" />
+                    <ArrowRight size={15} className="text-[#DFC481] group-hover:translate-x-1 transition-transform" />
                   </button>
 
                   {/* Secondary Actions */}
-                  <div className="flex items-center justify-between mt-3 text-xs">
+                  <div className="flex items-center justify-between mt-2.5 text-[11.5px]">
                     <button
                       type="button"
                       onClick={() => dispatch(closeCart())}

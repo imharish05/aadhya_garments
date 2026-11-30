@@ -99,16 +99,6 @@ const QuickViewModal = () => {
   const [quantity, setQuantity] = useState(1);
   const [selectedAttributes, setSelectedAttributes] = useState({});
 
-  const [notifyEmail, setNotifyEmail] = useState('');
-  const [notifySuccess, setNotifySuccess] = useState(false);
-  const [submittingNotify, setSubmittingNotify] = useState(false);
-
-  useEffect(() => {
-    if (customer?.email) {
-      setNotifyEmail(customer.email);
-    }
-  }, [customer?.email]);
-
   // Parse DB variants
   const parsedVariants = useMemo(() => {
     if (!product || !product.variants) return [];
@@ -160,7 +150,6 @@ const QuickViewModal = () => {
     if (!product) return;
     setActiveImgIndex(0);
     setQuantity(1);
-    setNotifySuccess(false);
 
     if (parsedVariants.length > 0) {
       setSelectedAttributes(parsedVariants[0].attributes || {});
@@ -362,7 +351,12 @@ const QuickViewModal = () => {
     const cartItem = {
       productId: product.id,
       name: product.name,
-      image: galleryImages[activeImgIndex] || (selectedVariant && selectedVariant.image) || '',
+      image:
+        (selectedVariant && selectedVariant.image) ||
+        product?.defaultProductImage ||
+        (Array.isArray(product?.images) && product.images[0]) ||
+        galleryImages[activeImgIndex] ||
+        '',
       priceAtAdd: displayPrice,
       quantity: finalQty,
       variantId: selectedVariant ? selectedVariant.id : null,
@@ -377,18 +371,21 @@ const QuickViewModal = () => {
 
   const handleBuyNow = () => {
     const cartItem = {
+      id: product.id,
       productId: product.id,
       name: product.name,
+      slug: product.slug,
       image: galleryImages[activeImgIndex] || (selectedVariant && selectedVariant.image) || '',
+      price: displayPrice,
       priceAtAdd: displayPrice,
       quantity,
       variantId: selectedVariant ? selectedVariant.id : null,
       gstRate: (selectedVariant && selectedVariant.gstRate) || product?.gstRate || '0%',
-      product: product,
       selectedVariant: currentSelectedAttrs
     };
     dispatch(setBuyNowItem(cartItem));
     dispatch(closeQuickView());
+    window.scrollTo(0, 0);
     navigate('/checkout?mode=buynow');
   };
 
@@ -417,29 +414,6 @@ const QuickViewModal = () => {
         fontFamily: 'Montserrat, sans-serif'
       }
     });
-  };
-
-  const handleNotifySubmit = async (e) => {
-    if (e) e.preventDefault();
-    if (!notifyEmail.trim()) {
-      toast.error('Please enter a valid email address.');
-      return;
-    }
-    try {
-      setSubmittingNotify(true);
-      await api.post('/stock-alerts', {
-        productId: product.id,
-        variantId: selectedVariant ? selectedVariant.id : null,
-        selectedVariant: currentSelectedAttrs,
-        email: notifyEmail.trim()
-      });
-      setNotifySuccess(true);
-      toast.success(`Restock notification registered for ${notifyEmail.trim()}!`);
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to register restock alert.');
-    } finally {
-      setSubmittingNotify(false);
-    }
   };
 
   const discount = displayComparePrice && displayComparePrice > displayPrice

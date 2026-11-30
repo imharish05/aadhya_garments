@@ -104,23 +104,6 @@ const ORDER_SUB_ITEMS = [
     badgeClass: 'bg-emerald-100 text-emerald-900 font-semibold px-2 py-0.5 rounded-full text-[11px]',
     match: (pathname, statusParam) => pathname === '/orders' && statusParam === 'DELIVERED'
   },
-  {
-    to: '/orders?status=CANCELLED',
-    status: 'CANCELLED',
-    label: 'Cancelled',
-    icon: XCircle,
-    badgeKey: 'CANCELLED',
-    badgeClass: 'bg-neutral-100 text-neutral-700 font-semibold px-2 py-0.5 rounded-full text-[11px]',
-    match: (pathname, statusParam) => pathname === '/orders' && statusParam === 'CANCELLED'
-  },
-  {
-    to: '/returns',
-    label: 'Returns & Refunds',
-    icon: RotateCcw,
-    badgeKey: 'RETURNED',
-    badgeClass: 'bg-pink-100 text-pink-900 font-semibold px-2 py-0.5 rounded-full text-[11px]',
-    match: (pathname, statusParam) => pathname === '/returns' || (pathname === '/orders' && statusParam === 'RETURNED')
-  },
 ];
 
 const NAV_SECTIONS = [
@@ -374,7 +357,7 @@ const AdminLayout = ({ children, title = '' }) => {
   });
   const [orderCounts, setOrderCounts] = useState({});
   const [ordersOpen, setOrdersOpen] = useState(() => {
-    return location.pathname === '/orders' || location.pathname === '/returns';
+    return location.pathname === '/orders';
   });
 
   const currentStatusParam = searchParams.get('status');
@@ -382,31 +365,7 @@ const AdminLayout = ({ children, title = '' }) => {
   const lastMaxOrderIdRef = useRef(null);
 
   const loadNotifications = useCallback(async () => {
-    try {
-      const res = await api.get('/warehouses/alerts/low-stock');
-      if (res.data.success) {
-        const stockAlerts = (res.data.alerts || []).map(a => ({
-          id: `stock-${a.id}`,
-          type: 'stock',
-          text: a.message,
-          warehouseId: a.warehouseId,
-          time: `Stock: ${a.quantity} units`,
-          read: false
-        }));
-        // Filter out notifications the user has already dismissed or marked read
-        setDismissedIds(prev => {
-          const filtered = stockAlerts.filter(n => !prev.has(n.id));
-          setNotifications(prevNotifs => {
-            const orderNotifs = prevNotifs.filter(n => n.type === 'order' && !prev.has(n.id));
-            const merged = [...orderNotifs, ...filtered.filter(s => !orderNotifs.some(o => o.id === s.id))];
-            return merged;
-          });
-          return prev;
-        });
-      }
-    } catch (err) {
-      console.error('Failed to load notifications:', err);
-    }
+    // Low-stock warehouse alerts endpoint removed; order notifications are loaded via loadOrderCounts.
   }, []);
 
   const loadOrderCounts = useCallback(async () => {
@@ -545,14 +504,12 @@ const AdminLayout = ({ children, title = '' }) => {
     setNotifications(prev => prev.filter(item => item.id !== n.id));
     if (n.type === 'order' || n.orderId) {
       navigate('/orders');
-    } else if (n.warehouseId) {
-      navigate(`/warehouses?warehouseId=${n.warehouseId}&lowStock=true`);
     }
   };
 
   const handleLogout = () => { dispatch(logout()); navigate('/login'); };
 
-  const isOrdersSectionActive = location.pathname === '/orders' || location.pathname === '/returns';
+  const isOrdersSectionActive = location.pathname === '/orders';
 
   const sidebarProps = {
     admin,

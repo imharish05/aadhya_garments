@@ -1,40 +1,51 @@
-import { XCircle, RefreshCw, CheckCircle } from 'lucide-react';
+import { Clock, XCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import PolicyLayout from '../components/PolicyLayout';
 
 const HIGHLIGHTS = [
-  { icon: CheckCircle, title: 'Same-Day Window', text: 'Orders can be cancelled free of charge only on the same day they are placed.' },
-  { icon: XCircle, title: 'Packed or Dispatched', text: 'Once the order is packed or dispatched, cancellation is not strictly permitted.' },
-  { icon: RefreshCw, title: 'Support & Review', text: 'Submit requests with a valid reason through the website or support desk.' },
+  { icon: Clock, title: '24-Hour Window', text: 'Cancel any order within 24 hours of placement for a full refund.' },
+  { icon: XCircle, title: 'No Returns', text: 'All sales are final. We do not accept returns or exchanges post-delivery.' },
+  { icon: RefreshCw, title: 'Full Refund', text: '100% refund credited back to your original payment method upon cancellation.' },
+  { icon: ShieldCheck, title: 'Secure Processing', text: 'Refunds are processed securely via Razorpay within 5-7 business days.' },
 ];
 
 const SECTIONS = [
   {
-    id: 'same-day',
-    title: 'Same-Day Cancellation Window',
-    body: 'Orders may only be cancelled on the same day they are placed, entirely free of charge. Once an order progresses to the packing stage or has been dispatched to our courier services, cancellations are strictly prohibited. In such scenarios, customers may refuse delivery at their doorstep or request a standard return post-delivery in accordance with our return guidelines.',
+    id: 'cancellation-window',
+    title: 'Cancellation Window',
+    body: 'You may cancel your order within 24 hours of placing it. After this 24-hour window has passed, cancellations are no longer accepted. This policy applies to all orders regardless of their processing status. To cancel, log in to your account, navigate to Orders, and select "Cancel Order" on the eligible order.',
   },
   {
-    id: 'process',
-    title: 'Submission & Validation Process',
-    body: 'To cancel an order, customers must raise a request directly through their account dashboard on our website or contact our support team within the cancellation window. All requests must contain a valid, clear reason for cancellation. If the reason provided is determined to be invalid, the cancellation request will be formally rejected, and the order will proceed to shipment.',
+    id: 'no-return-policy',
+    title: 'No Return & Exchange Policy',
+    body: 'Twin A Apparels operates a strict no-return, no-exchange policy. All products are quality-checked before dispatch. Once an order has been delivered, we do not accept returns or exchanges under any circumstances. We encourage customers to carefully review product descriptions, size guides, and images before placing an order.',
   },
   {
-    id: 'by-us',
-    title: 'Cancellations by Twin A Apparels',
-    body: "In the rare event that Twin A Apparels must cancel an order due to stock unavailability, quality control failures, or any other internal operational constraint, a full refund will be automatically issued back to the original payment method. The refunded amount will typically reflect in your account within 5 to 7 business days, depending on your bank's processing cycles.",
+    id: 'refund-process',
+    title: 'Refund Process',
+    body: 'Upon successful cancellation within the 24-hour window, a full 100% refund will be initiated to your original payment method. For Razorpay transactions, the refund is processed automatically and typically reflects in your account within 5-7 business days, depending on your bank or card issuer. You will receive an email confirmation once the refund has been initiated.',
+  },
+  {
+    id: 'damaged-goods',
+    title: 'Damaged or Defective Items',
+    body: 'In the rare event that you receive a damaged or defective item, please contact us within 48 hours of delivery at support@twinapparels.com with photographs of the item. We will assess the issue and, at our discretion, offer a replacement or refund. This exception applies only to verifiably damaged goods and does not constitute a general return policy.',
+  },
+  {
+    id: 'contact',
+    title: 'Contact Us',
+    body: 'For any cancellation-related queries, please reach out to our customer support team at support@twinapparels.com or through the Contact page. Our team is available Monday to Saturday, 10:00 AM to 6:00 PM IST.',
   },
 ];
 
 const CancellationPage = () => (
   <PolicyLayout
-    docTitle="Cancellation Policy — Twin A Apparels"
-    path="/cancellation"
-    crumb="Cancellation Policy"
-    title="Cancellation Policy"
-    subtitle="Information on cancelling orders and associated processing fees."
-    eyebrow="Order Control"
-    heading="Flexible Order Management"
-    intro="We are committed to providing a transparent and seamless order management experience. While we strive to process and dispatch all orders as quickly as possible, we understand that plans can change. Below is our formal policy outlining the conditions, procedures, and timelines governing order cancellations."
+    docTitle="Cancellation & Refund Policy — Twin A Apparels"
+    path="/cancellation-policy"
+    crumb="Cancellation & Refund Policy"
+    title="Cancellation & Refund"
+    subtitle="Our customer-first cancellation and refund terms."
+    eyebrow="Policy"
+    heading="Transparent Cancellation Terms"
+    intro="We understand that plans can change. Our cancellation policy is designed to be fair and transparent, giving you the flexibility you need while ensuring the best service for all our customers."
     highlights={HIGHLIGHTS}
     sections={SECTIONS}
   />

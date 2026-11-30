@@ -18,7 +18,7 @@ const fmt = (v, currency = 'INR') => {
   return currencyJs(v || 0, { symbol: sym, precision: isAed ? 2 : 0 }).format();
 };
 
-const STATUS_TABS = ['All', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'RETURNED'];
+const STATUS_TABS = ['All', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
 const STATUS_LABELS = {
   All: 'All',
   PENDING: 'New Orders',
@@ -30,7 +30,7 @@ const STATUS_LABELS = {
   OUT_FOR_DELIVERY: 'Out for Delivery',
   DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
-  RETURNED: 'Returned',
+  REFUNDED: 'Refunded',
 };
 const STATUS_COLORS = {
   PENDING: 'bg-amber-50 text-amber-800 font-medium',
@@ -41,8 +41,8 @@ const STATUS_COLORS = {
   SHIPPED: 'bg-purple-50 text-purple-800 font-medium',
   OUT_FOR_DELIVERY: 'bg-sky-50 text-sky-800 font-medium',
   DELIVERED: 'bg-emerald-50 text-emerald-800 font-medium',
-  CANCELLED: 'bg-rose-50 text-rose-800 font-medium',
-  RETURNED: 'bg-pink-50 text-pink-800 font-medium',
+  CANCELLED: 'bg-red-50 text-red-800 font-medium border border-red-200',
+  REFUNDED: 'bg-purple-50 text-purple-800 font-medium border border-purple-200',
 };
 const PAY_COLORS = { PAID: 'bg-green-50 text-green-700', UNPAID: 'bg-yellow-50 text-yellow-700', REFUNDED: 'bg-gray-100 text-gray-500' };
 
@@ -63,12 +63,6 @@ const OrdersAdminPage = () => {
   const statusFromUrl = searchParams.get('status');
   const activeStatus = statusFromUrl || 'All';
 
-  useEffect(() => {
-    if (statusFromUrl === 'RETURNED') {
-      navigate('/returns', { replace: true });
-    }
-  }, [statusFromUrl, navigate]);
-
   const loadStatusCounts = async () => {
     try {
       const res = await api.get('/orders/status-counts');
@@ -87,7 +81,6 @@ const OrdersAdminPage = () => {
   }, []);
 
   useEffect(() => {
-    if (activeStatus === 'RETURNED') return;
     dispatch(fetchAdminOrders({
       page,
       limit,
@@ -113,10 +106,6 @@ const OrdersAdminPage = () => {
   }, [activeStatus, search, page, limit, dispatch]);
 
   const handleTabClick = (s) => {
-    if (s === 'RETURNED') {
-      navigate('/returns');
-      return;
-    }
     setPage(1);
     if (s === 'All') {
       setSearchParams({});
@@ -205,7 +194,12 @@ const OrdersAdminPage = () => {
               ) : filtered.map(order => (
                 <tr key={order.id} className="border-b border-brand-light hover:bg-brand-light/20 transition-colors">
                   <td className="px-4 py-3">
-                    <span className="font-mono text-xs font-semibold text-brand-gold">{order.orderNumber}</span>
+                    <button
+                      onClick={() => navigate(`/orders/${order.id}`)}
+                      className="font-mono text-xs font-semibold text-brand-gold hover:underline text-left inline-block"
+                    >
+                      {order.orderNumber}
+                    </button>
                     {order.isFraudFlagged && <AlertTriangle size={12} className="inline ml-1 text-red-500" title="Fraud flagged" />}
                   </td>
                   <td className="px-4 py-3">
@@ -228,7 +222,7 @@ const OrdersAdminPage = () => {
                         id={`status-${order.id}`}
                         aria-label="Order status"
                       >
-                        {['PENDING','CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'/* ,'RETURNED' */].map(s => (
+                        {['PENDING','CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED','REFUNDED'].map(s => (
                           <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
                         ))}
                       </select>
@@ -238,24 +232,13 @@ const OrdersAdminPage = () => {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => setSelectedOrderModal(order)}
+                        onClick={() => navigate(`/orders/${order.id}`)}
                         className="p-1.5 bg-brand-gold/10 hover:bg-brand-gold hover:text-white text-brand-gold rounded-lg transition-all flex items-center gap-1 text-xs font-medium border border-brand-gold/20"
                         title="View Order Details"
                         id={`view-order-${order.id}`}
                       >
                         <Eye size={14} /> Details
                       </button>
-                      {/* <button
-                        onClick={() => {
-                          toast.success(`Opening Tax Invoice for Order ${order.orderNumber}...`);
-                          printInvoice(order);
-                        }}
-                        className="p-1.5 bg-neutral-100 hover:bg-neutral-900 hover:text-white text-neutral-700 rounded-lg transition-all flex items-center gap-1 text-xs font-medium border border-neutral-200"
-                        title="Print GST Tax Invoice"
-                        id={`print-order-${order.id}`}
-                      >
-                        <Printer size={14} /> Invoice
-                      </button> */}
                     </div>
                   </td>
                 </tr>
@@ -273,15 +256,6 @@ const OrdersAdminPage = () => {
           onPageChange={(p) => setPage(p)}
         />
       </div>
-
-      {/* Reusable Admin Order Details Modal */}
-      {selectedOrderModal && (
-        <AdminOrderDetailsModal
-          order={selectedOrderModal}
-          onClose={() => setSelectedOrderModal(null)}
-          onStatusUpdate={handleStatusUpdate}
-        />
-      )}
     </AdminLayout>
   );
 };

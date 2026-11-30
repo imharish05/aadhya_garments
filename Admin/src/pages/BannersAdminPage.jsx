@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Clock, Edit2, Trash2, X, Upload, RefreshCw, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import Switch from '../components/Switch';
+import CtaLinkInput from '../components/CtaLinkInput';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { checkPermission } from '../utils/rbac';
@@ -994,13 +995,11 @@ const BannersAdminPage = () => {
                   <label className="block text-xs font-semibold text-brand-grey mb-1.5" htmlFor="about-cta-link">
                     CTA Button Link
                   </label>
-                  <input
+                  <CtaLinkInput
                     id="about-cta-link"
-                    type="text"
                     value={aboutForm.ctaLink}
-                    onChange={(e) => setAboutForm(p => ({ ...p, ctaLink: e.target.value }))}
-                    placeholder="e.g. /about"
-                    className="w-full border border-brand-light px-3.5 py-2.5 text-sm rounded-lg focus:outline-none focus:border-brand-gold"
+                    onChange={(val) => setAboutForm(p => ({ ...p, ctaLink: val }))}
+                    placeholder="e.g. /about or select a page"
                   />
                 </div>
               </div>
@@ -1263,15 +1262,13 @@ const BannersAdminPage = () => {
                       </label>
                       {renderFieldCounter(form.ctaLink, BANNER_LIMITS.ctaLink)}
                     </div>
-                    <input
+                    <CtaLinkInput
                       id="ban-ctaLink"
-                      type="text"
                       maxLength={BANNER_LIMITS.ctaLink.maxChars}
                       value={form.ctaLink}
-                      onChange={e => setForm(p => ({ ...p, ctaLink: e.target.value }))}
+                      onChange={(val) => setForm(p => ({ ...p, ctaLink: val }))}
                       required
-                      className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm"
-                      placeholder="e.g. /products"
+                      placeholder="e.g. /products or select a page"
                     />
                   </div>
                 </div>

@@ -71,7 +71,7 @@ const getAll = async (req, res) => {
     const customerId = req.customer?.id || req.user?.id || req.query.customerId;
     if (customerId) {
       const userOrders = await Order.findAll({
-        where: { customerId, status: { [Op.ne]: 'CANCELLED' } },
+        where: { customerId, status: { [Op.ne]: 'EXPIRED' } },
         attributes: ['couponId']
       });
 
@@ -187,7 +187,7 @@ const validate = async (req, res) => {
     if (coupon.usageLimit !== null && coupon.usageLimit !== undefined && Number(coupon.usageLimit) > 0) {
       if (customerId) {
         const existingUsage = await Order.count({
-          where: { customerId, couponId: coupon.id, status: { [Op.ne]: 'CANCELLED' } }
+          where: { customerId, couponId: coupon.id, status: { [Op.ne]: 'EXPIRED' } }
         });
         if (existingUsage >= Number(coupon.usageLimit)) {
           const maxLimit = Number(coupon.usageLimit);

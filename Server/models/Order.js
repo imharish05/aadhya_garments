@@ -19,9 +19,8 @@ const Order = sequelize.define('Order', {
       'SHIPPED', 
       'OUT_FOR_DELIVERY', 
       'DELIVERED', 
-      'CANCELLED', 
-      'RETURNED', 
       'REFUNDED',
+      'CANCELLED',
       'EXPIRED'
     ),
     defaultValue: 'PENDING_PAYMENT',
@@ -51,6 +50,12 @@ const Order = sequelize.define('Order', {
   isFraudFlagged: { type: DataTypes.BOOLEAN, defaultValue: false },
   invoicePath: { type: DataTypes.STRING(500) },
   statusTimeline: { type: DataTypes.JSON, defaultValue: {} },
+  shiprocketOrderId: { type: DataTypes.STRING(80), allowNull: true },
+  shiprocketShipmentId: { type: DataTypes.STRING(80), allowNull: true },
+  courierCompanyId: { type: DataTypes.INTEGER, allowNull: true },
+  courierName: { type: DataTypes.STRING(100), allowNull: true },
+  awbCode: { type: DataTypes.STRING(100), allowNull: true },
+  shippingDetails: { type: DataTypes.JSON, allowNull: true },
 }, {
   tableName: 'Orders',
   timestamps: true,

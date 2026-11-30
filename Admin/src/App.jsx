@@ -4,11 +4,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ProductsAdminPage from './pages/ProductsAdminPage';
+import ProductFormAdminPage from './pages/ProductFormAdminPage';
 import VariantsAdminPage from './pages/VariantsAdminPage';
 import CategoriesAdminPage from './pages/CategoriesAdminPage';
 import SubCategoriesAdminPage from './pages/SubCategoriesAdminPage';
 import OrdersAdminPage from './pages/OrdersAdminPage';
-import ReturnsAdminPage from './pages/ReturnsAdminPage';
+import OrderDetailAdminPage from './pages/OrderDetailAdminPage';
 import CustomersAdminPage from './pages/CustomersAdminPage';
 import BannersAdminPage from './pages/BannersAdminPage';
 import CouponsAdminPage from './pages/CouponsAdminPage';
@@ -84,12 +85,15 @@ const App = () => {
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard"   element={<Protected><DashboardPage /></Protected>} />
         <Route path="/products"    element={<Protected><ProductsAdminPage /></Protected>} />
+        <Route path="/products/new" element={<Protected path="/products"><ProductFormAdminPage /></Protected>} />
+        <Route path="/products/:id" element={<Protected path="/products"><ProductFormAdminPage /></Protected>} />
         <Route path="/reviews"     element={<Protected><ReviewsAdminPage /></Protected>} />
         <Route path="/variants"    element={<Protected><VariantsAdminPage /></Protected>} />
         <Route path="/categories"  element={<Protected><CategoriesAdminPage /></Protected>} />
         <Route path="/sub-categories" element={<Protected><SubCategoriesAdminPage /></Protected>} />
         <Route path="/orders"      element={<Protected><OrdersAdminPage /></Protected>} />
-        <Route path="/returns"     element={<Protected><ReturnsAdminPage /></Protected>} />
+        <Route path="/orders/:id"  element={<Protected path="/orders"><OrderDetailAdminPage /></Protected>} />
+        <Route path="/returns"     element={<Navigate to="/orders" replace />} />
         <Route path="/customers"   element={<Protected><CustomersAdminPage /></Protected>} />
         <Route path="/contact-enquiries" element={<Protected><ContactEnquiriesAdminPage /></Protected>} />
         <Route path="/contact_enquiries" element={<Navigate to="/contact-enquiries" replace />} />

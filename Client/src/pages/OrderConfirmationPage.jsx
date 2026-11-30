@@ -31,7 +31,7 @@ import toast from 'react-hot-toast';
 import Footer from '../components/Footer';
 import { printInvoice } from '../utils/invoiceGenerator';
 import { formatOrderAmount } from '../utils/currency';
-import { fetchOrderById, cancelCustomerOrder } from '../redux/slices/ordersSlice';
+import { fetchOrderById } from '../redux/slices/ordersSlice';
 import { getImageUrl } from '../utils/imageUrl';
 import { getPlaceholderSvg } from '../utils/placeholder';
 import api from '../services/api';
@@ -88,13 +88,6 @@ const calculateTrackingSteps = (currentStatus, currentPaymentStatus) => {
   const status = (currentStatus || 'CONFIRMED').toUpperCase();
   const isPaid = (currentPaymentStatus || '').toUpperCase() === 'PAID' || status === 'PAID' || status === 'CONFIRMED';
 
-  if (status === 'CANCELLED') {
-    return [
-      { status: 'Order Placed', desc: 'Received', level: 0, done: true },
-      { status: 'Order Cancelled', desc: 'Refund initiated if applicable', level: 1, done: true, isCancelled: true },
-    ];
-  }
-
   if (status === 'RETURNED' || status === 'REFUNDED') {
     return [
       { status: 'Order Placed', desc: 'Received', level: 0, done: true },
@@ -142,10 +135,6 @@ const OrderConfirmationPage = () => {
 
   const [refreshing, setRefreshing] = useState(false);
   const [copiedOrderNo, setCopiedOrderNo] = useState(false);
-  const [cancelModalOpen, setCancelModalOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState('Ordered by mistake');
-  const [cancelReasonDetails, setCancelReasonDetails] = useState('');
-  const [isCancelling, setIsCancelling] = useState(false);
   const targetId = orderIdFromUrl || order?.id || order?.orderNumber;
 
   useEffect(() => {
@@ -191,48 +180,11 @@ const OrderConfirmationPage = () => {
     setTimeout(() => setCopiedOrderNo(false), 2000);
   };
 
-  const handleCancelSubmit = async (e) => {
-    e.preventDefault();
-    if (!order?.id) return;
-    const finalReason = cancelReason === 'Other'
-      ? (cancelReasonDetails.trim() || 'Other reason')
-      : (cancelReasonDetails.trim() ? `${cancelReason} - ${cancelReasonDetails.trim()}` : cancelReason);
-
-    if (!finalReason || finalReason.trim().length < 3) {
-      toast.error('Please select or specify a valid reason for cancellation.');
-      return;
-    }
-
-    setIsCancelling(true);
-    try {
-      const result = await dispatch(cancelCustomerOrder({ id: order.id, reason: finalReason }));
-      if (cancelCustomerOrder.fulfilled.match(result)) {
-        toast.success('Your order has been cancelled successfully.');
-        setCancelModalOpen(false);
-        if (targetId) dispatch(fetchOrderById(targetId));
-      } else {
-        toast.error(result.payload || 'Failed to cancel order.');
-      }
-    } catch (err) {
-      toast.error('An unexpected error occurred while cancelling order.');
-    } finally {
-      setIsCancelling(false);
-    }
-  };
-
   const fmt = (v) => formatOrderAmount(v, order?.currency || currencyCode);
 
   const isSuccessParam = searchParams.get('status') === 'success';
   const displayStatus = (order?.status === 'PENDING_PAYMENT' && isSuccessParam) ? 'CONFIRMED' : (order?.status || 'CONFIRMED');
   const displayPaymentStatus = (order?.paymentStatus === 'UNPAID' && (isSuccessParam || order?.status === 'CONFIRMED' || order?.status === 'PAID')) ? 'PAID' : (order?.paymentStatus || 'PAID');
-
-  // 24-hour cancellation window calculation
-  const orderPlacedTime = new Date(order?.createdAt || Date.now()).getTime();
-  const hoursSincePlaced = (Date.now() - orderPlacedTime) / (1000 * 60 * 60);
-  const isWithin24Hours = hoursSincePlaced <= 24;
-  const canCancel = order && ['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED'].includes(order.status) && isWithin24Hours;
-  const hoursLeft = Math.max(0, Math.floor(24 - hoursSincePlaced));
-  const minsLeft = Math.max(0, Math.floor(((24 - hoursSincePlaced) % 1) * 60));
 
   const trackingSteps = calculateTrackingSteps(displayStatus, displayPaymentStatus);
 
@@ -264,8 +216,12 @@ const OrderConfirmationPage = () => {
   const giftWrapFee = explicitGw > 0 ? explicitGw : (calculatedGwDiff > 0 ? calculatedGwDiff : 0);
   const totalAmount = Number(order?.totalAmount || (subtotal + shippingAmount + giftWrapFee - totalDiscount));
 
+  const orderPlacedTime = order?.createdAt
+    ? new Date(order.createdAt).getTime()
+    : Date.now();
+
   const formattedDate = order?.createdAt
-    ? new Date(order.createdAt).toLocaleDateString('en-IN', {
+    ? new Date(orderPlacedTime).toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -450,33 +406,6 @@ const OrderConfirmationPage = () => {
                 ))}
               </div>
             </div>
-          </div>
-        )}
-
-        {/* ── 24-HOUR CANCELLATION NOTICE (ELEGANT LUXURY BANNER) ── */}
-        {canCancel && (
-          <div className="mb-8 rounded-2xl bg-gradient-to-r from-amber-50/90 via-amber-50/50 to-amber-50/90 border border-amber-200/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-            <div className="flex items-start sm:items-center gap-3.5">
-              <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-                <AlertTriangle size={18} />
-              </div>
-              <div>
-                <p className="font-bold text-xs sm:text-sm text-neutral-900">
-                  24-Hour Complimentary Cancellation Window Active
-                </p>
-                <p className="text-xs text-neutral-600 mt-0.5">
-                  Need to change your mind or size? You have <span className="font-bold text-amber-900">{hoursLeft} hours {minsLeft} minutes</span> remaining to cancel without penalty.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCancelModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-rose-700 bg-white border border-rose-200 rounded-xl hover:bg-rose-600 hover:text-white transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
-              id="confirm-cancel-btn-banner"
-            >
-              <XCircle size={14} /> Cancel Order
-            </button>
           </div>
         )}
 
@@ -747,108 +676,6 @@ const OrderConfirmationPage = () => {
           </div>
         </div>
       </div>
-
-      {/* ── ORDER CANCELLATION MODAL ── */}
-      <AnimatePresence>
-        {cancelModalOpen && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 sm:p-7 relative border border-neutral-100 max-h-[90vh] flex flex-col"
-            >
-              <button
-                type="button"
-                onClick={() => !isCancelling && setCancelModalOpen(false)}
-                className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-700 p-1.5 rounded-full hover:bg-neutral-100 transition-colors cursor-pointer"
-                aria-label="Close modal"
-              >
-                <X size={18} />
-              </button>
-
-              <div className="flex items-center gap-3.5 mb-4">
-                <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                  <AlertTriangle size={20} />
-                </div>
-                <div>
-                  <h3 className="font-playfair text-lg font-bold text-neutral-900 leading-tight">
-                    Cancel Order #{String(order?.orderNumber || order?.id || '').replace(/^#/, '')}
-                  </h3>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Complimentary cancellation window: {hoursLeft}h {minsLeft}m remaining.
-                  </p>
-                </div>
-              </div>
-
-              <form onSubmit={handleCancelSubmit} className="space-y-4 overflow-y-auto flex-1 pr-1">
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-800 mb-1.5 uppercase tracking-wider">
-                    Reason for Cancellation <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                    className="w-full border border-neutral-300 rounded-xl px-3.5 py-2.5 text-xs bg-white focus:outline-none focus:border-[#BEA266] font-medium text-neutral-800"
-                    required
-                  >
-                    <option value="Ordered by mistake">Ordered by mistake</option>
-                    <option value="Found a better price / alternative elsewhere">Found a better price / alternative elsewhere</option>
-                    <option value="Incorrect delivery address / contact details">Incorrect delivery address / contact details</option>
-                    <option value="Delivery time is too long / delayed">Delivery time is too long / delayed</option>
-                    <option value="Need to change variant, size, or color">Need to change variant, size, or color</option>
-                    <option value="Changed mind / No longer required">Changed mind / No longer required</option>
-                    <option value="Other">Other reason (specify below)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-800 mb-1.5 uppercase tracking-wider">
-                    Additional Details {cancelReason === 'Other' ? <span className="text-rose-500">*</span> : <span className="text-neutral-400 font-normal">(Optional)</span>}
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={cancelReasonDetails}
-                    onChange={(e) => setCancelReasonDetails(e.target.value)}
-                    placeholder={cancelReason === 'Other' ? "Please explain why you wish to cancel this order..." : "Any additional notes for our support team..."}
-                    required={cancelReason === 'Other'}
-                    className="w-full border border-neutral-300 rounded-xl p-3 text-xs bg-white focus:outline-none focus:border-[#BEA266]"
-                  />
-                </div>
-
-                <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-3 border-t border-neutral-100">
-                  <button
-                    type="button"
-                    disabled={isCancelling}
-                    onClick={() => setCancelModalOpen(false)}
-                    className="w-full sm:w-auto px-4 py-2.5 border border-neutral-200 text-neutral-600 text-xs font-semibold rounded-xl hover:bg-neutral-50 transition-colors"
-                  >
-                    Keep My Order
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isCancelling}
-                    className="w-full sm:w-auto px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-all inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                    id="btn-confirm-cancel-order"
-                  >
-                    {isCancelling ? (
-                      <>
-                        <RefreshCw size={13} className="animate-spin text-white" />
-                        <span>Processing…</span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle size={14} />
-                        <span>Confirm Cancellation</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
 
       <Footer />
     </main>

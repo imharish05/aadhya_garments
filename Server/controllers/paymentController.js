@@ -328,17 +328,6 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
 
       // Post-commit async hooks (safely wrapped so no post-commit error crashes payment confirmation)
       try {
-        const { syncStorefrontStock } = require('./warehouseController');
-        if (typeof syncStorefrontStock === 'function') {
-          for (const item of sortedItems) {
-            syncStorefrontStock(item.productId, item.variantId || null).catch(console.error);
-          }
-        }
-      } catch (stockErr) {
-        console.error('[paymentController] Error syncing storefront stock:', stockErr.message);
-      }
-
-      try {
         checkAndNotifyLowStock(sortedItems).catch(console.error);
       } catch (lowStockErr) {
         console.error('[paymentController] Error checking low stock:', lowStockErr.message);
@@ -358,6 +347,17 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
         }).catch(err => console.error('[paymentController] Error fetching full order for email notification:', err.message));
       } catch (emailErr) {
         console.error('[paymentController] Error initiating email notification:', emailErr.message);
+      }
+
+      // Auto-push order to Shiprocket immediately upon payment confirmation
+      if (process.env.SHIPROCKET_AUTO_PUSH !== 'false') {
+        try {
+          const { pushOrder } = require('../services/shiprocketService');
+          const srRes = await pushOrder(order.id);
+          console.log(`[Shiprocket] Auto-pushed order #${order.id} (SR Order: ${srRes.orderId}, Shipment: ${srRes.shipmentId})`);
+        } catch (srErr) {
+          console.error(`[Shiprocket] Auto-push error for order #${order.id}:`, srErr.message);
+        }
       }
 
       return res.json({ success: true, status: 'PAID' });
@@ -410,25 +410,116 @@ const handleRazorpayWebhook = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Razorpay webhook signature verification failed' });
     }
 
-    const { payload } = req.body;
-    if (!payload || !payload.payment) {
-      return res.json({ success: true, message: 'Non-payment webhook ignored' });
+    const event = req.body.event;
+    const payload = req.body.payload;
+
+    console.log(`[RazorpayWebhook] Received event: ${event}`);
+
+    // ── CASE 1: REFUND PROCESSED / CREATED ──────────────────────────────
+    if (event === 'refund.processed' || event === 'refund.created') {
+      const refundEntity = payload?.refund?.entity;
+      const paymentId = refundEntity?.payment_id;
+      const refundId = refundEntity?.id;
+      const refundAmount = refundEntity?.amount ? refundEntity.amount / 100 : 0;
+
+      if (paymentId) {
+        const order = await Order.findOne({
+          where: {
+            [Op.or]: [
+              { razorpay_payment_id: paymentId },
+              { paymentGatewayRef: paymentId },
+              ...(refundEntity?.notes?.orderId ? [{ id: refundEntity.notes.orderId }] : [])
+            ]
+          },
+          include: [{ model: OrderItem, as: 'items' }]
+        });
+
+        if (order) {
+          let currentTimeline = order.statusTimeline || {};
+          if (typeof currentTimeline === 'string') {
+            try { currentTimeline = JSON.parse(currentTimeline); } catch (e) { currentTimeline = {}; }
+          }
+
+          const updatedTimeline = {
+            ...currentTimeline,
+            refundStatus: 'COMPLETED',
+            refundGatewayRef: refundId || paymentId,
+            refundAmount: refundAmount || order.totalAmount,
+            refundProcessedAt: new Date().toISOString()
+          };
+
+          // Replenish stock if order had inventoryProcessed === true
+          if (order.inventoryProcessed) {
+            for (const item of (order.items || [])) {
+              if (item.variantId) {
+                const variant = await ProductVariant.findByPk(item.variantId);
+                if (variant) await variant.increment('stock', { by: item.quantity });
+              }
+              const product = await Product.findByPk(item.productId);
+              if (product) await product.increment('stock', { by: item.quantity });
+
+              await InventoryMovementLog.create({
+                productId: item.productId,
+                variantId: item.variantId || null,
+                orderId: order.id,
+                quantity: item.quantity,
+                type: 'ORDER_CANCEL_RESTOCK',
+                reason: `Razorpay webhook refund processed (${refundId || paymentId}). Stock replenished.`
+              });
+            }
+          }
+
+          await order.update({
+            paymentStatus: 'REFUNDED',
+            status: order.status === 'CANCELLED' ? 'CANCELLED' : 'REFUNDED',
+            inventoryProcessed: false,
+            statusTimeline: updatedTimeline
+          });
+
+          console.log(`[RazorpayWebhook] Order ${order.orderNumber} updated to REFUNDED successfully via webhook.`);
+        }
+      }
+      return res.json({ success: true, message: 'Refund webhook processed' });
     }
 
-    const paymentEntity = payload.payment.entity;
-    const razorpayPaymentId = paymentEntity.id;
-    const razorpayOrderId = paymentEntity.order_id;
-    const paymentAmount = paymentEntity.amount / 100;
+    // ── CASE 2: PAYMENT CAPTURED / AUTHORIZED ───────────────────────────
+    if (event === 'payment.captured' || event === 'order.paid' || (payload && payload.payment && !event)) {
+      const paymentEntity = payload.payment?.entity;
+      if (!paymentEntity) {
+        return res.json({ success: true, message: 'Payment entity missing from webhook payload' });
+      }
 
-    return await processConfirmedPayment({
-      orderQuery: { razorpay_order_id: razorpayOrderId },
-      gatewayPaymentId: razorpayPaymentId,
-      signature: signature,
-      paymentAmount: paymentAmount,
-      gatewayType: 'razorpay',
-      res
-    });
+      const razorpayPaymentId = paymentEntity.id;
+      const razorpayOrderId = paymentEntity.order_id;
+      const paymentAmount = paymentEntity.amount / 100;
+
+      return await processConfirmedPayment({
+        orderQuery: { razorpay_order_id: razorpayOrderId },
+        gatewayPaymentId: razorpayPaymentId,
+        signature: signature,
+        paymentAmount: paymentAmount,
+        gatewayType: 'razorpay',
+        res
+      });
+    }
+
+    // ── CASE 3: PAYMENT FAILED ──────────────────────────────────────────
+    if (event === 'payment.failed') {
+      const paymentEntity = payload.payment?.entity;
+      const razorpayOrderId = paymentEntity?.order_id;
+      if (razorpayOrderId) {
+        const order = await Order.findOne({ where: { razorpay_order_id: razorpayOrderId } });
+        if (order && order.status === 'PENDING_PAYMENT') {
+          await order.update({ paymentStatus: 'FAILED' });
+        }
+      }
+      return res.json({ success: true, message: 'Payment failure logged' });
+    }
+
+    // Default: acknowledge other non-critical Razorpay events
+    return res.json({ success: true, message: `Webhook event ${event || 'unknown'} acknowledged` });
   } catch (err) {
+    console.error('[handleRazorpayWebhook] Error:', err.message);
     res.status(500).json({ success: false, message: err.message });
   }
 };

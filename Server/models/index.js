@@ -34,7 +34,6 @@ const TrendingCache     = require('./TrendingCache');
 const SiteSetting       = require('./SiteSetting');
 const InventoryMovementLog = require('./InventoryMovementLog');
 const ContactEnquiry    = require('./ContactEnquiry');
-const ReturnRequest     = require('./ReturnRequest');
 
 // ── Associations ─────────────────────────────────────────────────────────────
 
@@ -113,22 +112,6 @@ Customer.hasMany(SupportTicket,    { foreignKey: 'customerId', as: 'tickets' });
 SupportTicket.belongsTo(Customer,  { foreignKey: 'customerId', as: 'customer' });
 SupportTicket.belongsTo(Order,     { foreignKey: 'orderId', as: 'order' });
 
-// ReturnRequest
-Customer.hasMany(ReturnRequest, { foreignKey: 'customerId', as: 'returnRequests' });
-ReturnRequest.belongsTo(Customer, { foreignKey: 'customerId', as: 'customer' });
-
-Order.hasMany(ReturnRequest, { foreignKey: 'orderId', as: 'returnRequests' });
-ReturnRequest.belongsTo(Order, { foreignKey: 'orderId', as: 'order' });
-
-OrderItem.hasMany(ReturnRequest, { foreignKey: 'orderItemId', as: 'returnRequests' });
-ReturnRequest.belongsTo(OrderItem, { foreignKey: 'orderItemId', as: 'orderItem' });
-
-Product.hasMany(ReturnRequest, { foreignKey: 'productId', constraints: false, as: 'returnRequests' });
-ReturnRequest.belongsTo(Product, { foreignKey: 'productId', constraints: false, as: 'product' });
-
-ProductVariant.hasMany(ReturnRequest, { foreignKey: 'variantId', constraints: false, as: 'returnRequests' });
-ReturnRequest.belongsTo(ProductVariant, { foreignKey: 'variantId', constraints: false, as: 'variant' });
-
 module.exports = {
   sequelize,
   Role, AdminUser, Customer, CustomerAddress,
@@ -140,5 +123,4 @@ module.exports = {
   SupportTicket, Banner,
   Review, MarketingMessage, SearchKeyword, TrendingCache, SiteSetting, InventoryMovementLog,
   ContactEnquiry,
-  ReturnRequest,
 };

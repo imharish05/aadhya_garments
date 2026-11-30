@@ -7,6 +7,18 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('framer-motion') || id.includes('lucide-react')) return 'ui-vendor';
+            if (id.includes('ogl') || id.includes('lenis')) return 'fx-vendor';
+            return 'vendor';
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       host: true,

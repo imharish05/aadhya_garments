@@ -303,17 +303,8 @@ const createReview = async (req, res) => {
         return res.status(403).json({ success: false, message: 'This product is not part of the specified order.' });
       }
 
-      // Check if product was returned or refunded
-      const ReturnRequestModel = require('../models').ReturnRequest;
-      const returnReq = await ReturnRequestModel.findOne({
-        where: {
-          orderId: validOrderId,
-          customerId,
-          status: { [Op.ne]: 'REJECTED' }
-        }
-      });
-      if (returnReq || targetOrder.status === 'RETURNED' || targetOrder.paymentStatus === 'REFUNDED') {
-        return res.status(400).json({ success: false, message: 'Reviews cannot be submitted for returned or refunded products.' });
+      if (targetOrder.paymentStatus === 'REFUNDED') {
+        return res.status(400).json({ success: false, message: 'Reviews cannot be submitted for refunded products.' });
       }
     }
 

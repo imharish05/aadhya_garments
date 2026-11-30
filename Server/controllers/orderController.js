@@ -1,6 +1,6 @@
 const { couponReason, couponDiscount } = require('../services/couponRules');
 'use strict';
-const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category, ReturnRequest } = require('../models');
+const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category } = require('../models');
 const { Op } = require('sequelize');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderStatusNotification } = require('../services/emailService');
@@ -28,11 +28,6 @@ const orderItemInclude = {
         { model: Category, as: 'category', attributes: ['id', 'name'], required: false },
         { model: ProductVariant, as: 'variants', attributes: ['id', 'sku', 'image', 'attributes', 'gstRate'], required: false }
       ]
-    },
-    {
-      model: ReturnRequest,
-      as: 'returnRequests',
-      required: false
     }
   ]
 };
@@ -84,35 +79,7 @@ const formatOrder = (order, req) => {
         item.productImage = toAbsoluteUrl(variantImg, req);
       }
 
-      if (Array.isArray(item.returnRequests)) {
-        item.returnRequests = item.returnRequests.map(ret => {
-          const r = typeof ret.toJSON === 'function' ? ret.toJSON() : { ...ret };
-          if (r.productImage) r.productImage = toAbsoluteUrl(r.productImage, req);
-          if (r.unboxingVideoUrl && !r.unboxingVideoUrl.startsWith('http')) {
-            r.unboxingVideoUrl = toAbsoluteUrl(r.unboxingVideoUrl, req);
-          }
-          if (Array.isArray(r.images)) {
-            r.images = r.images.map(img => (img.startsWith('http') ? img : toAbsoluteUrl(img, req)));
-          }
-          return r;
-        });
-      }
-
       return item;
-    });
-  }
-
-  if (Array.isArray(json.returnRequests)) {
-    json.returnRequests = json.returnRequests.map(ret => {
-      const r = typeof ret.toJSON === 'function' ? ret.toJSON() : { ...ret };
-      if (r.productImage) r.productImage = toAbsoluteUrl(r.productImage, req);
-      if (r.unboxingVideoUrl && !r.unboxingVideoUrl.startsWith('http')) {
-        r.unboxingVideoUrl = toAbsoluteUrl(r.unboxingVideoUrl, req);
-      }
-      if (Array.isArray(r.images)) {
-        r.images = r.images.map(img => (img.startsWith('http') ? img : toAbsoluteUrl(img, req)));
-      }
-      return r;
     });
   }
 
@@ -130,7 +97,7 @@ const getAll = async (req, res) => {
       { paymentStatus: { [Op.in]: ['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED'] } },
       { paymentMethod: { [Op.in]: ['COD', 'Cash on Delivery', 'Cash on Delivery (COD)'] } },
       { paymentMethod: { [Op.like]: '%COD%' } },
-      { status: { [Op.in]: ['PAID', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'OUT_FOR_DELIVERY', 'CANCELLED', 'RETURNED', 'REFUNDED'] } }
+      { status: { [Op.in]: ['PAID', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'OUT_FOR_DELIVERY', 'REFUNDED'] } }
     ];
 
     if (status) {
@@ -163,7 +130,6 @@ const getAll = async (req, res) => {
       include: [
         { model: Customer, as: 'customer', attributes: ['id', 'name', 'email', 'phone'], required: false },
         orderItemInclude,
-        { model: ReturnRequest, as: 'returnRequests', required: false },
       ],
     });
     const p = Math.max(1, parseInt(page, 10));
@@ -186,13 +152,12 @@ const getMyOrders = async (req, res) => {
           { paymentStatus: 'PAID' },
           { paymentMethod: 'Cash on Delivery (COD)' },
           { paymentMethod: 'COD' },
-          { status: { [Op.in]: ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'RETURNED', 'REFUNDED'] } }
+          { status: { [Op.in]: ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'REFUNDED'] } }
         ]
       },
       order: [['createdAt', 'DESC']],
       include: [
         orderItemInclude,
-        { model: ReturnRequest, as: 'returnRequests', required: false },
       ],
     });
     const formattedOrders = orders.map(o => formatOrder(o, req));
@@ -208,7 +173,6 @@ const getMyOrderById = async (req, res) => {
       where: { id: req.params.id, customerId: req.customer.id },
       include: [
         orderItemInclude,
-        { model: ReturnRequest, as: 'returnRequests', required: false },
         { model: Coupon, as: 'coupon' },
       ],
     });
@@ -219,176 +183,33 @@ const getMyOrderById = async (req, res) => {
   }
 };
 
-const cancelMyOrder = async (req, res) => {
-  const transaction = await sequelize.transaction();
-  try {
-    const order = await Order.findOne({
-      where: { id: req.params.id, customerId: req.customer.id },
-      include: [{ model: OrderItem, as: 'items' }],
-      lock: transaction.LOCK.UPDATE,
-      transaction
-    });
-    if (!order) {
-      await transaction.rollback();
-      return res.status(404).json({ success: false, message: 'Order not found' });
-    }
-
-    const cancellableStatuses = ['PENDING', 'PENDING_PAYMENT', 'PAID', 'CONFIRMED'];
-    if (!cancellableStatuses.includes(order.status)) {
-      await transaction.rollback();
-      return res.status(400).json({
-        success: false,
-        message: `Order cannot be cancelled because it is already ${order.status === 'PROCESSING' ? 'packed/processing' : order.status === 'SHIPPED' ? 'dispatched' : order.status}. Cancellation is strictly not permitted once packed or dispatched.`,
-      });
-    }
-
-    // 24-hour / Same-day cancellation window check
-    const orderCreatedAt = new Date(order.createdAt).getTime();
-    const hoursSincePlaced = (Date.now() - orderCreatedAt) / (1000 * 60 * 60);
-    if (hoursSincePlaced > 24) {
-      await transaction.rollback();
-      return res.status(400).json({
-        success: false,
-        message: 'Orders can only be cancelled within 24 hours of placement (same day). Please contact customer support.',
-      });
-    }
-
-    const rawReason = req.body?.reason || req.body?.cancellationReason;
-    const reason = typeof rawReason === 'string' ? rawReason.trim() : '';
-    if (!reason || reason.length < 3) {
-      await transaction.rollback();
-      return res.status(400).json({
-        success: false,
-        message: 'A valid cancellation reason is required to process order cancellation.',
-      });
-    }
-
-    if (order.inventoryProcessed) {
-      const sortedItems = [...order.items].sort((a, b) => {
-        if (a.productId !== b.productId) return a.productId - b.productId;
-        return (a.variantId || 0) - (b.variantId || 0);
-      });
-
-      for (const item of sortedItems) {
-        if (item.variantId) {
-          const variant = await ProductVariant.findOne({
-            where: { id: item.variantId },
-            lock: transaction.LOCK.UPDATE,
-            transaction
-          });
-          if (variant) {
-            await variant.increment('stock', { by: item.quantity, transaction });
-          }
-        }
-
-        const product = await Product.findOne({
-          where: { id: item.productId },
-          lock: transaction.LOCK.UPDATE,
-          transaction
-        });
-        if (product) {
-          await product.increment('stock', { by: item.quantity, transaction });
-        }
-
-        // Log movement
-        await InventoryMovementLog.create({
-          productId: item.productId,
-          variantId: item.variantId || null,
-          orderId: order.id,
-          quantity: item.quantity,
-          type: 'ORDER_CANCEL_RESTOCK',
-          reason: `Customer cancelled order: ${order.orderNumber}. Reason: ${reason}`
-        }, { transaction });
-      }
-
-      order.inventoryProcessed = false;
-    }
-
-    let timeline = order.statusTimeline || {};
-    if (typeof timeline === 'string') {
-      try { timeline = JSON.parse(timeline); } catch (e) { timeline = {}; }
-    }
-    timeline.CANCELLED = new Date().toISOString();
-    timeline.cancelReason = reason;
-    timeline.cancelledBy = 'CUSTOMER';
-
-    const isPaidOnline = order.paymentStatus === 'PAID';
-    const paymentId = order.razorpay_payment_id || order.razorpay_order_id || order.paymentGatewayRef;
-    const refundAmount = parseFloat(order.totalAmount || 0);
-
-    if (isPaidOnline && paymentId && refundAmount > 0) {
-      try {
-        const gatewayResolver = require('../services/paymentGatewayResolver');
-        const gateway = gatewayResolver.getGateway(order.currency || 'INR');
-        const refundResult = await gateway.refund(paymentId, refundAmount);
-
-        if (refundResult.success) {
-          order.paymentStatus = 'REFUNDED';
-          if (refundResult.gatewayPaymentId && !order.razorpay_payment_id) {
-            order.razorpay_payment_id = refundResult.gatewayPaymentId;
-          }
-          timeline.refundStatus = 'COMPLETED';
-          timeline.refundGatewayRef = refundResult.gatewayRef || paymentId;
-          timeline.refundAmount = refundResult.amount || refundAmount;
-          timeline.refundNote = `100% full refund of ₹${refundAmount} processed successfully via Razorpay (Ref: ${refundResult.gatewayRef || paymentId}).`;
-
-          await InventoryMovementLog.create({
-            productId: 0,
-            orderId: order.id,
-            quantity: 0,
-            type: 'REFUND_OOS',
-            reason: `Automated 100% full refund of ${order.currency || 'INR'} ${refundAmount} upon customer order cancellation (Gateway Ref: ${refundResult.gatewayRef || paymentId}).`
-          }, { transaction });
-        } else {
-          console.warn(`[cancelMyOrder] Gateway refund: ${refundResult.status}`);
-          timeline.refundStatus = 'PENDING_MANUAL';
-          timeline.refundNote = `Automated gateway refund note: ${refundResult.status}. Full refund will be processed to the original payment method.`;
-        }
-      } catch (refundErr) {
-        console.error('[cancelMyOrder] Error executing payment refund:', refundErr.message);
-        timeline.refundStatus = 'PENDING_MANUAL';
-        timeline.refundNote = `Full refund of ${order.currency || 'INR'} ${refundAmount} will be processed to the original payment method within 5-7 business days.`;
-      }
-    }
-
-// Loyalty points removed
-
-    order.status = 'CANCELLED';
-    order.statusTimeline = timeline;
-    await order.save({ transaction });
-
-    await transaction.commit();
-
-    const { syncStorefrontStock } = require('./warehouseController');
-    if (order.items && typeof syncStorefrontStock === 'function') {
-      for (const item of order.items) {
-        syncStorefrontStock(item.productId, item.variantId || null).catch(console.error);
-      }
-    }
-
-    sendOrderStatusNotification(order, 'CANCELLED').catch(err => console.error('[orderController] Error sending cancel email:', err.message));
-
-    res.json({ success: true, message: 'Order cancelled successfully', order: formatOrder(order, req) });
-  } catch (err) {
-    if (transaction && !transaction.finished) {
-      try { await transaction.rollback(); } catch (rbErr) {}
-    }
-    res.status(500).json({ success: false, message: err.message });
-  }
-};
-
 const getOne = async (req, res) => {
   try {
+    const isNumeric = /^\d+$/.test(req.params.id);
+    const where = isNumeric ? { id: req.params.id } : { orderNumber: req.params.id };
     const order = await Order.findOne({
-      where: { id: req.params.id },
+      where,
       include: [
         { model: Customer, as: 'customer', attributes: ['id', 'name', 'email', 'phone'] },
         orderItemInclude,
-        { model: ReturnRequest, as: 'returnRequests', required: false },
         { model: Coupon, as: 'coupon' },
       ],
     });
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    // Auto-sync with Shiprocket if not yet pushed
+    if (!order.shiprocketOrderId && !['CANCELLED', 'REFUNDED', 'PENDING_PAYMENT'].includes(order.status) && (order.paymentStatus === 'PAID' || String(order.paymentMethod || '').includes('COD')) && process.env.SHIPROCKET_AUTO_PUSH !== 'false') {
+      try {
+        const srRes = await shiprocketService.pushOrder(order.id);
+        if (srRes && srRes.orderId) {
+          order.shiprocketOrderId = String(srRes.orderId);
+          order.shiprocketShipmentId = String(srRes.shipmentId);
+        }
+      } catch (srErr) {
+        console.warn(`[getOne] Auto-push to Shiprocket warning for Order #${order.id}:`, srErr.message);
+      }
+    }
+
     res.json({ success: true, order: formatOrder(order, req) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -409,7 +230,6 @@ const trackOrder = async (req, res) => {
       include: [
         { model: Customer, as: 'customer', attributes: ['id', 'name', 'email', 'phone'] },
         orderItemInclude,
-        { model: ReturnRequest, as: 'returnRequests', required: false },
         { model: Coupon, as: 'coupon' },
       ],
     });
@@ -620,6 +440,9 @@ const placeOrder = async (req, res) => {
 
     // Standard Shipping Calculation
     let shippingAmount = subtotal >= 1499 ? 0 : 99;
+    if (req.body.shippingAmount !== undefined && !isNaN(Number(req.body.shippingAmount))) {
+      shippingAmount = Number(req.body.shippingAmount);
+    }
     if (couponId && couponFreeShipping) shippingAmount = 0;
     const totalDiscount = discountAmount;
     const taxableSubtotal = Math.max(0, subtotal - totalDiscount);
@@ -668,6 +491,9 @@ const placeOrder = async (req, res) => {
       billingAddress: billingAddress || shippingAddress,
       notes: (isBuyNow ? '[BUY_NOW] ' : '') + (req.body.notes || ''),
       inventoryProcessed: isCod,
+      courierCompanyId: req.body.courierCompanyId || null,
+      courierName: req.body.courierName || null,
+      shippingDetails: req.body.shippingDetails || null,
       statusTimeline: isCod
         ? { PENDING: new Date().toISOString(), CONFIRMED: new Date().toISOString() }
         : { PENDING_PAYMENT: new Date().toISOString(), PENDING: new Date().toISOString() }
@@ -763,6 +589,16 @@ const placeOrder = async (req, res) => {
           sendOrderStatusNotification(fullOrder, 'CONFIRMED').catch(err => console.error('[orderController] Error sending placeOrder notification email:', err.message));
         }
       }).catch(err => console.error('[orderController] Error fetching full order for email notification:', err.message));
+      // Auto-push COD order to Shiprocket
+      if (process.env.SHIPROCKET_AUTO_PUSH !== 'false') {
+        try {
+          shiprocketService.pushOrder(order.id)
+            .then(srRes => console.log(`[Shiprocket] Auto-pushed COD order #${order.id} (SR Order: ${srRes.orderId}, Shipment: ${srRes.shipmentId})`))
+            .catch(srErr => console.error(`[Shiprocket] Auto-push error for COD order #${order.id}:`, srErr.message));
+        } catch (srErr) {
+          console.error('[Shiprocket] Error initiating Shiprocket auto-push for COD order:', srErr.message);
+        }
+      }
     }
 
     res.status(201).json({
@@ -802,10 +638,10 @@ const updateStatus = async (req, res) => {
     const previousStatus = order.status;
     const previousProcessed = order.inventoryProcessed;
 
-    // Handle restocking if transition goes to CANCELLED or REFUNDED and stock was previously deducted
-    const isRestockRequired = (status === 'CANCELLED' || status === 'REFUNDED') &&
-      previousStatus !== 'CANCELLED' &&
+    // Handle restocking if transition goes to REFUNDED or CANCELLED and stock was previously deducted
+    const isRestockRequired = (status === 'REFUNDED' || status === 'CANCELLED') &&
       previousStatus !== 'REFUNDED' &&
+      previousStatus !== 'CANCELLED' &&
       previousProcessed === true;
 
     if (isRestockRequired) {
@@ -842,7 +678,7 @@ const updateStatus = async (req, res) => {
           orderId: order.id,
           quantity: item.quantity,
           type: 'ORDER_CANCEL_RESTOCK',
-          reason: `Order cancelled/refunded. Status: ${status}. Previous: ${previousStatus}`
+          reason: `Order refunded. Status: ${status}. Previous: ${previousStatus}`
         }, { transaction });
       }
 
@@ -861,7 +697,7 @@ const updateStatus = async (req, res) => {
       updatedTimeline.PENDING = order.createdAt ? new Date(order.createdAt).toISOString() : new Date().toISOString();
     }
 
-    const isCancelOrRefund = status === 'CANCELLED' || status === 'REFUNDED';
+    const isCancelOrRefund = status === 'REFUNDED' || status === 'CANCELLED';
     const isPaidOnline = order.paymentStatus === 'PAID';
     const paymentId = order.razorpay_payment_id || order.razorpay_order_id || order.paymentGatewayRef;
     const refundAmount = parseFloat(order.totalAmount || 0);
@@ -919,12 +755,19 @@ const updateStatus = async (req, res) => {
 
     await transaction.commit();
 
-    // Post-commit storefront stock sync
-    if (isRestockRequired) {
-      const { syncStorefrontStock } = require('./warehouseController');
-      for (const item of order.items) {
-        syncStorefrontStock(item.productId, item.variantId || null).catch(console.error);
+    // Cancel order/shipment on Shiprocket if cancelled
+    if (status === 'CANCELLED' || status === 'REFUNDED') {
+      if (order.shiprocketOrderId || order.awbCode) {
+        shiprocketService.cancelShiprocketOrder({
+          orderId: order.shiprocketOrderId,
+          awbCode: order.awbCode
+        }).catch(e => console.error('[Shiprocket] Cancel error:', e.message));
       }
+    }
+
+    // Auto-push to Shiprocket if confirmed or processing and not pushed yet
+    if ((status === 'CONFIRMED' || status === 'PROCESSING') && !order.shiprocketOrderId && process.env.SHIPROCKET_AUTO_PUSH !== 'false') {
+      shiprocketService.pushOrder(order.id).catch(e => console.warn('[Shiprocket] Auto-push note:', e.message));
     }
 
     // Fetch full order with items and customer details for email notification
@@ -1003,7 +846,7 @@ const getStatusCounts = async (req, res) => {
         { paymentStatus: { [Op.in]: ['PAID', 'REFUNDED', 'PARTIALLY_REFUNDED'] } },
         { paymentMethod: { [Op.in]: ['COD', 'Cash on Delivery', 'Cash on Delivery (COD)'] } },
         { paymentMethod: { [Op.like]: '%COD%' } },
-        { status: { [Op.in]: ['PAID', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'OUT_FOR_DELIVERY', 'CANCELLED', 'RETURNED', 'REFUNDED'] } }
+        { status: { [Op.in]: ['PAID', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'OUT_FOR_DELIVERY', 'REFUNDED', 'CANCELLED'] } }
       ]
     };
 
@@ -1023,7 +866,6 @@ const getStatusCounts = async (req, res) => {
       OUT_FOR_DELIVERY: 0,
       DELIVERED: 0,
       CANCELLED: 0,
-      RETURNED: 0,
       REFUNDED: 0
     };
 
@@ -1042,22 +884,450 @@ const getStatusCounts = async (req, res) => {
 
     counts.ALL = totalValidOrders;
 
-    
-
-    try {
-      const activeReturnsCount = await ReturnRequest.count({
-        where: { status: { [Op.notIn]: ['REFUNDED', 'REJECTED'] } }
-      });
-      counts.RETURNED = Math.max(counts.RETURNED, activeReturnsCount);
-    } catch {
-      // Keep order counts RETURNED
-    }
-
     res.json({ success: true, counts });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 };
 
-module.exports = { getAll, getOne, getMyOrders, getMyOrderById, trackOrder, cancelMyOrder, placeOrder, updateStatus, getDashboardStats, getStatusCounts };
+const cancelOrder = async (req, res) => {
+  const transaction = await sequelize.transaction();
+  try {
+    await sequelize.query('SET SESSION innodb_lock_wait_timeout = 5', { transaction });
+
+    const customerId = req.customer?.id;
+    const orderId = req.params.id;
+
+    const order = await Order.findOne({
+      where: { id: orderId, customerId },
+      include: [{ model: OrderItem, as: 'items' }],
+      lock: transaction.LOCK.UPDATE,
+      transaction
+    });
+
+    if (!order) {
+      await transaction.rollback();
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+
+    // Check cancellable statuses
+    const nonCancellableStatuses = ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED', 'EXPIRED'];
+    if (nonCancellableStatuses.includes(order.status)) {
+      await transaction.rollback();
+      return res.status(400).json({ success: false, message: `Order cannot be cancelled in '${order.status}' status.` });
+    }
+
+    // 24-hour window check
+    const orderAge = Date.now() - new Date(order.createdAt).getTime();
+    const hours24 = 24 * 60 * 60 * 1000;
+    if (orderAge > hours24) {
+      await transaction.rollback();
+      return res.status(400).json({
+        success: false,
+        message: 'Cancellation window has expired. Orders can only be cancelled within 24 hours of placement.'
+      });
+    }
+
+    let currentTimeline = order.statusTimeline || {};
+    if (typeof currentTimeline === 'string') {
+      try { currentTimeline = JSON.parse(currentTimeline); } catch (e) { currentTimeline = {}; }
+    }
+    const updatedTimeline = { ...currentTimeline, CANCELLED: new Date().toISOString() };
+
+    // Replenish stock if inventory was processed
+    if (order.inventoryProcessed) {
+      const sortedItems = [...order.items].sort((a, b) => {
+        if (a.productId !== b.productId) return a.productId - b.productId;
+        return (a.variantId || 0) - (b.variantId || 0);
+      });
+      for (const item of sortedItems) {
+        if (item.variantId) {
+          const variant = await ProductVariant.findOne({ where: { id: item.variantId }, lock: transaction.LOCK.UPDATE, transaction });
+          if (variant) await variant.increment('stock', { by: item.quantity, transaction });
+        }
+        const product = await Product.findOne({ where: { id: item.productId }, lock: transaction.LOCK.UPDATE, transaction });
+        if (product) await product.increment('stock', { by: item.quantity, transaction });
+        await InventoryMovementLog.create({
+          productId: item.productId,
+          variantId: item.variantId || null,
+          orderId: order.id,
+          quantity: item.quantity,
+          type: 'ORDER_CANCEL_RESTOCK',
+          reason: `Customer cancelled order within 24 hours.`
+        }, { transaction });
+      }
+    }
+
+    // Full refund if paid online
+    let resolvedPaymentStatus = order.paymentStatus;
+    const isPaidOnline = order.paymentStatus === 'PAID';
+    const paymentId = order.razorpay_payment_id || order.razorpay_order_id || order.paymentGatewayRef;
+    const refundAmount = parseFloat(order.totalAmount || 0);
+
+    if (isPaidOnline && paymentId && refundAmount > 0) {
+      try {
+        const gatewayResolver = require('../services/paymentGatewayResolver');
+        const gateway = gatewayResolver.getGateway(order.currency || 'INR');
+        const refundResult = await gateway.refund(paymentId, refundAmount);
+        if (refundResult.success) {
+          resolvedPaymentStatus = 'REFUNDED';
+          updatedTimeline.refundStatus = 'COMPLETED';
+          updatedTimeline.refundGatewayRef = refundResult.gatewayRef || paymentId;
+          updatedTimeline.refundAmount = refundAmount;
+          updatedTimeline.refundNote = `Full refund of ₹${refundAmount} processed via Razorpay on customer cancellation.`;
+          await InventoryMovementLog.create({
+            productId: 0, orderId: order.id, quantity: 0, type: 'REFUND_OOS',
+            reason: `Customer cancellation full refund of INR ${refundAmount} (Ref: ${refundResult.gatewayRef || paymentId}).`
+          }, { transaction });
+        } else {
+          updatedTimeline.refundStatus = 'PENDING_MANUAL';
+          updatedTimeline.refundNote = `Refund pending manual processing. Reason: ${refundResult.status}`;
+        }
+      } catch (refundErr) {
+        console.error('[cancelOrder] Refund error:', refundErr.message);
+        updatedTimeline.refundStatus = 'PENDING_MANUAL';
+        updatedTimeline.refundNote = `Full refund of INR ${refundAmount} to be processed manually.`;
+      }
+    }
+
+    await order.update({
+      status: 'CANCELLED',
+      paymentStatus: resolvedPaymentStatus,
+      inventoryProcessed: false,
+      statusTimeline: updatedTimeline
+    }, { transaction });
+
+    await transaction.commit();
+
+    // Cancel order/shipment on Shiprocket if pushed
+    if (order.shiprocketOrderId || order.awbCode) {
+      shiprocketService.cancelShiprocketOrder({
+        orderId: order.shiprocketOrderId,
+        awbCode: order.awbCode
+      }).catch(e => console.error('[Shiprocket] Cancel error on order cancel:', e.message));
+    }
+
+    // Send email notification
+    try {
+      const { sendOrderStatusNotification } = require('../services/emailService');
+      await sendOrderStatusNotification(order.id, 'CANCELLED');
+    } catch (emailErr) {
+      console.error('[cancelOrder] Email notification failed:', emailErr.message);
+    }
+
+    return res.json({
+      success: true,
+      message: 'Order cancelled successfully. Full refund will be processed within 5-7 business days.',
+      refundStatus: updatedTimeline.refundStatus || 'NOT_APPLICABLE'
+    });
+  } catch (err) {
+    if (transaction && !transaction.finished) {
+      try { await transaction.rollback(); } catch (e) {}
+    }
+    console.error('[cancelOrder] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const shiprocketService = require('../services/shiprocketService');
+
+const getCourierServiceability = async (req, res) => {
+  try {
+    const order = await Order.findByPk(req.params.id);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    let addr = order.shippingAddress;
+    if (typeof addr === 'string') {
+      try { addr = JSON.parse(addr); } catch (e) { addr = {}; }
+    }
+    const deliveryPincode = req.query.pincode || addr.pincode || addr.postalCode;
+    if (!deliveryPincode) {
+      return res.status(400).json({ success: false, message: 'No delivery pincode found for this order' });
+    }
+
+    const pickupPincode = req.query.pickupPincode || '641104';
+    const isCod = String(order.paymentMethod || '').toUpperCase().includes('COD');
+
+    const result = await shiprocketService.checkCourierServiceability({
+      pickupPincode,
+      deliveryPincode,
+      weight: parseFloat(req.query.weight) || 0.5,
+      cod: isCod ? 1 : 0,
+      declaredValue: parseFloat(order.totalAmount || order.subtotal) || 498
+    });
+
+    res.json(result);
+  } catch (err) {
+    console.error('[getCourierServiceability] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const getPublicCourierServiceability = async (req, res) => {
+  try {
+    const deliveryPincode = req.query.pincode || req.query.deliveryPincode;
+    if (!deliveryPincode) {
+      return res.status(400).json({ success: false, message: 'deliveryPincode is required' });
+    }
+    const pickupPincode = req.query.pickupPincode || '641104';
+    const weight = parseFloat(req.query.weight) || 0.5;
+    const cod = req.query.cod === '1' || req.query.cod === 'true' ? 1 : 0;
+    const declaredValue = parseFloat(req.query.declaredValue || req.query.subtotal) || 498;
+
+    const result = await shiprocketService.checkCourierServiceability({
+      pickupPincode,
+      deliveryPincode,
+      weight,
+      cod,
+      declaredValue
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[getPublicCourierServiceability] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const pushToShiprocket = async (req, res) => {
+  try {
+    const result = await shiprocketService.pushOrder(req.params.id);
+    const updatedOrder = await Order.findByPk(req.params.id);
+    res.json({
+      success: true,
+      message: 'Order pushed to Shiprocket successfully',
+      shiprocketOrderId: updatedOrder.shiprocketOrderId,
+      shiprocketShipmentId: updatedOrder.shiprocketShipmentId,
+      order: updatedOrder
+    });
+  } catch (err) {
+    console.error('[pushToShiprocket] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const shipOrderWithCourier = async (req, res) => {
+  try {
+    const order = await Order.findByPk(req.params.id);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    let shipmentId = order.shiprocketShipmentId;
+    if (!shipmentId) {
+      const pushRes = await shiprocketService.pushOrder(order.id);
+      shipmentId = pushRes.shipmentId;
+    }
+
+    let courierId = req.body.courierId;
+    if (!courierId) {
+      let addr = order.shippingAddress;
+      if (typeof addr === 'string') {
+        try { addr = JSON.parse(addr); } catch (e) { addr = {}; }
+      }
+      const pincode = addr.pincode || addr.postalCode;
+      const isCod = String(order.paymentMethod || '').toUpperCase().includes('COD');
+      const serviceability = await shiprocketService.checkCourierServiceability({
+        pickupPincode: '641104',
+        deliveryPincode: pincode,
+        weight: 0.5,
+        cod: isCod ? 1 : 0
+      });
+      if (serviceability.recommendedCourier) {
+        courierId = serviceability.recommendedCourier.courierCompanyId;
+      }
+    }
+
+    const assignRes = await shiprocketService.assignAwbAndCourier({
+      shipmentId,
+      courierId
+    });
+
+    const awb = assignRes.awbCode;
+    const courierName = assignRes.courierName || req.body.courierName || 'Shiprocket Partner';
+    const trackingUrl = `https://shiprocket.co/tracking/${awb}`;
+
+    let timeline = order.statusTimeline || {};
+    if (typeof timeline === 'string') {
+      try { timeline = JSON.parse(timeline); } catch (e) { timeline = {}; }
+    }
+    const nowIso = new Date().toISOString();
+    const updatedTimeline = {
+      ...timeline,
+      PROCESSING: timeline.PROCESSING || nowIso,
+      SHIPPED: nowIso
+    };
+
+    await order.update({
+      status: 'SHIPPED',
+      awbCode: awb,
+      trackingNumber: awb,
+      courierCompanyId: courierId,
+      courierName: courierName,
+      trackingUrl: trackingUrl,
+      statusTimeline: updatedTimeline,
+      shippingDetails: {
+        courierCompanyId: courierId,
+        courierName: courierName,
+        awbCode: awb,
+        assignedAt: nowIso
+      }
+    });
+
+    res.json({
+      success: true,
+      message: 'Shipment created and AWB assigned successfully!',
+      awbCode: awb,
+      courierName,
+      trackingUrl,
+      order
+    });
+  } catch (err) {
+    console.error('[shipOrderWithCourier] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const getShippingLabel = async (req, res) => {
+  try {
+    const order = await Order.findByPk(req.params.id);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    if (!order.shiprocketShipmentId) {
+      return res.status(400).json({ success: false, message: 'Order has not been created on Shiprocket yet' });
+    }
+
+    const result = await shiprocketService.generateLabel({ shipmentId: order.shiprocketShipmentId });
+    res.json({
+      success: true,
+      labelUrl: result.labelUrl
+    });
+  } catch (err) {
+    console.error('[getShippingLabel] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const requestShipmentPickup = async (req, res) => {
+  try {
+    const order = await Order.findByPk(req.params.id);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+    if (!order.shiprocketShipmentId) {
+      return res.status(400).json({ success: false, message: 'Order has not been created on Shiprocket yet' });
+    }
+
+    const result = await shiprocketService.requestPickup({ shipmentId: order.shiprocketShipmentId });
+    res.json(result);
+  } catch (err) {
+    console.error('[requestShipmentPickup] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const trackOrderShipment = async (req, res) => {
+  try {
+    const order = await Order.findByPk(req.params.id);
+    if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
+
+    const awb = order.awbCode || order.trackingNumber;
+    if (!awb) {
+      return res.status(400).json({ success: false, message: 'No AWB tracking code assigned to this order yet' });
+    }
+
+    const result = await shiprocketService.trackByAwb(awb);
+    res.json(result);
+  } catch (err) {
+    console.error('[trackOrderShipment] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const handleShiprocketWebhook = async (req, res) => {
+  try {
+    const payload = req.body || {};
+    console.log('[Shiprocket Webhook] Received payload:', JSON.stringify(payload).substring(0, 300));
+
+    const awb = payload.awb || payload.awb_code;
+    const orderId = payload.order_id;
+    const shipmentId = payload.shipment_id;
+    const currentStatus = String(payload.current_status || payload.status || '').toUpperCase();
+    const courierName = payload.courier_name;
+    const etd = payload.etd;
+
+    const whereConditions = [];
+    if (awb) whereConditions.push({ awbCode: awb }, { trackingNumber: awb });
+    if (orderId) whereConditions.push({ shiprocketOrderId: String(orderId) }, { orderNumber: String(orderId) });
+    if (shipmentId) whereConditions.push({ shiprocketShipmentId: String(shipmentId) });
+
+    if (whereConditions.length === 0) {
+      return res.status(200).json({ success: true, message: 'No matching identifier in webhook' });
+    }
+
+    const order = await Order.findOne({
+      where: { [Op.or]: whereConditions }
+    });
+
+    if (!order) {
+      console.warn('[Shiprocket Webhook] No matching order found for payload');
+      return res.status(200).json({ success: true, message: 'Order not found in database' });
+    }
+
+    let timeline = order.statusTimeline || {};
+    if (typeof timeline === 'string') {
+      try { timeline = JSON.parse(timeline); } catch (e) { timeline = {}; }
+    }
+    const nowIso = new Date().toISOString();
+
+    const updateData = {};
+    if (awb && !order.awbCode) updateData.awbCode = awb;
+    if (awb && !order.trackingNumber) updateData.trackingNumber = awb;
+    if (courierName && !order.courierName) updateData.courierName = courierName;
+    if (etd) updateData.estimatedDelivery = new Date(etd);
+
+    const statusId = Number(payload.current_status_id);
+    if (statusId === 7 || currentStatus.includes('DELIVERED')) {
+      updateData.status = 'DELIVERED';
+      updateData.deliveredAt = new Date();
+      timeline.DELIVERED = nowIso;
+    } else if (statusId === 17 || currentStatus.includes('OUT FOR DELIVERY')) {
+      updateData.status = 'OUT_FOR_DELIVERY';
+      timeline.OUT_FOR_DELIVERY = nowIso;
+    } else if (statusId === 6 || statusId === 18 || statusId === 42 || currentStatus.includes('SHIPPED') || currentStatus.includes('IN TRANSIT') || currentStatus.includes('PICKED UP')) {
+      if (order.status !== 'DELIVERED' && order.status !== 'OUT_FOR_DELIVERY') {
+        updateData.status = 'SHIPPED';
+      }
+      timeline.SHIPPED = timeline.SHIPPED || nowIso;
+      timeline[currentStatus.replace(/\s+/g, '_') || 'SHIPPED'] = nowIso;
+    } else if (statusId === 8 || currentStatus.includes('CANCEL') || currentStatus.includes('RTO')) {
+      updateData.status = 'CANCELLED';
+      timeline.CANCELLED = nowIso;
+    }
+
+    updateData.statusTimeline = timeline;
+    await order.update(updateData);
+
+    console.log(`[Shiprocket Webhook] Successfully updated Order #${order.id} status to ${updateData.status || order.status}`);
+    return res.status(200).json({ success: true, message: 'Webhook processed successfully' });
+  } catch (err) {
+    console.error('[Shiprocket Webhook] Error:', err.message);
+    return res.status(200).json({ success: false, error: err.message });
+  }
+};
+
+module.exports = {
+  getAll,
+  getOne,
+  getMyOrders,
+  getMyOrderById,
+  trackOrder,
+  placeOrder,
+  updateStatus,
+  getDashboardStats,
+  getStatusCounts,
+  cancelOrder,
+  getCourierServiceability,
+  getPublicCourierServiceability,
+  pushToShiprocket,
+  shipOrderWithCourier,
+  getShippingLabel,
+  requestShipmentPickup,
+  trackOrderShipment,
+  handleShiprocketWebhook
+};
 

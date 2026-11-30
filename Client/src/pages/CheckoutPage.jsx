@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, MapPin, CreditCard, Package, ChevronRight, Eye, EyeOff, Tag, Sparkles, ShieldAlert, ShieldCheck, AlertTriangle, Lightbulb, Truck, Award, Lock, ShoppingBag } from 'lucide-react';
+import { Check, MapPin, CreditCard, Package, ChevronRight, Eye, EyeOff, Tag, Sparkles, ShieldAlert, ShieldCheck, AlertTriangle, Lightbulb, Truck, Award, Lock, ShoppingBag, Edit3, X } from 'lucide-react';
 import { placeOrder } from '../redux/slices/ordersSlice';
 import { clearLocal, syncCart, clearBuyNowItem, fetchCart, mergeGuestCart, openCart } from '../redux/slices/cartSlice';
 import { fetchWishlist } from '../redux/slices/wishlistSlice';
@@ -367,29 +367,40 @@ const CheckoutPage = () => {
     }
   };
 
-  // Delivery Zone Pincode Lookup for Dynamic Shipping Charge
+  // Delivery Zone & Shiprocket Pincode Lookup for Dynamic Shipping Charge
   const [pincodeZoneData, setPincodeZoneData] = useState(null);
+  const [shiprocketCouriers, setShiprocketCouriers] = useState([]);
+  const [selectedCourier, setSelectedCourier] = useState(null);
+  const [courierModalOpen, setCourierModalOpen] = useState(false);
+  const [loadingCouriers, setLoadingCouriers] = useState(false);
   const activePincode = (deliverySameAsBilling ? billingAddress.pincode : address.pincode || '').toString().trim();
-
 
   useEffect(() => {
     if (!activePincode || activePincode.length < 3) {
       setPincodeZoneData(null);
+      setShiprocketCouriers([]);
+      setSelectedCourier(null);
       return;
     }
 
     const timer = setTimeout(async () => {
-      try {
-        const res = await api.get(`/delivery-zones/check/${activePincode}`);
-        if (res.data && res.data.success && res.data.deliverable) {
-          setPincodeZoneData(res.data);
-        } else if (res.data && res.data.deliverable === false) {
-          setPincodeZoneData({ deliverable: false, message: res.data.message });
-        } else {
-          setPincodeZoneData(null);
+      setPincodeZoneData(null);
+
+      // Fetch live Shiprocket courier serviceability (Lowest price default)
+      if (activePincode.length === 6) {
+        setLoadingCouriers(true);
+        try {
+          const srRes = await api.get(`/orders/courier-serviceability?pincode=${activePincode}&declaredValue=${subtotal || 498}`);
+          if (srRes.data && srRes.data.success && Array.isArray(srRes.data.couriers) && srRes.data.couriers.length > 0) {
+            setShiprocketCouriers(srRes.data.couriers);
+            // Default to the lowest price courier (Less amount!)
+            setSelectedCourier(srRes.data.recommendedCourier || srRes.data.couriers[0]);
+          }
+        } catch (e) {
+          console.log('Shiprocket couriers check note:', e.message);
+        } finally {
+          setLoadingCouriers(false);
         }
-      } catch (err) {
-        setPincodeZoneData(null);
       }
     }, 350);
 
@@ -561,6 +572,13 @@ const CheckoutPage = () => {
   if (!activePincode || activePincode.trim().length < 3) {
     shippingStatus = 'PENDING';
     shipping = 0;
+  } else if (selectedCourier) {
+    shippingStatus = 'DELIVERABLE';
+    if (subtotal >= 1499 || (appliedCoupon && appliedCoupon.type === 'FREE_SHIPPING')) {
+      shipping = 0;
+    } else {
+      shipping = Number(selectedCourier.rate) || 0;
+    }
   } else if (pincodeZoneData) {
     if (pincodeZoneData.deliverable) {
       shippingStatus = 'DELIVERABLE';
@@ -742,6 +760,10 @@ const CheckoutPage = () => {
         geoCountry: geoCountry || 'IN',
         requestedCurrency: 'INR',
         currencyRate: 1,
+        shippingAmount: shipping,
+        courierCompanyId: selectedCourier?.courierCompanyId || null,
+        courierName: selectedCourier?.courierName || null,
+        shippingDetails: selectedCourier || null,
         isBuyNow: isBuyNowMode,
         buyNowItem: isBuyNowMode && buyNowItem ? {
           productId: buyNowItem.productId,
@@ -1978,8 +2000,26 @@ const CheckoutPage = () => {
                   <span className="font-semibold text-neutral-900 tabular-nums">{fmt(subtotal)}</span>
                 </div>
 
-                <div className="flex justify-between text-neutral-600">
-                  <span>Delivery</span>
+                <div className="flex justify-between items-center text-neutral-600">
+                  <div className="flex items-center gap-1.5">
+                    <span>Delivery</span>
+                    {selectedCourier && (
+                      <span className="text-xs text-neutral-600 font-medium">
+                        ({selectedCourier.courierName})
+                      </span>
+                    )}
+                    {(shiprocketCouriers.length > 0 || selectedCourier) && (
+                      <button
+                        type="button"
+                        onClick={() => setCourierModalOpen(true)}
+                        className="p-1 text-neutral-500 hover:text-brand-gold hover:bg-neutral-100 rounded-md transition-colors cursor-pointer inline-flex items-center"
+                        title="Change courier partner"
+                        aria-label="Change courier partner"
+                      >
+                        <Edit3 size={13} className="text-brand-gold" />
+                      </button>
+                    )}
+                  </div>
                   <span>
                     {shipping === 0 ? (
                       <span className="font-bold text-emerald-700 uppercase text-xs">FREE</span>
@@ -2089,6 +2129,87 @@ const CheckoutPage = () => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ── COURIER PARTNER SELECTION MODAL (Lowest price default with editable icon) ── */}
+      {courierModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="p-4 border-b border-neutral-200 flex items-center justify-between">
+              <div>
+                <h3 className="font-semibold text-neutral-900 text-sm sm:text-base">Select Delivery Partner</h3>
+                <p className="text-xs text-neutral-500 mt-0.5">Available Shiprocket couriers for pincode {activePincode}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCourierModalOpen(false)}
+                className="p-1 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-neutral-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-2.5 flex-1">
+              {shiprocketCouriers.map((c, idx) => {
+                const isSelected = selectedCourier?.courierCompanyId === c.courierCompanyId;
+                return (
+                  <div
+                    key={c.courierCompanyId || idx}
+                    onClick={() => {
+                      setSelectedCourier(c);
+                      setCourierModalOpen(false);
+                      toast.success(`Delivery partner changed to ${c.courierName}`);
+                    }}
+                    className={`p-3 rounded-lg border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? 'border-[#0e623a] bg-emerald-50/50 ring-1 ring-[#0e623a]'
+                        : 'border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50'
+                    }`}
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-neutral-900 text-xs sm:text-sm">{c.courierName}</span>
+                        {c.isLowestPrice && (
+                          <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded-full">
+                            Lowest Price
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-neutral-500">
+                        Est. Delivery: <strong>{c.etd}</strong> • Rating: <strong>★ {c.rating}</strong>
+                      </p>
+                    </div>
+
+                    <div className="text-right flex items-center gap-2.5">
+                      <div>
+                        <span className="text-xs font-bold text-neutral-900">₹{c.rate}</span>
+                      </div>
+                      <span className={`text-[11px] font-semibold px-2 py-1 rounded ${
+                        isSelected ? 'bg-[#0e623a] text-white' : 'bg-neutral-100 text-neutral-700'
+                      }`}>
+                        {isSelected ? 'Selected' : 'Choose'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {shiprocketCouriers.length === 0 && (
+                <p className="text-xs text-neutral-400 italic text-center py-6">No couriers available for this pincode.</p>
+              )}
+            </div>
+
+            <div className="p-3 bg-neutral-50 border-t border-neutral-200 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setCourierModalOpen(false)}
+                className="px-3.5 py-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded-md bg-white"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </main>

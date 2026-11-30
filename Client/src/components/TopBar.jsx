@@ -8,10 +8,10 @@ const FALLBACK_MESSAGES = [
   'Dedicated Support',
 ];
 
-const PX_PER_CHAR = 9;   // rough width of one uppercase character
-const CELL_PAD = 96;     // horizontal padding of one message cell
-const MIN_GROUP_PX = 2200; // one group must be wider than any screen so the loop never shows a gap
-const SPEED_PX_S = 45;   // reading speed
+const PX_PER_CHAR = 8;     // rough width of one uppercase character
+const CELL_PAD = 64;       // horizontal padding of one message cell
+const MIN_GROUP_PX = 1600; // one group must be wider than screen so loop never shows gap
+const SPEED_PX_S = 65;     // natural, continuous sliding speed
 
 /** Messages come from the backend: GET /marketing-messages (managed in Admin → Slider Messages) */
 const useMessages = () => {
@@ -61,7 +61,7 @@ const TopBar = () => {
     const reps = Math.max(1, Math.ceil(MIN_GROUP_PX / unit));
     return {
       group: Array.from({ length: reps }, () => messages).flat(),
-      duration: Math.max(20, Math.round((unit * reps) / SPEED_PX_S)),
+      duration: Math.max(15, Math.round((unit * reps) / SPEED_PX_S)),
     };
   }, [messages]);
 

@@ -45,8 +45,36 @@ const start = async () => {
       console.log('⚠️ Pre-sync StockAlerts alter note:', alterErr.message);
     }
 
+    // Run safe pre-sync alters for Products table (shipping dimensions for Shiprocket)
+    try {
+      const queryInterface = sequelize.getQueryInterface();
+      const productsTableDesc = await queryInterface.describeTable('Products').catch(() => null);
+      if (productsTableDesc) {
+        if (!productsTableDesc.shippingWeight) {
+          await sequelize.query("ALTER TABLE Products ADD COLUMN shippingWeight DECIMAL(8,2) NULL COMMENT 'Weight in kg for Shiprocket'");
+          console.log('✅ Products table shippingWeight column added');
+        }
+        if (!productsTableDesc.shippingLength) {
+          await sequelize.query("ALTER TABLE Products ADD COLUMN shippingLength DECIMAL(8,2) NULL COMMENT 'Length in cm'");
+          console.log('✅ Products table shippingLength column added');
+        }
+        if (!productsTableDesc.shippingWidth) {
+          await sequelize.query("ALTER TABLE Products ADD COLUMN shippingWidth DECIMAL(8,2) NULL COMMENT 'Width in cm'");
+          console.log('✅ Products table shippingWidth column added');
+        }
+        if (!productsTableDesc.shippingBreadth) {
+          await sequelize.query("ALTER TABLE Products ADD COLUMN shippingBreadth DECIMAL(8,2) NULL COMMENT 'Breadth/Height in cm'");
+          console.log('✅ Products table shippingBreadth column added');
+        }
+      }
+    } catch (alterErr) {
+      console.log('⚠️ Pre-sync Products shipping alters note:', alterErr.message);
+    }
+
     // Drop deprecated tables if they still exist in the database (safely handling foreign keys)
     const tablesToDrop = [
+      'ReturnRequests',
+      'returnrequests',
       'StockAlerts',
       'stockalerts',
       'WarehouseStocks',
@@ -78,6 +106,7 @@ const start = async () => {
 
     // Clean up deprecated columns from remaining tables
     const columnsToDrop = [
+      { table: 'OrderItems', column: 'returnStatus' },
       { table: 'Products', column: 'priceAED' },
       { table: 'Products', column: 'comparePriceAED' },
       { table: 'Products', column: 'vendorId' },
@@ -118,10 +147,9 @@ const start = async () => {
       await sequelize.query("ALTER TABLE Banners ADD COLUMN description TEXT NULL");
     } catch (alterErr) {}
 
-    // Run manual database alters for Orders table status definitions
+    // Run manual database alters for Orders table status definitions (includes CANCELLED)
     try {
-      await sequelize.query("UPDATE Orders SET status = 'CANCELLED' WHERE status = 'RTO'");
-      await sequelize.query("ALTER TABLE Orders MODIFY COLUMN status ENUM('PENDING_PAYMENT', 'PAID', 'PAYMENT_RECEIVED_STOCK_FAILED', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'RETURNED', 'REFUNDED', 'EXPIRED') DEFAULT 'PENDING_PAYMENT'");
+      await sequelize.query("ALTER TABLE Orders MODIFY COLUMN status ENUM('PENDING_PAYMENT', 'PAID', 'PAYMENT_RECEIVED_STOCK_FAILED', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'REFUNDED', 'CANCELLED', 'EXPIRED') DEFAULT 'PENDING_PAYMENT'");
     } catch (alterErr) {}
 
     // Safe column adder helper
@@ -215,6 +243,15 @@ const start = async () => {
       await seedAll();
     } catch (seedErr) {
       console.warn('⚠️ Seeding note:', seedErr.message);
+    }
+
+    // 3.6 Start scheduled background jobs (order expiry, low stock alert, trending search cache)
+    try {
+      require('./jobs/orderExpiryJob');
+      require('./jobs/reminderJob');
+      require('./jobs/searchJob');
+    } catch (jobErr) {
+      console.warn('⚠️ Background jobs note:', jobErr.message);
     }
 
     // 4. Start server

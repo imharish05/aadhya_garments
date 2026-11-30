@@ -92,7 +92,6 @@ const hasPermission = (permissionKey) => (req, res, next) => {
     // Orders
     view_orders: ['orders.read', 'orders.update'],
     update_orders: ['view_orders', 'orders.update'],
-    cancel_orders: ['update_orders', 'orders.delete'],
 
     // Marketing & Promotions
     view_marketing: ['view_coupons', 'view_banners', 'view_slider_messages', 'view_gift_services', 'manage_affiliates'],

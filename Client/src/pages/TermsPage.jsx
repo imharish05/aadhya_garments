@@ -17,7 +17,7 @@ const SECTIONS = [
     title: 'Acceptance of Terms & Eligibility',
     body: (
       <p>
-        By using this platform, you represent and warrant that you are at least 18 years of age or possess legal parental/guardian consent to enter into binding agreements. Your continued use of Twin A Apparels signifies continuous agreement with these terms, our <Link to="/privacy" className={link}>Privacy Policy</Link>, <Link to="/shipping" className={link}>Shipping Policy</Link>, <Link to="/returns" className={link}>Returns Policy</Link>, and <Link to="/cancellation" className={link}>Cancellation Policy</Link>.
+        By using this platform, you represent and warrant that you are at least 18 years of age or possess legal parental/guardian consent to enter into binding agreements. Your continued use of Twin A Apparels signifies continuous agreement with these terms, our <Link to="/privacy" className={link}>Privacy Policy</Link>, and <Link to="/shipping" className={link}>Shipping Policy</Link>.
       </p>
     ),
   },
