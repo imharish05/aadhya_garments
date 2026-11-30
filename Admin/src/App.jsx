@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage';
 import ProductsAdminPage from './pages/ProductsAdminPage';
 import ProductFormAdminPage from './pages/ProductFormAdminPage';
 import VariantsAdminPage from './pages/VariantsAdminPage';
+import StockAdminPage from './pages/StockAdminPage';
 import CategoriesAdminPage from './pages/CategoriesAdminPage';
 import SubCategoriesAdminPage from './pages/SubCategoriesAdminPage';
 import OrdersAdminPage from './pages/OrdersAdminPage';
@@ -89,6 +90,7 @@ const App = () => {
         <Route path="/products/:id" element={<Protected path="/products"><ProductFormAdminPage /></Protected>} />
         <Route path="/reviews"     element={<Protected><ReviewsAdminPage /></Protected>} />
         <Route path="/variants"    element={<Protected><VariantsAdminPage /></Protected>} />
+        <Route path="/stock"       element={<Protected><StockAdminPage /></Protected>} />
         <Route path="/categories"  element={<Protected><CategoriesAdminPage /></Protected>} />
         <Route path="/sub-categories" element={<Protected><SubCategoriesAdminPage /></Protected>} />
         <Route path="/orders"      element={<Protected><OrdersAdminPage /></Protected>} />

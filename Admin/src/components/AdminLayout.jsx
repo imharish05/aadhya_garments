@@ -128,6 +128,7 @@ const NAV_SECTIONS = [
       { to: '/sub-categories', label: 'Sub-Categories', icon: Tag },
       { to: '/products', label: 'Products', icon: Package },
       { to: '/variants', label: 'Variants', icon: Package },
+      { to: '/stock', label: 'Stock', icon: Warehouse },
       { to: '/reviews', label: 'Product Reviews', icon: Star },
       { label: 'Orders', icon: ShoppingBag, isAccordion: true },
     ],

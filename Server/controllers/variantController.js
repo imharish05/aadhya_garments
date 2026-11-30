@@ -202,6 +202,27 @@ const update = async (req, res) => {
 
     const { sku, price, mrp, stock, attributes, lowStockThreshold } = req.body;
 
+    // Fast-path for stock-only / threshold-only updates (avoids full product/variant resync)
+    const bodyKeys = Object.keys(req.body || {});
+    const isStockOnly =
+      bodyKeys.length > 0 &&
+      bodyKeys.every(k => k === 'stock' || k === 'lowStockThreshold') &&
+      (!req.files || req.files.length === 0) &&
+      !req.file;
+
+    if (isStockOnly) {
+      if (stock !== undefined && Number(stock) < 0) {
+        return res.status(400).json({ success: false, message: 'Stock cannot be negative' });
+      }
+      await variant.update({
+        ...(stock !== undefined && { stock: stock === '' ? 0 : parseInt(stock, 10) }),
+        ...(lowStockThreshold !== undefined && { lowStockThreshold: parseInt(lowStockThreshold, 10) }),
+      });
+      const totalStock = (await ProductVariant.sum('stock', { where: { productId: variant.productId } })) || 0;
+      await Product.update({ stock: totalStock }, { where: { id: variant.productId } });
+      return res.json({ success: true, variant });
+    }
+
     const parentProduct = await Product.findByPk(variant.productId);
     const inheritedGstRate = parentProduct?.gstRate || variant.gstRate || '0%';
 

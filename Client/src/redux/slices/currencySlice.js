@@ -1,5 +1,4 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { DEFAULT_AED_RATE } from '../../utils/currency';
 
 // Clear legacy currency from localStorage to ensure strictly Indian Rupees (INR)
 if (typeof window !== 'undefined') {
@@ -12,7 +11,7 @@ const currencySlice = createSlice({
   name: 'currency',
   initialState: {
     code: 'INR',
-    rate: DEFAULT_AED_RATE,
+    rate: 1,
   },
   reducers: {
     setCurrency: (state) => {

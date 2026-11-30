@@ -125,9 +125,7 @@ const ProductCard = React.memo(({ product, index = 0, compactMobile = false }) =
     return {
       variantId: v ? v.id : null,
       price: v && num(v.price) !== null ? num(v.price) : num(product.price),
-      priceAED: v && num(v.priceAED) !== null ? num(v.priceAED) : num(product.priceAED),
       mrp: v && num(v.mrp) !== null ? num(v.mrp) : num(product.comparePrice),
-      mrpAED: v && num(v.mrpAED) !== null ? num(v.mrpAED) : num(product.comparePriceAED),
       stock: v ? v._stock : parseInt(product.stock, 10) || 0,
       image: (v && (v.image || parseJSON(v.images, [])[0])) || product.defaultProductImage || product.images?.[0] || '',
       attributes: attrs,
@@ -143,7 +141,7 @@ const ProductCard = React.memo(({ product, index = 0, compactMobile = false }) =
 
   const hasDiscount = !priceVaries && base.mrp && base.mrp > base.price;
   const discount = hasDiscount ? Math.round(((base.mrp - base.price) / base.mrp) * 100) : null;
-  const fmt = (v, aed) => formatPrice(v, currencyCode, currencyRate, aed);
+  const fmt = (v) => formatPrice(v);
 
   const inCart = !info.hasOptions && cartItems.some(item =>
     isCartItemMatch(item, product, base.variantId ? { id: base.variantId } : null, base.attributes, hasDbVariants)
@@ -241,12 +239,6 @@ const ProductCard = React.memo(({ product, index = 0, compactMobile = false }) =
         >
           <Heart size={15} className={isWishlisted ? 'fill-current' : ''} />
         </button>
-
-        {soldOut && (
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/80 py-1 text-center font-inter text-[10px] font-semibold uppercase tracking-[0.2em] text-white">
-            Sold out
-          </span>
-        )}
       </div>
 
       {/* body */}
@@ -271,9 +263,9 @@ const ProductCard = React.memo(({ product, index = 0, compactMobile = false }) =
         {/* price */}
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
           {priceVaries && <span className="font-inter text-[11px] text-black/55">From</span>}
-          <span className="font-inter text-base font-bold text-black">{fmt(shownPrice, priceVaries ? null : base.priceAED)}</span>
+          <span className="font-inter text-base font-bold text-black">{fmt(shownPrice)}</span>
           {hasDiscount && (
-            <span className="font-inter text-[12px] text-black/45 line-through">{fmt(base.mrp, base.mrpAED)}</span>
+            <span className="font-inter text-[12px] text-black/45 line-through">{fmt(base.mrp)}</span>
           )}
         </div>
 

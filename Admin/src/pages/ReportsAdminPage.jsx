@@ -15,12 +15,6 @@ const fmtINR = (v) => {
   return `₹${Math.round(v).toLocaleString('en-IN')}`;
 };
 
-// Helper for formatting AED currency
-const fmtAED = (v) => {
-  if (typeof v !== 'number' || isNaN(v)) return 'AED 0';
-  return `AED ${Math.round(v).toLocaleString('en-IN')}`;
-};
-
 const ReportsAdminPage = () => {
   // State for Controls (Only Sales, Orders, Customers)
   const [reportType, setReportType] = useState('sales'); // 'sales' | 'orders' | 'customers'
@@ -261,8 +255,7 @@ const ReportsAdminPage = () => {
   const summaryMetrics = useMemo(() => {
     if (reportType === 'sales') {
       const sourceData = filteredData;
-      const totalRevINR = sourceData.filter(r => r.currency !== 'AED').reduce((sum, r) => sum + (r.net || r.totalAmount || 0), 0);
-      const totalRevAED = sourceData.filter(r => r.currency === 'AED').reduce((sum, r) => sum + (r.net || r.totalAmount || 0), 0);
+      const totalRevINR = sourceData.reduce((sum, r) => sum + (r.net || r.totalAmount || 0), 0);
       const totalOrd = sourceData.length;
       const avgOrderVal = totalOrd > 0 ? Math.round(totalRevINR / totalOrd) : 0;
 

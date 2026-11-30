@@ -3,7 +3,7 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Check, Eye, Play, Pause, RotateCw, RefreshCw, Sparkles, Box, ShieldCheck, Tag, Camera, Palette, Ruler, Lightbulb, ArrowLeft } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Check, Eye, EyeOff, Play, Pause, RotateCw, RefreshCw, Sparkles, Box, Package, ShieldCheck, Tag, Camera, Palette, Ruler, Lightbulb, ArrowLeft, XCircle } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import Switch from '../components/Switch';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
@@ -2032,10 +2032,36 @@ const ProductsAdminPage = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [previewProduct, setPreviewProduct] = useState(null);
+  const [productStats, setProductStats] = useState({ total: 0, active: 0, hidden: 0, outOfStock: 0 });
+
+  const loadProductStats = useCallback(async () => {
+    try {
+      const res = await api.get('/products', { params: { page: 1, limit: 1000, admin: 'true' } });
+      const all = res.data?.products || [];
+      let active = 0;
+      let hidden = 0;
+      let outOfStock = 0;
+      all.forEach(p => {
+        if (p.isActive === false) hidden += 1;
+        else active += 1;
+        const pStock = Array.isArray(p.variants) && p.variants.length > 0
+          ? p.variants.reduce((s, v) => s + (parseInt(v.stock || 0, 10)), 0)
+          : parseInt(p.stock || 0, 10);
+        if (pStock <= 0) outOfStock += 1;
+      });
+      setProductStats({ total: res.data?.total ?? all.length, active, hidden, outOfStock });
+    } catch {
+      // ignore stats fetch failure
+    }
+  }, []);
 
   useEffect(() => {
     dispatch(fetchAdminProducts({ search: search || undefined, page, limit }));
   }, [search, page, limit, dispatch]);
+
+  useEffect(() => {
+    loadProductStats();
+  }, [loadProductStats, total]);
 
   const handleSave = async (form) => {
     setSaving(true);
@@ -2115,6 +2141,13 @@ const ProductsAdminPage = () => {
   const tableHeaders = ['Image', 'Name', 'Category', 'Price', 'Stock', 'Status'];
   if (canShowActions) tableHeaders.push('Actions');
 
+  const productSummaryCards = [
+    { key: 'total', label: 'Total Products', count: productStats.total || total || 0, icon: Package, tone: 'text-neutral-900' },
+    { key: 'active', label: 'Active in Store', count: productStats.active, icon: Eye, tone: 'text-green-600' },
+    { key: 'hidden', label: 'Hidden', count: productStats.hidden, icon: EyeOff, tone: 'text-amber-600' },
+    { key: 'out', label: 'Out of Stock', count: productStats.outOfStock, icon: XCircle, tone: 'text-red-600' },
+  ];
+
   return (
     <AdminLayout title="Products">
       {canAddProduct && (
@@ -2124,6 +2157,25 @@ const ProductsAdminPage = () => {
           </button>
         </div>
       )}
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        {productSummaryCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.key}
+              className="bg-white rounded-xl p-4 shadow-sm border border-brand-light"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-brand-grey uppercase tracking-wider">{card.label}</span>
+                <Icon size={16} className={card.tone} />
+              </div>
+              <p className={`mt-2 text-2xl font-bold ${card.tone}`}>{card.count}</p>
+            </div>
+          );
+        })}
+      </div>
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <PaginationTop

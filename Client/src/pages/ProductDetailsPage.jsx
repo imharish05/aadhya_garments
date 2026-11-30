@@ -83,7 +83,7 @@ const ProductDetailsPage = () => {
   const { items: cartItems } = useSelector(s => s.cart);
   const { code: currencyCode, rate: currencyRate } = useSelector(s => s.currency);
 
-  const fmt = (v, aed) => formatPrice(v, currencyCode, currencyRate, aed);
+  const fmt = (v) => formatPrice(v);
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
@@ -758,17 +758,9 @@ const ProductDetailsPage = () => {
     ? parseFloat(selectedVariant.price)
     : parseFloat(product.price);
 
-  const displayPriceAED = (selectedVariant && selectedVariant.priceAED !== null && selectedVariant.priceAED !== undefined && selectedVariant.priceAED !== '')
-    ? selectedVariant.priceAED
-    : (product.priceAED || null);
-
   const displayComparePrice = selectedVariant && selectedVariant.mrp !== null
     ? parseFloat(selectedVariant.mrp)
     : (product.comparePrice ? parseFloat(product.comparePrice) : null);
-
-  const displayComparePriceAED = (selectedVariant && selectedVariant.mrpAED !== null && selectedVariant.mrpAED !== undefined && selectedVariant.mrpAED !== '')
-    ? selectedVariant.mrpAED
-    : (product.comparePriceAED || null);
 
   const rawStock = selectedVariant
     ? parseInt(selectedVariant.stock, 10)
@@ -921,11 +913,11 @@ const ProductDetailsPage = () => {
             >
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-playfair text-2xl sm:text-3xl md:text-4xl font-bold text-brand-text whitespace-nowrap">
-                  {fmt(displayPrice, displayPriceAED)}
+                  {fmt(displayPrice)}
                 </span>
                 {displayComparePrice && (
                   <span className="text-base sm:text-lg md:text-xl text-brand-grey line-through whitespace-nowrap">
-                    {fmt(displayComparePrice, displayComparePriceAED)}
+                    {fmt(displayComparePrice)}
                   </span>
                 )}
               </div>

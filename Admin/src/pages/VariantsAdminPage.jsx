@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, Camera, Copy, Palette, Ruler, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, X, Upload, ChevronLeft, ChevronRight, ChevronDown, Camera, Copy, Palette, Ruler, AlertTriangle, RefreshCw, Boxes, Layers, XCircle } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import currencyJs from 'currency.js';
@@ -13,6 +13,23 @@ import { validateImageFile, validateImageDimensionsAndSize } from '../utils/file
 import { safeBackdropProps } from '../utils/modalBackdrop';
 
 const fmt = (v) => currencyJs(v, { symbol: '₹', precision: 0 }).format();
+
+const HighlightText = ({ text = '', query = '' }) => {
+  const str = String(text || '');
+  const q = String(query || '').trim();
+  if (!q) return str;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = str.split(new RegExp(`(${escaped})`, 'gi'));
+  return parts.map((part, i) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <mark key={i} className="bg-brand-gold/30 text-neutral-950 rounded px-0.5 font-semibold">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
+};
 
 /** Map color names to CSS color values for visual swatch rendering in Admin */
 const COLOR_MAP = {
@@ -211,7 +228,7 @@ const VariantAttributeChips = ({ label, value, onChange, colorHex, suggestions =
 
 
 const VariantModal = ({ variant, variants = [], onClose, onSave, products, saving = false, uploadProgress = null }) => {
-  const isEdit = !!variant;
+  const isEdit = !!variant?.id;
   const [selectedProductId, setSelectedProductId] = useState(variant?.productId || '');
   const [sku, setSku] = useState(variant?.sku || '');
   const [price, setPrice] = useState(variant?.price || '');
@@ -851,6 +868,11 @@ const VariantsAdminPage = () => {
   const [limit, setLimit] = useState(10);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
+  const [expandedProducts, setExpandedProducts] = useState({});
+
+  const toggleProductExpand = (pid) => {
+    setExpandedProducts(prev => ({ ...prev, [pid]: !prev[pid] }));
+  };
 
   const fetchInitialData = async () => {
     setLoading(true);
@@ -985,6 +1007,27 @@ const VariantsAdminPage = () => {
     ), { duration: 6000, position: 'top-center' });
   };
 
+  const [stockFilter, setStockFilter] = useState('all'); // 'all' | 'low' | 'out'
+
+  const variantSummary = useMemo(() => {
+    const prodIds = new Set();
+    let lowCount = 0;
+    let outCount = 0;
+    variants.forEach(v => {
+      if (v.productId) prodIds.add(Number(v.productId));
+      const qty = parseInt(v.stock ?? 0, 10);
+      const threshold = parseInt(v.lowStockThreshold ?? 10, 10);
+      if (qty <= 0) outCount += 1;
+      else if (qty <= threshold) lowCount += 1;
+    });
+    return {
+      totalProducts: prodIds.size,
+      totalVariants: variants.length,
+      lowStock: lowCount,
+      outOfStock: outCount,
+    };
+  }, [variants]);
+
   // Filter variants based on search (product name or SKU) and product selection
   const filteredVariants = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -993,11 +1036,50 @@ const VariantsAdminPage = () => {
         v.sku?.toLowerCase().includes(q) || 
         v.product?.name?.toLowerCase().includes(q);
       const matchesProduct = productFilter === '' || Number(v.productId) === Number(productFilter);
-      return matchesSearch && matchesProduct;
+      const qty = parseInt(v.stock ?? 0, 10);
+      const threshold = parseInt(v.lowStockThreshold ?? 10, 10);
+      const matchesStock =
+        stockFilter === 'all' ||
+        (stockFilter === 'out' && qty <= 0) ||
+        (stockFilter === 'low' && qty > 0 && qty <= threshold);
+      return matchesSearch && matchesProduct && matchesStock;
     });
-  }, [variants, search, productFilter]);
+  }, [variants, search, productFilter, stockFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredVariants.length / limit));
+  // Group filtered variants by productId
+  const productMap = useMemo(() => {
+    const map = new Map();
+    products.forEach(p => map.set(Number(p.id), p));
+    return map;
+  }, [products]);
+
+  const groupedProducts = useMemo(() => {
+    const groupsMap = new Map();
+    filteredVariants.forEach(v => {
+      const pid = Number(v.productId);
+      const prodMeta = productMap.get(pid) || v.product || {};
+      if (!groupsMap.has(pid)) {
+        const catParts = [
+          prodMeta.category?.name,
+          prodMeta.subcategory?.name,
+        ].filter(Boolean);
+        groupsMap.set(pid, {
+          productId: pid,
+          productName: prodMeta.name || v.product?.name || `Product #${pid}`,
+          productImage: prodMeta.defaultProductImage || prodMeta.images?.[0] || v.image || v.product?.images?.[0] || '',
+          categoryLabel: catParts.join(' › '),
+          totalStock: 0,
+          variants: [],
+        });
+      }
+      const grp = groupsMap.get(pid);
+      grp.variants.push(v);
+      grp.totalStock += parseInt(v.stock || 0, 10);
+    });
+    return Array.from(groupsMap.values());
+  }, [filteredVariants, productMap]);
+
+  const totalPages = Math.max(1, Math.ceil(groupedProducts.length / limit));
 
   useEffect(() => {
     if (page > totalPages) {
@@ -1005,10 +1087,23 @@ const VariantsAdminPage = () => {
     }
   }, [totalPages, page]);
 
-  const paginatedVariants = useMemo(() => {
+  const paginatedGroups = useMemo(() => {
     const startIndex = (page - 1) * limit;
-    return filteredVariants.slice(startIndex, startIndex + limit);
-  }, [filteredVariants, page, limit]);
+    return groupedProducts.slice(startIndex, startIndex + limit);
+  }, [groupedProducts, page, limit]);
+
+  useEffect(() => {
+    const hasFilter = Boolean(search.trim()) || productFilter !== '' || stockFilter !== 'all';
+    if (hasFilter) {
+      const next = {};
+      groupedProducts.forEach(g => {
+        next[g.productId] = true;
+      });
+      setExpandedProducts(next);
+    } else {
+      setExpandedProducts({});
+    }
+  }, [search, productFilter, stockFilter, loading]);
 
   const { admin } = useSelector((s) => s.auth);
   const canAddVariant = checkPermission(admin, 'add_variant');
@@ -1016,8 +1111,15 @@ const VariantsAdminPage = () => {
   const canDeleteVariant = checkPermission(admin, 'delete_variant');
   const canShowActions = canEditVariant || canDeleteVariant;
 
-  const variantHeaders = ['Image', 'Product', 'SKU', 'Attributes', 'Selling Price', 'MRP', 'Stock'];
+  const variantHeaders = ['#', 'Image', 'SKU', 'Attributes', 'MRP', 'Selling Price', 'Stock'];
   if (canShowActions) variantHeaders.push('Actions');
+
+  const summaryCards = [
+    { key: 'all-products', filter: 'all', label: 'Products with Variants', count: variantSummary.totalProducts, icon: Layers, tone: 'text-neutral-900', ring: 'border-brand-gold' },
+    { key: 'all', filter: 'all', label: 'Total Variants', count: variantSummary.totalVariants, icon: Boxes, tone: 'text-neutral-900', ring: 'border-brand-gold' },
+    { key: 'low', filter: 'low', label: 'Low Stock', count: variantSummary.lowStock, icon: AlertTriangle, tone: 'text-amber-600', ring: 'border-amber-500' },
+    { key: 'out', filter: 'out', label: 'Out of Stock', count: variantSummary.outOfStock, icon: XCircle, tone: 'text-red-600', ring: 'border-red-500' },
+  ];
 
   return (
     <AdminLayout title="Variants">
@@ -1029,13 +1131,37 @@ const VariantsAdminPage = () => {
         </div>
       )}
 
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        {summaryCards.map((card) => {
+          const Icon = card.icon;
+          const active = card.key === 'all-products' ? false : stockFilter === card.filter;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => { setStockFilter(card.filter); setPage(1); }}
+              className={`text-left bg-white rounded-xl p-4 shadow-sm border transition-all cursor-pointer ${
+                active ? `${card.ring} ring-1 ring-inset` : 'border-brand-light hover:border-neutral-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-brand-grey uppercase tracking-wider">{card.label}</span>
+                <Icon size={16} className={card.tone} />
+              </div>
+              <p className={`mt-2 text-2xl font-bold ${card.tone}`}>{card.count}</p>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <PaginationTop
           search={search}
           onSearchChange={(s) => { setSearch(s); setPage(1); }}
           searchPlaceholder="Search SKU or Product..."
           currentPage={page}
-          totalItems={filteredVariants.length}
+          totalItems={groupedProducts.length}
           limit={limit}
           onLimitChange={(l) => { setLimit(l); setPage(1); }}
         >
@@ -1050,118 +1176,228 @@ const VariantsAdminPage = () => {
             ))}
           </select>
         </PaginationTop>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" aria-label="Variants table">
-            <thead>
-              <tr className="bg-brand-light/40 text-left">
-                {variantHeaders.map(h => {
-                  const isPrice = h === 'Selling Price' || h === 'MRP';
-                  return (
-                    <th 
-                      key={h} 
-                      className={`px-4 py-3 text-xs font-semibold text-brand-grey uppercase tracking-wider whitespace-nowrap ${
-                        isPrice ? 'min-w-[130px]' : ''
-                      }`}
-                    >
-                      {h}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                [...Array(6)].map((_, i) => (
-                  <tr key={i} className="border-b border-brand-light">
-                    {[...Array(variantHeaders.length)].map((_, j) => <td key={j} className="px-4 py-3"><div className="skeleton h-4 w-16" /></td>)}
-                  </tr>
-                ))
-              ) : filteredVariants.length === 0 ? (
-                <tr>
-                  <td colSpan={variantHeaders.length} className="px-4 py-8 text-center text-brand-grey italic">No variants found matching criteria</td>
-                </tr>
-              ) : (
-                paginatedVariants.map(variant => {
-                  let rawAttrs = variant.attributes;
-                  for (let k = 0; k < 4; k++) {
-                    if (typeof rawAttrs === 'string') {
-                      try { rawAttrs = JSON.parse(rawAttrs); } catch { break; }
-                    }
-                  }
-                  if (Array.isArray(rawAttrs) && rawAttrs.length > 0) rawAttrs = rawAttrs[0];
 
-                  const attributesStr = (rawAttrs && typeof rawAttrs === 'object')
-                    ? Object.entries(rawAttrs)
-                        .filter(([k, v]) => v !== undefined && v !== null && v !== '' && !['id', 'sku', 'price', 'stock'].includes(k))
-                        .map(([k, v]) => (k.toLowerCase() === 'variant' ? String(v) : `${k}: ${v}`))
-                        .join(' · ')
-                    : (typeof rawAttrs === 'string' && rawAttrs !== '{}' ? rawAttrs : '');
+        <div className="divide-y divide-brand-light">
+          {loading ? (
+            [...Array(6)].map((_, i) => (
+              <div key={i} className="flex items-center justify-between px-4 py-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="skeleton h-4 w-4 rounded" />
+                  <div className="skeleton h-10 w-10 rounded-lg" />
+                  <div className="space-y-1.5">
+                    <div className="skeleton h-4 w-44" />
+                    <div className="skeleton h-3 w-28" />
+                  </div>
+                </div>
+                <div className="skeleton h-4 w-20" />
+              </div>
+            ))
+          ) : groupedProducts.length === 0 ? (
+            <div className="px-4 py-10 text-center text-brand-grey italic text-sm">
+              No variants found matching criteria
+            </div>
+          ) : (
+            paginatedGroups.map((group) => {
+              const isExpanded = Boolean(expandedProducts[group.productId]);
+              const totalProdVariants = variants.filter(v => Number(v.productId) === Number(group.productId)).length;
+              const isLastVariant = totalProdVariants <= 1;
 
-                  const prodVariants = variants.filter(v => Number(v.productId) === Number(variant.productId));
-                  const isLastVariant = prodVariants.length <= 1;
-
-                return (
-                  <tr key={variant.id} className="border-b border-brand-light hover:bg-brand-light/20 transition-colors">
-                    <td className="px-4 py-3">
-                      <img 
-                        src={getImageUrl(variant.image || variant.product?.images?.[0]) || 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=80'} 
-                        alt="Variant" 
-                        className="w-10 h-12 object-cover rounded" 
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium line-clamp-1">{variant.product?.name || '—'}</p>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs">{variant.sku}</td>
-                    <td className="px-4 py-3 text-brand-grey font-medium text-xs">
-                      {attributesStr || <span className="italic text-neutral-400">Default Variant</span>}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="font-semibold text-neutral-900 leading-tight">{fmt(variant.price)}</div>
-
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="font-medium text-neutral-500 leading-tight">
-                        {variant.mrp ? fmt(variant.mrp) : '—'}
-                      </div>
-
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs font-semibold ${variant.stock <= 5 ? 'text-red-500' : 'text-green-600'}`}>
-                        {variant.stock}
+              return (
+                <div key={group.productId} className="bg-white">
+                  {/* Product Summary Row */}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => toggleProductExpand(group.productId)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleProductExpand(group.productId);
+                      }
+                    }}
+                    aria-expanded={isExpanded}
+                    className={`flex items-center justify-between gap-4 px-4 py-3.5 cursor-pointer transition-colors select-none ${
+                      isExpanded ? 'bg-brand-light/30' : 'hover:bg-brand-light/20'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-brand-grey shrink-0 transition-transform">
+                        {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                       </span>
-                    </td>
-                    {canShowActions && (
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          {canEditVariant && <button onClick={() => { setEditing(variant); setModalOpen(true); }} className="p-1.5 text-brand-grey hover:text-brand-gold transition-colors focus-visible:outline-brand-gold" aria-label="Edit"><Edit2 size={14} /></button>}
-                          {canDeleteVariant && (
-                            <button
-                              onClick={() => handleDelete(variant.id)}
-                              title={isLastVariant ? 'Delete Variant (will also delete product)' : 'Delete Variant'}
-                              className={`p-1.5 transition-colors focus-visible:outline-brand-gold ${
-                                isLastVariant
-                                  ? 'text-red-400 hover:text-red-600 cursor-pointer'
-                                  : 'text-brand-grey hover:text-red-400 cursor-pointer'
-                              }`}
-                              aria-label="Delete"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                );
-              }))}
-            </tbody>
-          </table>
+                      <img
+                        src={getImageUrl(group.productImage) || 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=80'}
+                        alt={group.productName}
+                        className="w-10 h-11 object-cover rounded-lg border border-brand-light shrink-0 bg-neutral-50"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-neutral-900 truncate">
+                          <HighlightText text={group.productName} query={search} />
+                        </p>
+                        <p className="text-xs text-brand-grey truncate">
+                          {group.categoryLabel || `Total Stock: ${group.totalStock}`}
+                          {group.categoryLabel ? ` · Stock: ${group.totalStock}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      {canAddVariant && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing({ productId: group.productId });
+                            setModalOpen(true);
+                          }}
+                          className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-brand-light bg-white text-[11px] font-semibold text-neutral-700 hover:border-brand-gold hover:text-brand-gold transition-colors"
+                          title="Add variant to this product"
+                        >
+                          <Plus size={12} /> Add
+                        </button>
+                      )}
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-600">
+                        {group.variants.length} {group.variants.length === 1 ? 'variant' : 'variants'}
+                        {isExpanded ? <ChevronDown size={14} className="text-brand-grey" /> : <ChevronRight size={14} className="text-brand-grey" />}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Expanded Nested Variants Table */}
+                  {isExpanded && (
+                    <div className="border-t border-brand-light bg-neutral-50/40 overflow-x-auto">
+                      <table className="w-full text-sm" aria-label={`Variants for ${group.productName}`}>
+                        <thead>
+                          <tr className="bg-brand-light/40 text-left border-b border-brand-light">
+                            {variantHeaders.map(h => {
+                              const isPrice = h === 'Selling Price' || h === 'MRP';
+                              return (
+                                <th
+                                  key={h}
+                                  className={`px-4 py-2.5 text-[11px] font-semibold text-brand-grey uppercase tracking-wider whitespace-nowrap ${
+                                    isPrice ? 'min-w-[120px]' : ''
+                                  }`}
+                                >
+                                  {h}
+                                </th>
+                              );
+                            })}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-brand-light/70 bg-white">
+                          {group.variants.map((variant, vIdx) => {
+                            let rawAttrs = variant.attributes;
+                            for (let k = 0; k < 4; k++) {
+                              if (typeof rawAttrs === 'string') {
+                                try { rawAttrs = JSON.parse(rawAttrs); } catch { break; }
+                              }
+                            }
+                            if (Array.isArray(rawAttrs) && rawAttrs.length > 0) rawAttrs = rawAttrs[0];
+
+                            const attributesStr = (rawAttrs && typeof rawAttrs === 'object')
+                              ? Object.entries(rawAttrs)
+                                  .filter(([k, v]) => v !== undefined && v !== null && v !== '' && !['id', 'sku', 'price', 'stock'].includes(k))
+                                  .map(([k, v]) => (k.toLowerCase() === 'variant' ? String(v) : `${k}: ${v}`))
+                                  .join(' · ')
+                              : (typeof rawAttrs === 'string' && rawAttrs !== '{}' ? rawAttrs : '');
+
+                            const mrpNum = Number(variant.mrp || 0);
+                            const priceNum = Number(variant.price || 0);
+                            const discountPct = mrpNum > priceNum && mrpNum > 0
+                              ? Math.round(((mrpNum - priceNum) / mrpNum) * 100)
+                              : null;
+
+                            return (
+                              <tr key={variant.id} className="hover:bg-brand-light/20 transition-colors">
+                                <td className="px-4 py-3 text-xs font-mono text-brand-grey whitespace-nowrap">
+                                  {vIdx + 1}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <img
+                                    src={getImageUrl(variant.image || group.productImage) || 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=80'}
+                                    alt="Variant"
+                                    className="w-9 h-11 object-cover rounded border border-brand-light"
+                                  />
+                                </td>
+                                <td className="px-4 py-3 font-mono text-xs text-neutral-700 whitespace-nowrap">
+                                  <HighlightText text={variant.sku} query={search} />
+                                </td>
+                                <td className="px-4 py-3 text-neutral-800 font-medium text-xs">
+                                  <div className="flex items-center gap-2">
+                                    {variant.colorHex && (
+                                      <span
+                                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                                        style={{ background: variant.colorHex }}
+                                      />
+                                    )}
+                                    <span>{attributesStr || <span className="italic text-neutral-400">Default Variant</span>}</span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span className="font-medium text-neutral-500">
+                                    {variant.mrp ? fmt(variant.mrp) : '—'}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-semibold text-neutral-900">{fmt(variant.price)}</span>
+                                    {discountPct !== null && (
+                                      <span className="text-[10px] font-semibold text-green-600 bg-green-50 px-1.5 py-0.5 rounded">
+                                        -{discountPct}%
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span className={`text-xs font-semibold ${variant.stock <= 5 ? 'text-red-500' : 'text-green-600'}`}>
+                                    {variant.stock}
+                                  </span>
+                                </td>
+                                {canShowActions && (
+                                  <td className="px-4 py-3 whitespace-nowrap">
+                                    <div className="flex items-center gap-1.5">
+                                      {canEditVariant && (
+                                        <button
+                                          onClick={() => { setEditing(variant); setModalOpen(true); }}
+                                          className="p-1.5 rounded border border-brand-light text-brand-grey hover:text-brand-gold hover:border-brand-gold transition-colors focus-visible:outline-brand-gold"
+                                          aria-label="Edit variant"
+                                          title="Edit Variant"
+                                        >
+                                          <Edit2 size={14} />
+                                        </button>
+                                      )}
+                                      {canDeleteVariant && (
+                                        <button
+                                          onClick={() => handleDelete(variant.id)}
+                                          title={isLastVariant ? 'Delete Variant (will also delete product)' : 'Delete Variant'}
+                                          className={`p-1.5 rounded border border-brand-light transition-colors focus-visible:outline-brand-gold ${
+                                            isLastVariant
+                                              ? 'text-red-400 hover:text-red-600 hover:border-red-300 cursor-pointer'
+                                              : 'text-brand-grey hover:text-red-500 hover:border-red-300 cursor-pointer'
+                                          }`}
+                                          aria-label="Delete variant"
+                                        >
+                                          <Trash2 size={14} />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                )}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
         <PaginationBottom
           currentPage={page}
           totalPages={totalPages}
-          totalItems={filteredVariants.length}
+          totalItems={groupedProducts.length}
           limit={limit}
           onPageChange={(p) => setPage(p)}
         />
