@@ -74,10 +74,13 @@ const App = () => {
       <CartDrawer />
       <QuickViewModal />
       <Toaster
-        position="top-right"
+        position="top-center"
+        containerStyle={{ zIndex: 999999 }}
         toastOptions={{
-          style: { fontFamily: 'Montserrat, sans-serif', fontSize: 14, borderRadius: 0, border: '1px solid #F0EEE8' },
-          success: { iconTheme: { primary: '#C9A24B', secondary: 'white' } },
+          duration: 2500,
+          success: { duration: 2000 },
+          error: { duration: 3500 },
+          style: { zIndex: 999999 },
         }}
       />
       <Suspense fallback={null}>

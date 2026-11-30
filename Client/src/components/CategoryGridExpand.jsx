@@ -98,50 +98,59 @@ export default function CategoryGridExpand({ categories = [], allHref = "/produc
             className={`relative flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth px-1 -mx-1 py-1 ${categories.length <= 3 ? "md:justify-center" : ""}`}
             style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
           >
-            {categories.map((cat, idx) => (
-              <motion.div
-                key={cat.id}
-                initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.97 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{
-                  duration: 0.55,
-                  delay: reduceMotion ? 0 : Math.min(idx, 5) * 0.06,
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="w-[36vw] min-w-[125px] max-w-[155px] sm:w-[32vw] md:w-[calc((100%-24px)/3)] md:max-w-none shrink-0 snap-start"
-              >
-                <Link
-                  to={cat.href}
-                  aria-label={cat.name}
-                  className="group relative isolate block aspect-[4/5] sm:aspect-[5/6] w-full overflow-hidden rounded-[14px] sm:rounded-[18px] bg-transparent text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-neutral-900"
+            {categories.map((cat, idx) => {
+              const centerOffset = idx - Math.min(categories.length - 1, 2) / 2;
+              const initialRotate = Math.max(-6, Math.min(6, centerOffset * 3.5));
+              const initialX = -centerOffset * 28;
+              return (
+                <motion.div
+                  key={cat.id}
+                  initial={
+                    reduceMotion
+                      ? false
+                      : { opacity: 0, y: 36, x: initialX, rotate: initialRotate, scale: 0.9 }
+                  }
+                  whileInView={{ opacity: 1, y: 0, x: 0, rotate: 0, scale: 1 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{
+                    duration: 0.75,
+                    delay: reduceMotion ? 0 : Math.min(idx, 5) * 0.07,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="w-[36vw] min-w-[125px] max-w-[155px] sm:w-[32vw] md:w-[calc((100%-24px)/3)] md:max-w-none shrink-0 snap-start"
                 >
-                  <div className="absolute inset-0 -z-20">
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      loading="lazy"
-                      onError={(e) => {
-                        if (cat.fallbackImage && e.currentTarget.src !== cat.fallbackImage) {
-                          e.currentTarget.src = cat.fallbackImage;
-                        }
-                      }}
-                      className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
-                    />
-                  </div>
-                  <div
-                    className="absolute bottom-2 left-2 sm:bottom-2.5 sm:left-2.5 flex items-center gap-1.5 sm:gap-2 rounded-full bg-white/95 py-1 pl-2.5 pr-1 sm:py-[5px] sm:pl-3 sm:pr-[5px] text-[11px] sm:text-[13px] font-medium text-neutral-900 shadow-sm max-w-[calc(100%-16px)]"
+                  <Link
+                    to={cat.href}
+                    aria-label={cat.name}
+                    className="group relative isolate block aspect-[4/5] sm:aspect-[5/6] w-full overflow-hidden rounded-[14px] sm:rounded-[18px] bg-transparent text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-neutral-900"
                   >
-                    <span className="truncate max-w-[80px] sm:max-w-none">
-                      {cat.name}
-                    </span>
-                    <span className="grid h-5 w-5 sm:h-6 sm:w-6 shrink-0 place-items-center rounded-full bg-neutral-900 text-white transition-all duration-300 group-hover:bg-brand-gold group-hover:text-black group-hover:rotate-45">
-                      <Arrow />
-                    </span>
-                  </div>
-                </Link>
-              </motion.div>
-            ))}
+                    <div className="absolute inset-0 -z-20">
+                      <img
+                        src={cat.image}
+                        alt={cat.name}
+                        loading="lazy"
+                        onError={(e) => {
+                          if (cat.fallbackImage && e.currentTarget.src !== cat.fallbackImage) {
+                            e.currentTarget.src = cat.fallbackImage;
+                          }
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
+                      />
+                    </div>
+                    <div
+                      className="absolute bottom-2 left-2 sm:bottom-2.5 sm:left-2.5 flex items-center gap-1.5 sm:gap-2 rounded-full bg-white/95 py-1 pl-2.5 pr-1 sm:py-[5px] sm:pl-3 sm:pr-[5px] text-[11px] sm:text-[13px] font-medium text-neutral-900 shadow-sm max-w-[calc(100%-16px)]"
+                    >
+                      <span className="truncate max-w-[80px] sm:max-w-none">
+                        {cat.name}
+                      </span>
+                      <span className="grid h-5 w-5 sm:h-6 sm:w-6 shrink-0 place-items-center rounded-full bg-neutral-900 text-white transition-all duration-300 group-hover:bg-brand-gold group-hover:text-black group-hover:rotate-45">
+                        <Arrow />
+                      </span>
+                    </div>
+                  </Link>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
 
