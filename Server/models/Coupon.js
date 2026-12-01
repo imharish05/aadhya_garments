@@ -15,6 +15,6 @@ const Coupon = sequelize.define('Coupon', {
   validUntil: { type: DataTypes.DATE, allowNull: false },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
   description: { type: DataTypes.STRING(200) },
-});
+}, { tableName: 'coupons' });
 
 module.exports = Coupon;

@@ -57,7 +57,7 @@ const Order = sequelize.define('Order', {
   awbCode: { type: DataTypes.STRING(100), allowNull: true },
   shippingDetails: { type: DataTypes.JSON, allowNull: true },
 }, {
-  tableName: 'Orders',
+  tableName: 'orders',
   timestamps: true,
 });
 

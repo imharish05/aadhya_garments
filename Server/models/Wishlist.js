@@ -9,6 +9,7 @@ const Wishlist = sequelize.define('Wishlist', {
   variantId: { type: DataTypes.INTEGER, allowNull: true },
   selectedVariant: { type: DataTypes.JSON, defaultValue: {} },
 }, {
+  tableName: 'wishlists',
   indexes: [{ unique: true, fields: ['customerId', 'productId', 'variantId'] }],
 });
 

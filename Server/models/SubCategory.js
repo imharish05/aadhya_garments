@@ -11,6 +11,6 @@ const SubCategory = sequelize.define('SubCategory', {
   image:       { type: DataTypes.STRING(500) },
   sortOrder:   { type: DataTypes.INTEGER, defaultValue: 0 },
   isActive:    { type: DataTypes.BOOLEAN, defaultValue: true },
-}, { tableName: 'SubCategories' });
+}, { tableName: 'subcategories' });
 
 module.exports = SubCategory;

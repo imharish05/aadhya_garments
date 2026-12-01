@@ -224,6 +224,22 @@ const ProductFormAdminPage = () => {
 
   // Variant Matrix
   const [productVariants, setProductVariants] = useState([]);
+  const [globalThreshold, setGlobalThreshold] = useState(10);
+
+  useEffect(() => {
+    const fetchThreshold = () => {
+      api.get('/settings/inventory')
+        .then(res => {
+          if (res?.data?.success && res?.data?.data?.globalLowStockThreshold !== undefined) {
+            setGlobalThreshold(Number(res.data.data.globalLowStockThreshold));
+          }
+        })
+        .catch(() => {});
+    };
+    fetchThreshold();
+    window.addEventListener('adminInventoryThresholdChanged', fetchThreshold);
+    return () => window.removeEventListener('adminInventoryThresholdChanged', fetchThreshold);
+  }, []);
 
   // Images State
   const [defaultProductImageFile, setDefaultProductImageFile] = useState(null);
@@ -319,7 +335,7 @@ const ProductFormAdminPage = () => {
                   mrp: v.mrp !== undefined ? v.mrp : '',
                   stock: v.stock !== undefined ? v.stock : '0',
                   colorHex: v.colorHex || '#8B0000',
-                  lowStockThreshold: v.lowStockThreshold || 5,
+                  lowStockThreshold: v.lowStockThreshold || globalThreshold,
                   attributes: attrs,
                   existingImage: v.image || null,
                   imageFile: null,
@@ -1320,7 +1336,7 @@ const ProductFormAdminPage = () => {
                     <div className="space-y-3">
                       {productVariants.map((v) => {
                         const variantStock = parseInt(v.stock, 10) || 0;
-                        const lowThreshold = parseInt(v.lowStockThreshold, 10) || 5;
+                        const lowThreshold = globalThreshold;
                         const isLowStock = variantStock > 0 && variantStock <= lowThreshold;
                         const isOutStock = variantStock === 0;
                         const galleryCount = (v.existingImages?.length || 0) + (v.newFiles?.length || 0);
@@ -1394,8 +1410,13 @@ const ProductFormAdminPage = () => {
                                 <label className="block text-[10px] font-semibold text-neutral-600 mb-1">Stock Units *</label>
                                 <input
                                   type="number"
+                                  min="0"
                                   value={v.stock}
-                                  onChange={e => updateVariant(v.id, 'stock', e.target.value)}
+                                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                                  onChange={e => {
+                                    const val = e.target.value;
+                                    if (val === '' || Number(val) >= 0) updateVariant(v.id, 'stock', val);
+                                  }}
                                   className="w-full border border-neutral-300 px-2.5 py-1.5 rounded text-xs bg-white font-bold"
                                 />
                               </div>

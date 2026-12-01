@@ -354,7 +354,7 @@ const OrderConfirmationPage = () => {
                 </div>
               </div>
 
-              <div className="text-left sm:text-right">
+              {/* <div className="text-left sm:text-right">
                 <span className="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold block">
                   Estimated Delivery
                 </span>
@@ -362,7 +362,7 @@ const OrderConfirmationPage = () => {
                   <Truck size={14} className="text-[#BEA266]" />
                   {estDeliveryDate} (Standard Express)
                 </span>
-              </div>
+              </div> */}
             </div>
 
             {/* Stepper Timeline */}

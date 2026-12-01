@@ -204,6 +204,6 @@ Product.afterUpdate(async (product, options) => {
   } catch (err) {
     console.error('[ProductHook] Error in afterUpdate hook:', err.message);
   }
-});
+}, { tableName: 'products' });
 
 module.exports = Product;

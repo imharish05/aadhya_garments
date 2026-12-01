@@ -695,9 +695,14 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
                 <input
                   id="var-stock"
                   type="number"
+                  min="0"
                   required
                   value={stock}
-                  onChange={e => setStock(e.target.value)}
+                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || Number(val) >= 0) setStock(val);
+                  }}
                   placeholder="0"
                   className="w-full border border-neutral-300 focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/15 px-3.5 py-2.5 text-sm font-semibold rounded-lg bg-white text-neutral-900 transition-all outline-none"
                 />
@@ -714,8 +719,13 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
                 <input
                   id="var-threshold"
                   type="number"
+                  min="0"
                   value={lowStockThreshold}
-                  onChange={e => setLowStockThreshold(e.target.value)}
+                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || Number(val) >= 0) setLowStockThreshold(val);
+                  }}
                   placeholder="10"
                   className="w-full border border-neutral-300 focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/15 px-3.5 py-2.5 text-sm font-semibold rounded-lg bg-white text-neutral-900 transition-all outline-none"
                 />

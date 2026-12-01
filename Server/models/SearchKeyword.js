@@ -16,7 +16,8 @@ const SearchKeyword = sequelize.define('SearchKeyword', {
 }, {
   indexes: [
     { unique: true, fields: ['keyword'] },
-  ]
+  ],
+  tableName: 'searchkeywords',
 });
 
 module.exports = SearchKeyword;

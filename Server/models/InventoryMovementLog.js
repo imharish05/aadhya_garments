@@ -15,7 +15,7 @@ const InventoryMovementLog = sequelize.define('InventoryMovementLog', {
   reason: { type: DataTypes.TEXT },
   adminUserId: { type: DataTypes.INTEGER, allowNull: true }
 }, {
-  tableName: 'InventoryMovementLogs',
+  tableName: 'inventorymovementlogs',
   timestamps: true,
   indexes: [
     { fields: ['productId'] },

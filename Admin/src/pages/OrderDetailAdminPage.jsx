@@ -752,6 +752,7 @@ const OrderDetailAdminPage = () => {
                   <tbody className="divide-y divide-neutral-100 text-xs">
                     {(order.items || []).map((item, idx) => {
                       const variantObj = parseJsonObj(item.selectedVariant);
+                      const itemSku = item.sku || variantObj?.sku || item.variantSku || item.variant?.sku || item.product?.sku;
                       const EXCLUDE_KEYS = new Set(['id', 'sku', 'variantId', 'productId', 'stock', 'price', 'mrp']);
                       const variantEntries = variantObj
                         ? Object.entries(variantObj).filter(([k, v]) =>
@@ -771,7 +772,7 @@ const OrderDetailAdminPage = () => {
                               />
                               <div>
                                 <p className="font-semibold text-neutral-900 text-xs">{item.productName || item.name || 'Product'}</p>
-                                {item.sku && <p className="text-[10px] text-neutral-400 font-mono">SKU: {item.sku}</p>}
+                                {itemSku && <p className="text-[10px] text-neutral-500 font-mono mt-0.5">SKU: {itemSku}</p>}
 
                                 {variantEntries.length > 0 ? (
                                   <div className="flex flex-wrap gap-1 mt-1">

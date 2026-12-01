@@ -24,6 +24,6 @@ const Banner = sequelize.define('Banner', {
       }
     }
   }
-});
+}, { tableName: 'banners' });
 
 module.exports = Banner;

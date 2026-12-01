@@ -11,7 +11,7 @@ const CartItem = sequelize.define('CartItem', {
   selectedVariant: { type: DataTypes.JSON, defaultValue: {} }, // { size, color } snapshot
   priceAtAdd: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
 }, {
-  tableName: 'CartItems',
+  tableName: 'cartitems',
   timestamps: true,
 });
 

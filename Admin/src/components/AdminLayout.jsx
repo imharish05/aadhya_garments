@@ -153,7 +153,6 @@ const NAV_SECTIONS = [
       { to: '/site-settings', label: 'Site Settings', icon: Globe },
       { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck },
       { to: '/admin-users', label: 'Admin Users', icon: Users },
-      { to: '/settings', label: 'Settings', icon: Settings },
     ],
   },
 ];
@@ -365,9 +364,76 @@ const AdminLayout = ({ children, title = '' }) => {
 
   const lastMaxOrderIdRef = useRef(null);
 
+  const [globalThreshold, setGlobalThreshold] = useState(10);
+  const [thresholdInput, setThresholdInput] = useState('10');
+  const [savingThreshold, setSavingThreshold] = useState(false);
+
   const loadNotifications = useCallback(async () => {
-    // Low-stock warehouse alerts endpoint removed; order notifications are loaded via loadOrderCounts.
+    try {
+      let threshold = 10;
+      try {
+        const invRes = await api.get('/settings/inventory');
+        if (invRes?.data?.success && invRes?.data?.data?.globalLowStockThreshold !== undefined) {
+          threshold = Number(invRes.data.data.globalLowStockThreshold);
+          setGlobalThreshold(threshold);
+          setThresholdInput(String(threshold));
+        }
+      } catch {}
+
+      const varRes = await api.get('/variants?limit=200');
+      const variants = varRes?.data?.variants || varRes?.data?.data || [];
+      let savedDismissed = new Set();
+      try {
+        savedDismissed = new Set(JSON.parse(localStorage.getItem('admin_dismissed_notifs') || '[]'));
+      } catch {}
+
+      const lowStockNotifs = variants
+        .filter(v => {
+          const st = Number(v.stock ?? 0);
+          return st <= threshold && !savedDismissed.has(`lowstock-${v.id}`);
+        })
+        .slice(0, 30)
+        .map(v => {
+          const st = Number(v.stock ?? 0);
+          const name = v.product?.name || v.productName || v.sku || `Variant #${v.id}`;
+          return {
+            id: `lowstock-${v.id}`,
+            type: 'low_stock',
+            variantId: v.id,
+            sku: v.sku || '',
+            productName: v.product?.name || v.productName || '',
+            text: st <= 0 ? `Out of Stock: ${name} (${v.sku || 'No SKU'})` : `Low Stock: ${name} (${v.sku || 'No SKU'})`,
+            time: `Stock: ${st} units · Alert ≤ ${threshold}`,
+            read: false,
+          };
+        });
+
+      setNotifications(prev => {
+        const orderNotifs = prev.filter(n => n.type === 'order');
+        return [...orderNotifs, ...lowStockNotifs];
+      });
+    } catch (err) {
+      console.error('Failed to load low stock notifications:', err);
+    }
   }, []);
+
+  const handleSaveThreshold = async (e) => {
+    e.preventDefault();
+    const val = Math.max(0, Number(thresholdInput) || 0);
+    setSavingThreshold(true);
+    try {
+      await api.put('/settings/inventory', { globalLowStockThreshold: val });
+      setGlobalThreshold(val);
+      setThresholdInput(String(val));
+      toast.success(`Low stock alert threshold updated to ≤ ${val} units`);
+      window.dispatchEvent(new Event('adminInventoryThresholdChanged'));
+      await loadNotifications();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update threshold');
+    } finally {
+      setSavingThreshold(false);
+    }
+  };
 
   const loadOrderCounts = useCallback(async () => {
     if (!checkPermission(admin, 'view_orders')) return;
@@ -505,6 +571,9 @@ const AdminLayout = ({ children, title = '' }) => {
     setNotifications(prev => prev.filter(item => item.id !== n.id));
     if (n.type === 'order' || n.orderId) {
       navigate('/orders');
+    } else if (n.type === 'low_stock') {
+      const q = n.sku || n.productName || '';
+      navigate(`/stock?search=${encodeURIComponent(q)}&highlight=${n.variantId || ''}`);
     }
   };
 
@@ -578,7 +647,11 @@ const AdminLayout = ({ children, title = '' }) => {
             {/* Notification Bell */}
             <div className="relative">
               <button
-                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                onClick={() => {
+                  const next = !notificationsOpen;
+                  setNotificationsOpen(next);
+                  if (next) loadNotifications();
+                }}
                 className="p-1.5 text-brand-grey hover:text-brand-gold transition-colors focus-visible:outline-brand-gold relative flex items-center justify-center"
                 aria-label="Notifications"
                 id="admin-notifications-bell"
@@ -625,6 +698,31 @@ const AdminLayout = ({ children, title = '' }) => {
                           )}
                         </div>
                       </div>
+                      <form onSubmit={handleSaveThreshold} className="flex items-center justify-between gap-2 px-4 py-2 border-b border-brand-light bg-amber-50/40">
+                        <span className="text-[10px] font-semibold text-neutral-700 uppercase tracking-wider">
+                          Alert Threshold (≤):
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            value={thresholdInput}
+                            onKeyDown={(e) => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '' || Number(val) >= 0) setThresholdInput(val);
+                            }}
+                            className="w-16 px-2 py-0.5 text-xs font-semibold text-neutral-900 bg-white border border-neutral-300 rounded focus:border-brand-gold outline-none text-center"
+                          />
+                          <button
+                            type="submit"
+                            disabled={savingThreshold}
+                            className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-brand-gold text-white rounded hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                          >
+                            {savingThreshold ? '...' : 'Save'}
+                          </button>
+                        </div>
+                      </form>
                       <div className="max-h-64 overflow-y-auto divide-y divide-brand-light">
                         {notifications.length === 0 ? (
                           <div className="p-4 text-center text-xs text-brand-grey">No active stock alerts</div>

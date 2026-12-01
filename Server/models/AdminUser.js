@@ -11,6 +11,6 @@ const AdminUser = sequelize.define('AdminUser', {
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
   lastLogin: { type: DataTypes.DATE },
   avatar: { type: DataTypes.STRING(500) },
-});
+}, { tableName: 'adminusers' });
 
 module.exports = AdminUser;

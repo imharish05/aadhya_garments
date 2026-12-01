@@ -16,6 +16,6 @@ const Customer = sequelize.define('Customer', {
   whatsappOptIn: { type: DataTypes.BOOLEAN, defaultValue: false },
   passwordResetToken: { type: DataTypes.STRING(128), allowNull: true, defaultValue: null },
   passwordResetExpiry: { type: DataTypes.DATE, allowNull: true, defaultValue: null }
-});
+}, { tableName: 'customers' });
 
 module.exports = Customer;

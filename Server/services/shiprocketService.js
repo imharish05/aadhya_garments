@@ -212,7 +212,7 @@ const createShiprocketOrder = async (order) => {
     giftwrap_charges: 0,
     transaction_charges: 0,
     total_discount: Number(order.discountAmount || order.couponDiscount) || 0,
-    sub_total: Number(order.totalAmount || order.subtotal) || 100,
+    sub_total: Number(order.subtotal ?? (Number(order.totalAmount || 0) - Number(order.shippingAmount || 0))) || 100,
     length: 10,
     breadth: 10,
     height: 5,

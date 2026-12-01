@@ -15,7 +15,7 @@ const OrderItem = sequelize.define('OrderItem', {
   selectedVariant: { type: DataTypes.JSON, defaultValue: {} },
   gstRate: { type: DataTypes.STRING(20), defaultValue: '0%', allowNull: true },
 }, {
-  tableName: 'OrderItems',
+  tableName: 'orderitems',
   timestamps: true,
 });
 

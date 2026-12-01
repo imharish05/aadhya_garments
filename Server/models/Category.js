@@ -13,6 +13,6 @@ const Category = sequelize.define('Category', {
   sortOrder: { type: DataTypes.INTEGER, defaultValue: 0 },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
   showHeader: { type: DataTypes.BOOLEAN, defaultValue: true },
-});
+}, { tableName: 'categories' });
 
 module.exports = Category;

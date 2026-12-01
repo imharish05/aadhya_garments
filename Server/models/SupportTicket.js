@@ -17,6 +17,6 @@ const SupportTicket = sequelize.define('SupportTicket', {
   messages: { type: DataTypes.JSON, defaultValue: [] }, // thread of messages
   assignedTo: { type: DataTypes.INTEGER, allowNull: true }, // AdminUser id
   resolvedAt: { type: DataTypes.DATE },
-});
+}, { tableName: 'supporttickets' });
 
 module.exports = SupportTicket;

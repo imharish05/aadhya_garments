@@ -9,7 +9,7 @@ const Cart = sequelize.define('Cart', {
   couponId: { type: DataTypes.INTEGER, allowNull: true },
   lastEmailSentAt: { type: DataTypes.DATE, allowNull: true },
 }, {
-  tableName: 'Carts',
+  tableName: 'carts',
   timestamps: true,
 });
 

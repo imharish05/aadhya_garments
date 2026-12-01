@@ -12,6 +12,6 @@ const Review = sequelize.define('Review', {
   body: { type: DataTypes.TEXT, allowNull: false },
   isVerifiedPurchase: { type: DataTypes.BOOLEAN, defaultValue: true },
   isApproved: { type: DataTypes.BOOLEAN, defaultValue: false },
-});
+}, { tableName: 'reviews' });
 
 module.exports = Review;

@@ -43,7 +43,7 @@ const ContactEnquiry = sequelize.define('ContactEnquiry', {
     allowNull: true,
   },
 }, {
-  tableName: 'ContactEnquiries',
+  tableName: 'contactenquiries',
   timestamps: true,
   indexes: [
     { fields: ['email'] },

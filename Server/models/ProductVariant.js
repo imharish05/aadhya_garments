@@ -41,7 +41,7 @@ const ProductVariant = sequelize.define('ProductVariant', {
     }
   }
 }, {
-  tableName: 'ProductVariants',
+  tableName: 'productvariants',
   timestamps: true,
   indexes: [
     { unique: true, fields: ['productId', 'sku'] }

@@ -543,7 +543,7 @@ const CheckoutPage = () => {
         const cpn = res.data.coupon;
         const disc = res.data.discountAmount !== undefined ? Number(res.data.discountAmount) : getCouponDiscount(cpn, subtotal);
         if (disc <= 0 && cpn?.type !== 'FREE_SHIPPING') {
-          toast.error(`Coupon ${cpn.code} is valid but provides no discount for this order value.`);
+          toast.error(`This order doesn't qualify for coupon ${cpn.code}.`);
           return;
         }
         setAppliedCoupon(cpn);
@@ -1703,7 +1703,7 @@ const CheckoutPage = () => {
                               return;
                             }
                           } else {
-                            toast.error('Please sign in or enter your details with an account to continue.');
+                            toast.error('Please sign in to continue.');
                             setShowLoginPanel(true);
                             return;
                           }
@@ -2071,7 +2071,7 @@ const CheckoutPage = () => {
                     ) : shippingStatus === 'NOT_DELIVERABLE' ? (
                       <span className="text-xs font-semibold text-red-600">Not deliverable</span>
                     ) : shippingStatus === 'PENDING' ? (
-                      <span className="text-xs text-neutral-500 font-medium">Calculated at pincode</span>
+                      <span className="text-xs text-neutral-500 font-medium">Calculated at next step</span>
                     ) : shipping === 0 ? (
                       <span className="font-bold text-emerald-700 uppercase text-xs">FREE</span>
                     ) : (

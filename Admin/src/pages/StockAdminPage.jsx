@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import {
   ChevronRight, ChevronDown, Minus, Plus, Check, RefreshCw, AlertTriangle, PackageCheck, XCircle, Boxes
 } from 'lucide-react';
@@ -48,10 +49,21 @@ const StockAdminPage = () => {
   const { admin } = useSelector((s) => s.auth);
   const canEditVariant = checkPermission(admin, 'edit_variant');
 
+  const [searchParams] = useSearchParams();
+  const highlightId = searchParams.get('highlight') || '';
+
   const [variants, setVariants] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+
+  useEffect(() => {
+    const q = searchParams.get('search');
+    if (q !== null) {
+      setSearch(q);
+      setPage(1);
+    }
+  }, [searchParams]);
   const [productFilter, setProductFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'in' | 'low' | 'out'
   const [page, setPage] = useState(1);
@@ -395,8 +407,17 @@ const StockAdminPage = () => {
                             const displayStock = draftStocks[variant.id] !== undefined ? draftStocks[variant.id] : variant.stock;
                             const isSaving = savingId === variant.id;
 
+                            const isHighlighted = highlightId && String(variant.id) === String(highlightId);
+
                             return (
-                              <tr key={variant.id} className="hover:bg-brand-light/20 transition-colors">
+                              <tr
+                                key={variant.id}
+                                className={`transition-colors ${
+                                  isHighlighted
+                                    ? 'bg-amber-50/90 ring-2 ring-inset ring-brand-gold'
+                                    : 'hover:bg-brand-light/20'
+                                }`}
+                              >
                                 <td className="px-4 py-3 text-xs font-mono text-brand-grey whitespace-nowrap">
                                   {vIdx + 1}
                                 </td>
@@ -455,8 +476,15 @@ const StockAdminPage = () => {
                                         type="number"
                                         min="0"
                                         value={displayStock}
-                                        onChange={(e) => handleDraftChange(variant.id, e.target.value)}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          if (val === '' || Number(val) >= 0) handleDraftChange(variant.id, val);
+                                        }}
                                         onKeyDown={(e) => {
+                                          if (['-', 'e', 'E', '+'].includes(e.key)) {
+                                            e.preventDefault();
+                                            return;
+                                          }
                                           if (e.key === 'Enter' && hasDraft) {
                                             e.preventDefault();
                                             handleSaveStock(variant);

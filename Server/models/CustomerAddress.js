@@ -16,4 +16,4 @@ module.exports = sequelize.define('CustomerAddress', {
   pincode: { type: DataTypes.STRING(20), allowNull: false },
   country: { type: DataTypes.STRING(100), allowNull: false },
   isDefault: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
-}, { tableName: 'CustomerAddresses', indexes: [{ fields: ['customerId', 'isDefault'] }] });
+}, { tableName: 'customeraddresses', indexes: [{ fields: ['customerId', 'isDefault'] }] });

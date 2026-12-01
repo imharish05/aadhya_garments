@@ -7,6 +7,6 @@ const MarketingMessage = sequelize.define('MarketingMessage', {
   message: { type: DataTypes.STRING(500), allowNull: false },
   position: { type: DataTypes.INTEGER, defaultValue: 0 },
   isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
-});
+}, { tableName: 'marketingmessages' });
 
 module.exports = MarketingMessage;

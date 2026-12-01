@@ -68,6 +68,14 @@ const authSlice = createSlice({
       state.token = null;
       state.isAuthenticated = false;
       clearTokens();
+      try {
+        sessionStorage.removeItem('bb_checkout_step');
+        sessionStorage.removeItem('bb_checkout_billing_address');
+        sessionStorage.removeItem('bb_checkout_delivery_address');
+        sessionStorage.removeItem('bb_checkout_same_delivery');
+      } catch {
+        // ignore storage errors
+      }
     },
     updateAccessToken: (state, action) => {
       state.token = action.payload;

@@ -13,6 +13,6 @@ const SiteSetting = sequelize.define('SiteSetting', {
     type: DataTypes.TEXT,
     allowNull: false,
   },
-});
+}, { tableName: 'sitesettings' });
 
 module.exports = SiteSetting;
