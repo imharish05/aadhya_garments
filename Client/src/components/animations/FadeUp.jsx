@@ -1,24 +1,31 @@
 import { useRef } from 'react';
-import { motion, useInView } from 'framer-motion';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
+import {
+  SCROLL_DURATION,
+  SCROLL_EASE,
+  SCROLL_VIEWPORT,
+  SCROLL_Y_OFFSET,
+} from './motionConfig';
 
 /**
- * FadeUp — Subtle upward translation + opacity fade on scroll.
+ * FadeUp — Uniform upward translation + opacity fade on scroll.
  */
 export const FadeUp = ({
   children,
   as: Tag = 'div',
   className = '',
-  delay = 0.15,
-  duration = 0.55,
-  yOffset = 18,
-  ease = [0.16, 1, 0.3, 1],
+  delay = 0,
+  duration = SCROLL_DURATION,
+  yOffset = SCROLL_Y_OFFSET,
+  ease = SCROLL_EASE,
   trigger,
-  viewportThreshold = 0.1,
-  once = true,
-  margin = '0px 0px -35px 0px',
+  viewportThreshold = SCROLL_VIEWPORT.amount,
+  once = SCROLL_VIEWPORT.once,
+  margin = SCROLL_VIEWPORT.margin,
   ...props
 }) => {
   const containerRef = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
   const inView = useInView(containerRef, {
     once,
     amount: viewportThreshold,
@@ -28,16 +35,21 @@ export const FadeUp = ({
   const isVisible = trigger !== undefined ? Boolean(trigger) : inView;
   const Component = motion[Tag] || motion.div;
 
+  if (prefersReducedMotion) {
+    const StaticTag = Tag;
+    return (
+      <StaticTag ref={containerRef} className={className} {...props}>
+        {children}
+      </StaticTag>
+    );
+  }
+
   return (
     <Component
       ref={containerRef}
       className={className}
       initial={{ opacity: 0, y: yOffset }}
-      animate={
-        isVisible
-          ? { opacity: 1, y: 0 }
-          : { opacity: 0, y: yOffset }
-      }
+      animate={isVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
       transition={{
         duration,
         delay: isVisible ? delay : 0,

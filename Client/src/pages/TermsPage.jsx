@@ -71,8 +71,22 @@ const SECTIONS = [
 const CONTACT = {
   title: 'Legal & Compliance Inquiries',
   body: (
-    <p>
-      If you have any questions, clarifications, or feedback regarding our Terms & Conditions or wish to report a legal or compliance concern, please reach out to our legal department at <a href="mailto:legal@twinapparels.com">legal@twinapparels.com</a> or contact our customer support team directly at <a href="mailto:hello@twinapparels.com">hello@twinapparels.com</a>.
+    <p className="text-black leading-relaxed">
+      If you have any questions, clarifications, or feedback regarding our Terms & Conditions or wish to report a legal or compliance concern, please reach out to our legal department at{' '}
+      <a
+        href="mailto:legal@twinapparels.com"
+        className="font-semibold text-[#8C6D23] underline decoration-[#BEA266] underline-offset-4 hover:text-black transition-colors"
+      >
+        legal@twinapparels.com
+      </a>{' '}
+      or contact our customer support team directly at{' '}
+      <a
+        href="mailto:hello@twinapparels.com"
+        className="font-semibold text-[#8C6D23] underline decoration-[#BEA266] underline-offset-4 hover:text-black transition-colors"
+      >
+        hello@twinapparels.com
+      </a>
+      .
     </p>
   ),
 };

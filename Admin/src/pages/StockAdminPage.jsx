@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   ChevronRight, ChevronDown, Minus, Plus, Check, RefreshCw, AlertTriangle, PackageCheck, XCircle, Boxes
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import AdminLayout from '../components/AdminLayout';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
 import toast from 'react-hot-toast';
@@ -50,7 +51,14 @@ const StockAdminPage = () => {
   const canEditVariant = checkPermission(admin, 'edit_variant');
 
   const [searchParams] = useSearchParams();
-  const highlightId = searchParams.get('highlight') || '';
+  const [activeHighlightId, setActiveHighlightId] = useState(() => searchParams.get('highlight') || '');
+
+  useEffect(() => {
+    const hl = searchParams.get('highlight');
+    if (hl) {
+      setActiveHighlightId(hl);
+    }
+  }, [searchParams]);
 
   const [variants, setVariants] = useState([]);
   const [products, setProducts] = useState([]);
@@ -92,6 +100,14 @@ const StockAdminPage = () => {
   useEffect(() => {
     fetchStockData();
   }, []);
+
+  useEffect(() => {
+    if (!activeHighlightId || loading) return;
+    const timer = setTimeout(() => {
+      setActiveHighlightId('');
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [activeHighlightId, loading]);
 
   const toggleProductExpand = (pid) => {
     setExpandedProducts(prev => ({ ...prev, [pid]: !prev[pid] }));
@@ -239,39 +255,46 @@ const StockAdminPage = () => {
   if (canEditVariant) stockHeaders.push('Update');
 
   const summaryCards = [
-    { key: 'all', label: 'Total Variants', count: summary.total, icon: Boxes, tone: 'text-neutral-900', ring: 'border-brand-gold' },
-    { key: 'in', label: 'In Stock', count: summary.inStock, icon: PackageCheck, tone: 'text-green-600', ring: 'border-green-500' },
-    { key: 'low', label: 'Low Stock', count: summary.lowStock, icon: AlertTriangle, tone: 'text-amber-600', ring: 'border-amber-500' },
-    { key: 'out', label: 'Out of Stock', count: summary.outOfStock, icon: XCircle, tone: 'text-red-600', ring: 'border-red-500' },
+    { key: 'all', label: 'Total Variants', count: summary.total, icon: Boxes, tone: 'text-neutral-900', iconBg: 'bg-neutral-100', ring: 'border-brand-gold' },
+    { key: 'in', label: 'In Stock', count: summary.inStock, icon: PackageCheck, tone: 'text-green-600', iconBg: 'bg-green-50', ring: 'border-green-500' },
+    { key: 'low', label: 'Low Stock', count: summary.lowStock, icon: AlertTriangle, tone: 'text-amber-600', iconBg: 'bg-amber-50', ring: 'border-amber-500' },
+    { key: 'out', label: 'Out of Stock', count: summary.outOfStock, icon: XCircle, tone: 'text-red-600', iconBg: 'bg-red-50', ring: 'border-red-500' },
   ];
 
   return (
     <AdminLayout title="Stock">
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        {summaryCards.map((card) => {
+        {summaryCards.map((card, idx) => {
           const Icon = card.icon;
           const active = statusFilter === card.key;
           return (
-            <button
+            <motion.button
               key={card.key}
               type="button"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => { setStatusFilter(card.key); setPage(1); }}
-              className={`text-left bg-white rounded-xl p-4 shadow-sm border transition-all cursor-pointer ${
-                active ? `${card.ring} ring-1 ring-inset` : 'border-brand-light hover:border-neutral-300'
+              className={`text-left bg-white rounded-2xl p-4 sm:p-5 shadow-sm border transition-colors duration-200 cursor-pointer hover:shadow-md ${
+                active ? `${card.ring} ring-1 ring-inset` : 'border-brand-light hover:border-brand-gold/40'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-brand-grey uppercase tracking-wider">{card.label}</span>
-                <Icon size={16} className={card.tone} />
+                <span className="text-[11px] font-semibold text-brand-grey uppercase tracking-wider">{card.label}</span>
+                <span className={`w-8 h-8 rounded-xl ${card.iconBg} flex items-center justify-center`}>
+                  <Icon size={16} className={card.tone} />
+                </span>
               </div>
-              <p className={`mt-2 text-2xl font-bold ${card.tone}`}>{card.count}</p>
-            </button>
+              <p className={`mt-2.5 text-2xl sm:text-3xl font-bold tracking-tight ${card.tone}`}>{card.count}</p>
+            </motion.button>
           );
         })}
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-brand-light shadow-sm overflow-hidden">
         <PaginationTop
           search={search}
           onSearchChange={(s) => { setSearch(s); setPage(1); }}
@@ -284,7 +307,7 @@ const StockAdminPage = () => {
           <select
             value={productFilter}
             onChange={(e) => { setProductFilter(e.target.value); setPage(1); }}
-            className="border border-neutral-300 bg-neutral-50/50 rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-800 focus:outline-none focus:border-brand-gold cursor-pointer"
+            className="border border-brand-light bg-brand-bg/60 rounded-xl px-3 py-2 text-xs font-medium text-neutral-800 focus:outline-none focus:border-brand-gold cursor-pointer"
           >
             <option value="">All Products</option>
             {products.map(p => (
@@ -294,7 +317,7 @@ const StockAdminPage = () => {
           <select
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-            className="border border-neutral-300 bg-neutral-50/50 rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-800 focus:outline-none focus:border-brand-gold cursor-pointer"
+            className="border border-brand-light bg-brand-bg/60 rounded-xl px-3 py-2 text-xs font-medium text-neutral-800 focus:outline-none focus:border-brand-gold cursor-pointer"
           >
             <option value="all">All Status</option>
             <option value="in">In Stock</option>
@@ -383,8 +406,16 @@ const StockAdminPage = () => {
                   </div>
 
                   {/* Expanded Nested Stock Table */}
+                  <AnimatePresence initial={false}>
                   {isExpanded && (
-                    <div className="border-t border-brand-light bg-neutral-50/40 overflow-x-auto">
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="border-t border-brand-light bg-neutral-50/40 overflow-hidden"
+                    >
+                      <div className="overflow-x-auto">
                       <table className="w-full text-sm" aria-label={`Stock for ${group.productName}`}>
                         <thead>
                           <tr className="bg-brand-light/40 text-left border-b border-brand-light">
@@ -407,12 +438,12 @@ const StockAdminPage = () => {
                             const displayStock = draftStocks[variant.id] !== undefined ? draftStocks[variant.id] : variant.stock;
                             const isSaving = savingId === variant.id;
 
-                            const isHighlighted = highlightId && String(variant.id) === String(highlightId);
+                            const isHighlighted = activeHighlightId && String(variant.id) === String(activeHighlightId);
 
                             return (
                               <tr
                                 key={variant.id}
-                                className={`transition-colors ${
+                                className={`transition-colors duration-700 ${
                                   isHighlighted
                                     ? 'bg-amber-50/90 ring-2 ring-inset ring-brand-gold'
                                     : 'hover:bg-brand-light/20'
@@ -530,8 +561,10 @@ const StockAdminPage = () => {
                           })}
                         </tbody>
                       </table>
-                    </div>
+                      </div>
+                    </motion.div>
                   )}
+                  </AnimatePresence>
                 </div>
               );
             })

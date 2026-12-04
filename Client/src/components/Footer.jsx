@@ -1,20 +1,28 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Instagram, Facebook, Youtube, Twitter, Mail, Phone } from 'lucide-react';
+import { Instagram, Facebook, Youtube, Twitter, Mail, Phone, Globe, MessageCircle } from 'lucide-react';
 import Logo from './Logo';
 import api from '../services/api';
+import { getImageUrl } from '../utils/imageUrl';
 import { StaggeredText } from './animations';
 
 const Footer = () => {
   const [categories, setCategories] = useState([]);
+  const [socialMedia, setSocialMedia] = useState({});
 
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const res = await api.get('/categories');
-        if (res.data?.success && res.data.categories?.length > 0) {
-          const activeCategories = res.data.categories.filter(c => c.isActive);
+        const [catRes, settingsRes] = await Promise.all([
+          api.get('/categories'),
+          api.get('/site-settings/about').catch(() => null),
+        ]);
+        if (catRes.data?.success && catRes.data.categories?.length > 0) {
+          const activeCategories = catRes.data.categories.filter(c => c.isActive);
           setCategories(activeCategories);
+        }
+        if (settingsRes?.data?.success && settingsRes.data?.data?.socialMedia) {
+          setSocialMedia(settingsRes.data.data.socialMedia);
         }
       } catch (err) {
         console.error('Error fetching footer categories:', err);
@@ -51,12 +59,36 @@ const Footer = () => {
             startDelay={0.1}
             className="text-white text-sm leading-relaxed mb-6"
           />
-          <div className="flex gap-3">
-            {[Instagram, Facebook, Youtube, Twitter].map((Icon, i) => (
-              <a key={i} href="#" className="w-9 h-9 border border-white/40 text-white rounded-lg flex items-center justify-center hover:border-brand-gold hover:text-brand-gold transition-all duration-200 focus-visible:outline-white" aria-label={`Social link ${i+1}`}>
-                <Icon size={16} />
-              </a>
-            ))}
+          <div className="flex flex-wrap gap-3">
+            {(socialMedia?.links?.length
+              ? socialMedia.links.filter((l) => l.isActive !== false)
+              : [
+                  { platform: 'instagram', label: 'Instagram', url: socialMedia?.instagram },
+                  { platform: 'facebook', label: 'Facebook', url: socialMedia?.facebook },
+                  { platform: 'youtube', label: 'YouTube', url: socialMedia?.youtube },
+                  { platform: 'twitter', label: 'Twitter', url: socialMedia?.twitter },
+                ].filter((l) => Boolean(l.url))
+            ).map((item, i) => {
+              const IconMap = { whatsapp: MessageCircle, instagram: Instagram, facebook: Facebook, youtube: Youtube, twitter: Twitter };
+              const Icon = IconMap[item.platform] || Globe;
+              return (
+                <a
+                  key={item.id || i}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-9 h-9 border border-white/40 text-white rounded-lg flex items-center justify-center overflow-hidden hover:border-brand-gold hover:text-brand-gold transition-all duration-200 focus-visible:outline-white"
+                  aria-label={item.label || item.platform}
+                  title={item.label || item.platform}
+                >
+                  {item.logoUrl ? (
+                    <img src={getImageUrl(item.logoUrl)} alt={item.label || item.platform} className="w-full h-full object-contain p-0.5" />
+                  ) : (
+                    <Icon size={16} />
+                  )}
+                </a>
+              );
+            })}
           </div>
         </div>
 
@@ -141,7 +173,7 @@ const Footer = () => {
               rel="noopener noreferrer"
               className="text-white hover:text-brand-gold transition-colors underline underline-offset-2"
             >
-              Sai Techno Solutions
+              Sai Techno Solutions Private Limited
             </a>
           </p>
         </div>

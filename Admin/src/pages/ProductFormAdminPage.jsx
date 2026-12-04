@@ -38,11 +38,13 @@ const resolveColor = (name = '') => {
   return lower;
 };
 
-const PRESET_OPTION_NAMES = ['Size', 'Color'];
+const PRESET_OPTION_NAMES = ['Size', 'Color', 'Age', 'Pieces'];
 
 const PRESET_VALUES_BY_OPTION = {
   Size: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'FREE SIZE'],
   Color: ['Black', 'White', 'Red', 'Blue', 'Green', 'Gray', 'Navy', 'Pink', 'Gold', 'Brown'],
+  Age: ['0-1 Yrs', '1-2 Yrs', '2-3 Yrs', '3-4 Yrs', '4-5 Yrs', '5-6 Yrs', '7-8 Yrs', '9-10 Yrs'],
+  Pieces: ['1 Pc', '2 Pcs', '3 Pcs', '4 Pcs', '5 Pcs', '6 Pcs', '10 Pcs', '12 Pcs'],
 };
 
 const resolvePresetValues = (optName = '') => {

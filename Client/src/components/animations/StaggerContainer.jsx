@@ -1,22 +1,31 @@
 import { useRef } from 'react';
-import { motion, useInView } from 'framer-motion';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
+import {
+  SCROLL_DELAY_CHILDREN,
+  SCROLL_DURATION,
+  SCROLL_EASE,
+  SCROLL_STAGGER,
+  SCROLL_VIEWPORT,
+  SCROLL_Y_OFFSET,
+} from './motionConfig';
 
 /**
- * StaggerContainer & StaggerItem — Coordinated staggered reveals for grids and lists on scroll.
+ * StaggerContainer & StaggerItem — Uniform staggered reveals for grids and lists on scroll.
  */
 export const StaggerContainer = ({
   children,
   className = '',
-  staggerDelay = 0.08,
-  delayChildren = 0.1,
+  staggerDelay = SCROLL_STAGGER,
+  delayChildren = SCROLL_DELAY_CHILDREN,
   trigger,
-  viewportThreshold = 0.1,
-  once = true,
-  margin = '0px 0px -35px 0px',
+  viewportThreshold = SCROLL_VIEWPORT.amount,
+  once = SCROLL_VIEWPORT.once,
+  margin = SCROLL_VIEWPORT.margin,
   as: Tag = 'div',
   ...props
 }) => {
   const containerRef = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
   const inView = useInView(containerRef, {
     once,
     amount: viewportThreshold,
@@ -25,6 +34,15 @@ export const StaggerContainer = ({
 
   const isVisible = trigger !== undefined ? Boolean(trigger) : inView;
   const Component = motion[Tag] || motion.div;
+
+  if (prefersReducedMotion) {
+    const StaticTag = Tag;
+    return (
+      <StaticTag ref={containerRef} className={className} {...props}>
+        {children}
+      </StaticTag>
+    );
+  }
 
   return (
     <Component
@@ -51,13 +69,23 @@ export const StaggerContainer = ({
 export const StaggerItem = ({
   children,
   className = '',
-  yOffset = 20,
-  duration = 0.55,
-  ease = [0.16, 1, 0.3, 1],
+  yOffset = SCROLL_Y_OFFSET,
+  duration = SCROLL_DURATION,
+  ease = SCROLL_EASE,
   as: Tag = 'div',
   ...props
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const Component = motion[Tag] || motion.div;
+
+  if (prefersReducedMotion) {
+    const StaticTag = Tag;
+    return (
+      <StaticTag className={className} {...props}>
+        {children}
+      </StaticTag>
+    );
+  }
 
   return (
     <Component

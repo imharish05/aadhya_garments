@@ -15,6 +15,9 @@ import {
   X,
   CheckCircle2,
   Image as ImageIcon,
+  Globe,
+  Pencil,
+  XCircle,
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import CtaLinkInput from '../components/CtaLinkInput';
@@ -29,6 +32,7 @@ const TABS = [
   { id: 'fabrics', label: 'Superior Fabrics', icon: Layers },
   { id: 'mission', label: 'Mission & Values', icon: Target },
   { id: 'contact', label: 'Contact & Office', icon: MapPin },
+  { id: 'social', label: 'Social Media', icon: Globe },
 ];
 
 const DEFAULT_SETTINGS = {
@@ -53,6 +57,7 @@ const DEFAULT_SETTINGS = {
     title: 'Superior fabrics, chosen with care',
     text: 'We use superior fabrics to ensure durability, comfort, and the latest trends for our customers.',
     list: ['2-way Lycra', 'NS Fabric', 'Loopknit', 'Pure Cotton', 'Muslin'],
+    images: {},
   },
   mission:
     'To deliver exceptional clothing that combines **modern fashion** with **unmatched comfort**, while maintaining the **highest standards** of quality and affordability.',
@@ -81,6 +86,13 @@ const DEFAULT_SETTINGS = {
     email: 'info@twinaapparels.com',
     mapsUrl: 'https://www.google.com/maps/search/?api=1&query=6%2F154%2C+2nd+Street%2C+Radhithya+Avenue%2C+Checkpost%2C+Kinathukadavu+-+Pollachi+Main+Road%2C+Coimbatore+-+642109',
   },
+  socialMedia: {
+    whatsapp: 'https://wa.me/919080706278',
+    instagram: '',
+    facebook: '',
+    youtube: '',
+    twitter: '',
+  },
 };
 
 const SiteSettingsAdminPage = () => {
@@ -96,6 +108,21 @@ const SiteSettingsAdminPage = () => {
 
   // Who We Are image states
   const [whoImageFile, setWhoImageFile] = useState(null);
+  const [fabricImageFiles, setFabricImageFiles] = useState({});
+  const [fabricImagePreviews, setFabricImagePreviews] = useState({});
+  const [socialLogoFiles, setSocialLogoFiles] = useState({});
+  const [socialLogoPreviews, setSocialLogoPreviews] = useState({});
+  const [socialModalOpen, setSocialModalOpen] = useState(false);
+  const [editingSocialIdx, setEditingSocialIdx] = useState(null);
+  const [socialForm, setSocialForm] = useState({
+    platform: 'whatsapp',
+    label: '',
+    url: '',
+    logoUrl: '',
+    isActive: true,
+    file: null,
+    preview: '',
+  });
   const [whoImagePreview, setWhoImagePreview] = useState('');
   const [whoDragging, setWhoDragging] = useState(false);
   const whoFileRef = useRef(null);
@@ -137,6 +164,7 @@ const SiteSettingsAdminPage = () => {
             title: d.fabrics?.title || DEFAULT_SETTINGS.fabrics.title,
             text: d.fabrics?.text || DEFAULT_SETTINGS.fabrics.text,
             list: d.fabrics?.list?.length ? d.fabrics.list : DEFAULT_SETTINGS.fabrics.list,
+            images: d.fabrics?.images || {},
           },
           mission: d.mission || DEFAULT_SETTINGS.mission,
           missionTitle: d.missionTitle || DEFAULT_SETTINGS.missionTitle,
@@ -152,6 +180,17 @@ const SiteSettingsAdminPage = () => {
             text: d.contact?.text || DEFAULT_SETTINGS.contact.text,
             button: d.contact?.button || DEFAULT_SETTINGS.contact.button,
             to: d.contact?.to || DEFAULT_SETTINGS.contact.to,
+          },
+          socialMedia: {
+            whatsapp: d.socialMedia?.whatsapp ?? DEFAULT_SETTINGS.socialMedia.whatsapp,
+            instagram: d.socialMedia?.instagram || '',
+            facebook: d.socialMedia?.facebook || '',
+            youtube: d.socialMedia?.youtube || '',
+            twitter: d.socialMedia?.twitter || '',
+            custom: Array.isArray(d.socialMedia?.custom) ? d.socialMedia.custom : [],
+            links: Array.isArray(d.socialMedia?.links)
+              ? d.socialMedia.links
+              : DEFAULT_SETTINGS.socialMedia.links,
           },
           office: {
             label: d.office?.label || DEFAULT_SETTINGS.office.label,
@@ -266,8 +305,8 @@ const SiteSettingsAdminPage = () => {
   };
 
   const handleAddTag = () => {
-    if (settings.hero.tags.length >= 4) {
-      toast.error('Maximum 4 hang tags recommended');
+    if (settings.hero.tags.length >= 8) {
+      toast.error('Maximum 8 hang tags recommended');
       return;
     }
     setSettings((prev) => ({
@@ -276,7 +315,7 @@ const SiteSettingsAdminPage = () => {
         ...prev.hero,
         tags: [
           ...prev.hero.tags,
-          { kicker: 'We are', title: 'New Highlight', foot: 'Quality craft' },
+          { kicker: '', title: '', foot: '' },
         ],
       },
     }));
@@ -348,6 +387,12 @@ const SiteSettingsAdminPage = () => {
       fd.append('data', JSON.stringify(settings));
 
       if (whoImageFile) fd.append('whoImage', whoImageFile);
+      Object.entries(fabricImageFiles).forEach(([fabricName, file]) => {
+        if (file) fd.append(`fabricImage_${fabricName}`, file);
+      });
+      Object.entries(socialLogoFiles).forEach(([idx, file]) => {
+        if (file) fd.append(`socialLinkLogo_${idx}`, file);
+      });
       if (missionMainFile) fd.append('missionMain', missionMainFile);
       if (missionAccentFile) fd.append('missionAccent', missionAccentFile);
 
@@ -370,6 +415,10 @@ const SiteSettingsAdminPage = () => {
         setMissionMainPreview(savedData.missionImages?.main || '');
         setMissionAccentPreview(savedData.missionImages?.accent || '');
         setWhoImageFile(null);
+        setFabricImageFiles({});
+        setFabricImagePreviews({});
+        setSocialLogoFiles({});
+        setSocialLogoPreviews({});
         setMissionMainFile(null);
         setMissionAccentFile(null);
       }
@@ -398,7 +447,7 @@ const SiteSettingsAdminPage = () => {
 
   return (
     <AdminLayout title="Site Settings">
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="space-y-6">
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-brand-light shadow-sm">
           <div>
@@ -536,7 +585,7 @@ const SiteSettingsAdminPage = () => {
                         Clothing label hang tags dangling from the stitched gold thread.
                       </p>
                     </div>
-                    {settings.hero.tags.length < 4 && (
+                    {settings.hero.tags.length < 8 && (
                       <button
                         type="button"
                         onClick={handleAddTag}
@@ -755,6 +804,10 @@ const SiteSettingsAdminPage = () => {
                                   type="button"
                                   onClick={() => {
                                     setWhoImageFile(null);
+        setFabricImageFiles({});
+        setFabricImagePreviews({});
+        setSocialLogoFiles({});
+        setSocialLogoPreviews({});
                                     setWhoImagePreview('');
                                     setSettings(prev => ({ ...prev, who: { ...prev.who, imageUrl: '' } }));
                                     if (whoFileRef.current) whoFileRef.current.value = '';
@@ -870,24 +923,80 @@ const SiteSettingsAdminPage = () => {
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2.5 p-4 rounded-xl bg-neutral-50/70 border border-brand-light min-h-[70px]">
-                      {settings.fabrics.list.map((fabric) => (
-                        <span
-                          key={fabric}
-                          className="inline-flex items-center gap-1.5 bg-white border border-brand-gold/40 text-brand-text px-3 py-1.5 rounded-full text-xs font-medium shadow-xs"
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-brand-gold" />
-                          {fabric}
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveFabric(fabric)}
-                            className="text-neutral-400 hover:text-rose-500 ml-1"
-                            title={`Remove ${fabric}`}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-4 rounded-xl bg-neutral-50/70 border border-brand-light min-h-[70px]">
+                      {settings.fabrics.list.map((fabric) => {
+                        const previewSrc = fabricImagePreviews[fabric] || (settings.fabrics.images?.[fabric] ? getImageUrl(settings.fabrics.images[fabric]) : '');
+                        return (
+                          <div
+                            key={fabric}
+                            className="flex items-center gap-3 bg-white border border-brand-gold/40 text-brand-text p-2.5 rounded-xl shadow-xs"
                           >
-                            <X size={13} />
-                          </button>
-                        </span>
-                      ))}
+                            <div className="h-12 w-12 rounded-lg overflow-hidden bg-neutral-100 border border-brand-light shrink-0 flex items-center justify-center">
+                              {previewSrc ? (
+                                <img src={previewSrc} alt={fabric} className="h-full w-full object-cover" />
+                              ) : (
+                                <ImageIcon size={16} className="text-neutral-300" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold truncate">{fabric}</p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <label className="text-[10px] font-medium text-brand-gold hover:underline cursor-pointer">
+                                  {previewSrc ? 'Change Image' : 'Upload Image'}
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      setFabricImageFiles((prev) => ({ ...prev, [fabric]: file }));
+                                      const reader = new FileReader();
+                                      reader.onload = () => {
+                                        setFabricImagePreviews((prev) => ({ ...prev, [fabric]: reader.result }));
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }}
+                                  />
+                                </label>
+                                {previewSrc && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFabricImageFiles((prev) => {
+                                        const next = { ...prev };
+                                        delete next[fabric];
+                                        return next;
+                                      });
+                                      setFabricImagePreviews((prev) => {
+                                        const next = { ...prev };
+                                        delete next[fabric];
+                                        return next;
+                                      });
+                                      setSettings((prev) => {
+                                        const nextImages = { ...(prev.fabrics.images || {}) };
+                                        delete nextImages[fabric];
+                                        return { ...prev, fabrics: { ...prev.fabrics, images: nextImages } };
+                                      });
+                                    }}
+                                    className="text-[10px] text-rose-500 hover:underline"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFabric(fabric)}
+                              className="text-neutral-400 hover:text-rose-500 p-1 shrink-0"
+                              title={`Remove ${fabric}`}
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="flex gap-2 max-w-md pt-1">
@@ -1416,6 +1525,338 @@ const SiteSettingsAdminPage = () => {
                     </div>
                   </div>
                 </div>
+              </motion.div>
+            )}
+            {/* ── TAB 6: SOCIAL MEDIA ──────────────────────────────────── */}
+            {activeTab === 'social' && (
+              <motion.div
+                key="social"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-6"
+              >
+                <div className="bg-white rounded-2xl border border-brand-light shadow-sm p-6 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-brand-light pb-4">
+                    <div>
+                      <h3 className="text-base font-semibold text-brand-text">Social Links & Floating Icons</h3>
+                      <p className="text-xs text-brand-grey mt-0.5">
+                        Manage WhatsApp number, Instagram, Facebook, YouTube, Twitter, and custom links with optional logos. Syncs to Floating Bar, Footer & Contact Page.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSocialIdx(null);
+                        setSocialForm({
+                          platform: 'whatsapp',
+                          label: '',
+                          url: '',
+                          logoUrl: '',
+                          isActive: true,
+                          file: null,
+                          preview: '',
+                        });
+                        setSocialModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2.5 bg-brand-gold text-black rounded-xl hover:bg-amber-400 transition-colors shrink-0"
+                    >
+                      <Plus size={15} /> Add Social Link
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {(settings.socialMedia?.links || []).length === 0 ? (
+                      <div className="text-center py-10 border border-dashed border-brand-light rounded-xl text-xs text-brand-grey">
+                        No social links added yet. Click <strong>+ Add Social Link</strong> to add WhatsApp, Instagram, Facebook, etc.
+                      </div>
+                    ) : (
+                      (settings.socialMedia?.links || []).map((item, idx) => {
+                        const logoSrc = socialLogoPreviews[idx] || (item.logoUrl ? getImageUrl(item.logoUrl) : '');
+                        const isActive = item.isActive !== false;
+                        return (
+                          <div
+                            key={item.id || idx}
+                            className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-brand-light bg-neutral-50/50 hover:bg-white transition-colors"
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div className="h-10 w-10 rounded-xl border border-brand-light bg-white flex items-center justify-center overflow-hidden shrink-0">
+                                {logoSrc ? (
+                                  <img src={logoSrc} alt={item.label || item.platform} className="h-full w-full object-cover" />
+                                ) : (
+                                  <Globe size={18} className="text-brand-gold" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-semibold text-brand-text truncate">
+                                    {item.label || item.platform}
+                                  </span>
+                                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-50 text-[#7A5F28] border border-brand-gold/30">
+                                    {item.platform}
+                                  </span>
+                                </div>
+                                <a
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs text-brand-grey hover:text-brand-gold truncate block mt-0.5"
+                                >
+                                  {item.url}
+                                </a>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = [...(settings.socialMedia?.links || [])];
+                                  next[idx] = { ...next[idx], isActive: !isActive };
+                                  setSettings((prev) => ({
+                                    ...prev,
+                                    socialMedia: { ...(prev.socialMedia || {}), links: next },
+                                  }));
+                                }}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                                  isActive
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                    : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
+                                }`}
+                                title={isActive ? 'Click to hide' : 'Click to activate'}
+                              >
+                                {isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                                {isActive ? 'Active' : 'Hidden'}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSocialIdx(idx);
+                                  setSocialForm({
+                                    platform: item.platform || 'custom',
+                                    label: item.label || '',
+                                    url: item.url || '',
+                                    logoUrl: item.logoUrl || '',
+                                    isActive,
+                                    file: socialLogoFiles[idx] || null,
+                                    preview: logoSrc,
+                                  });
+                                  setSocialModalOpen(true);
+                                }}
+                                className="p-2 rounded-lg border border-brand-light bg-white text-neutral-600 hover:text-brand-gold hover:border-brand-gold transition-colors"
+                                title="Edit link"
+                              >
+                                <Pencil size={14} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = (settings.socialMedia?.links || []).filter((_, i) => i !== idx);
+                                  setSettings((prev) => ({
+                                    ...prev,
+                                    socialMedia: { ...(prev.socialMedia || {}), links: next },
+                                  }));
+                                }}
+                                className="p-2 rounded-lg border border-brand-light bg-white text-neutral-500 hover:text-rose-600 hover:border-rose-300 transition-colors"
+                                title="Delete link"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Add / Edit Social Link Modal */}
+                {socialModalOpen && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="bg-white rounded-2xl border border-brand-light shadow-2xl w-full max-w-md p-6 space-y-4">
+                      <div className="flex items-center justify-between border-b border-brand-light pb-3">
+                        <h4 className="text-base font-semibold text-brand-text">
+                          {editingSocialIdx !== null ? 'Edit Social Link' : 'Add Social Link'}
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => setSocialModalOpen(false)}
+                          className="text-neutral-400 hover:text-black p-1"
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
+
+                      <div className="space-y-3.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold uppercase tracking-wider text-brand-grey mb-1">
+                            Platform
+                          </label>
+                          <select
+                            value={socialForm.platform}
+                            onChange={(e) => setSocialForm((prev) => ({ ...prev, platform: e.target.value }))}
+                            className="w-full border border-brand-light px-3 py-2.5 rounded-lg text-sm bg-white focus:outline-none focus:border-brand-gold"
+                          >
+                            <option value="whatsapp">WhatsApp</option>
+                            <option value="instagram">Instagram</option>
+                            <option value="facebook">Facebook</option>
+                            <option value="youtube">YouTube</option>
+                            <option value="twitter">Twitter / X</option>
+                            <option value="linkedin">LinkedIn</option>
+                            <option value="custom">Other / Custom Link</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold uppercase tracking-wider text-brand-grey mb-1">
+                            Label / Tooltip Title <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={socialForm.label}
+                            onChange={(e) => setSocialForm((prev) => ({ ...prev, label: e.target.value }))}
+                            className="w-full border border-brand-light px-3 py-2.5 rounded-lg text-sm focus:outline-none focus:border-brand-gold"
+                            placeholder="e.g. Chat on WhatsApp, Follow on Instagram"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold uppercase tracking-wider text-brand-grey mb-1">
+                            {socialForm.platform === 'whatsapp' ? 'WhatsApp Number' : 'Profile / Link URL'} <span className="text-rose-500">*</span>
+                          </label>
+                          {socialForm.platform === 'whatsapp' ? (
+                            <>
+                              <input
+                                type="text"
+                                value={socialForm.url.replace(/^https?:\/\/wa\.me\//i, '')}
+                                onChange={(e) => {
+                                  const digits = e.target.value.replace(/\D/g, '');
+                                  setSocialForm((prev) => ({
+                                    ...prev,
+                                    url: digits ? `https://wa.me/${digits}` : '',
+                                  }));
+                                }}
+                                className="w-full border border-brand-light px-3 py-2.5 rounded-lg text-sm focus:outline-none focus:border-brand-gold"
+                                placeholder="919080706278"
+                              />
+                              {socialForm.url && (
+                                <p className="text-[11px] text-brand-grey mt-1">
+                                  Auto-generated: <span className="text-brand-gold">{socialForm.url}</span>
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <input
+                              type="url"
+                              value={socialForm.url}
+                              onChange={(e) => setSocialForm((prev) => ({ ...prev, url: e.target.value }))}
+                              className="w-full border border-brand-light px-3 py-2.5 rounded-lg text-sm focus:outline-none focus:border-brand-gold"
+                              placeholder="https://www.instagram.com/twinaapparels"
+                            />
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold uppercase tracking-wider text-brand-grey mb-1">
+                            Custom Icon Image (Optional)
+                          </label>
+                          <label className="flex items-center gap-3 border border-dashed border-brand-light rounded-xl p-3 cursor-pointer hover:border-brand-gold transition-colors">
+                            <div className="h-11 w-11 rounded-lg bg-neutral-100 border border-brand-light flex items-center justify-center overflow-hidden shrink-0">
+                              {socialForm.preview ? (
+                                <img src={socialForm.preview} alt="Preview" className="h-full w-full object-cover" />
+                              ) : (
+                                <Upload size={16} className="text-brand-gold" />
+                              )}
+                            </div>
+                            <div className="text-xs">
+                              <p className="font-semibold text-brand-text">Click to upload image</p>
+                              <p className="text-[11px] text-brand-grey">PNG, SVG, JPG, WebP • Leave empty to use default icon</p>
+                            </div>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  setSocialForm((prev) => ({ ...prev, file, preview: reader.result }));
+                                };
+                                reader.readAsDataURL(file);
+                              }}
+                            />
+                          </label>
+                        </div>
+
+                        <label className="flex items-center gap-2 text-xs font-medium text-brand-text cursor-pointer pt-1">
+                          <input
+                            type="checkbox"
+                            checked={socialForm.isActive}
+                            onChange={(e) => setSocialForm((prev) => ({ ...prev, isActive: e.target.checked }))}
+                            className="rounded border-brand-light text-brand-gold focus:ring-brand-gold"
+                          />
+                          Active (Show in Floating Social Bar & Footer)
+                        </label>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-3 border-t border-brand-light">
+                        <button
+                          type="button"
+                          onClick={() => setSocialModalOpen(false)}
+                          className="px-4 py-2 rounded-lg text-xs font-semibold border border-brand-light text-brand-grey hover:text-black"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!socialForm.label.trim()) {
+                              toast.error('Please enter a Label / Tooltip Title');
+                              return;
+                            }
+                            if (!socialForm.url.trim()) {
+                              toast.error('Please enter a valid URL or WhatsApp number');
+                              return;
+                            }
+                            const currentLinks = [...(settings.socialMedia?.links || [])];
+                            const targetIdx = editingSocialIdx !== null ? editingSocialIdx : currentLinks.length;
+                            const entry = {
+                              id: editingSocialIdx !== null ? (currentLinks[editingSocialIdx]?.id || String(Date.now())) : String(Date.now()),
+                              platform: socialForm.platform,
+                              label: socialForm.label.trim() || socialForm.platform,
+                              url: socialForm.url.trim(),
+                              logoUrl: socialForm.logoUrl || '',
+                              isActive: socialForm.isActive,
+                            };
+                            if (editingSocialIdx !== null) {
+                              currentLinks[editingSocialIdx] = entry;
+                            } else {
+                              currentLinks.push(entry);
+                            }
+                            setSettings((prev) => ({
+                              ...prev,
+                              socialMedia: { ...(prev.socialMedia || {}), links: currentLinks },
+                            }));
+                            if (socialForm.file) {
+                              setSocialLogoFiles((prev) => ({ ...prev, [targetIdx]: socialForm.file }));
+                            }
+                            if (socialForm.preview) {
+                              setSocialLogoPreviews((prev) => ({ ...prev, [targetIdx]: socialForm.preview }));
+                            }
+                            setSocialModalOpen(false);
+                          }}
+                          className="px-4 py-2 rounded-lg text-xs font-semibold bg-brand-gold text-black hover:bg-amber-400"
+                        >
+                          {editingSocialIdx !== null ? 'Save Link' : 'Add Link'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>

@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useInView, useReducedMotion } from "framer-motion";
+import { SCROLL_VIEWPORT } from "./animations/motionConfig";
 import { StaggeredText } from "./animations";
 import SectionHeading from "./SectionHeading";
 
@@ -38,7 +39,7 @@ const Chevron = ({ flip = false }) => (
 export default function CategoryGridExpand({ categories = [], allHref = "/products" }) {
   const trackRef = useRef(null);
   const reduceMotion = useReducedMotion();
-  const isInView = useInView(trackRef, { once: true, amount: 0.15 });
+  const isInView = useInView(trackRef, SCROLL_VIEWPORT);
 
   const scrollByCards = (dir) => {
     const el = trackRef.current;

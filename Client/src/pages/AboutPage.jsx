@@ -1,6 +1,6 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import { ArrowUpRight } from 'lucide-react';
 import Footer from '../components/Footer';
 import { FadeUp, EyebrowReveal, StaggeredText } from '../components/animations';
@@ -80,51 +80,83 @@ const FABRIC_IMAGES = {
 };
 
 /* ── Hero hang tags ──────────────────────────────────────────────────────── */
-const THREAD = ['#BEA266', '#FBF7EE', '#BEA266'];
-const TAG_THEMES = ['bg-[#FBF7EE] text-black', 'bg-[#BEA266] text-black', 'bg-[#FBF7EE] text-black'];
+const THREAD = ['#BEA266', '#FBF7EE'];
+const TAG_THEMES = ['bg-[#FBF7EE] text-black', 'bg-[#BEA266] text-white'];
+
+const HangTagItem = ({ tag, i, reduce }) => {
+  const dragX = useMotionValue(0);
+  const dragY = useMotionValue(0);
+  const threadHeight = useTransform([dragX, dragY], ([x, y]) => Math.max(24, Math.hypot(x, 62 + y)));
+  const threadRotate = useTransform([dragX, dragY], ([x, y]) => -Math.atan2(x, Math.max(24, 62 + y)) * (180 / Math.PI));
+  const isGold = i % 2 === 1;
+
+  return (
+    <li className="relative w-[240px] sm:w-[250px] md:w-[280px] shrink-0 snap-center">
+      <span
+        className="absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 rounded-full sm:hidden"
+        style={{ backgroundColor: THREAD[i % THREAD.length] }}
+        aria-hidden="true"
+      />
+      {/* Elastic thread anchored to the top bar */}
+      <motion.span
+        className="pointer-events-none absolute left-1/2 z-10 top-1 w-[2px] -translate-x-1/2 rounded-full origin-top"
+        style={{
+          backgroundColor: THREAD[i % THREAD.length],
+          height: threadHeight,
+          rotate: threadRotate,
+        }}
+        aria-hidden="true"
+      />
+      <motion.div
+        initial={{ opacity: 0, y: -40, rotate: i % 2 ? 7 : -7 }}
+        animate={{ opacity: 1, y: 0, rotate: 0 }}
+        transition={{ type: 'spring', stiffness: 90, damping: 11, delay: 0.5 + i * 0.15 }}
+        style={{ transformOrigin: 'top center', x: dragX, y: dragY }}
+        whileHover={{ scale: 1.04 }}
+        drag
+        dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
+        dragElastic={{ top: 0.08, bottom: 0.65, left: 0.35, right: 0.35 }}
+        dragTransition={{ bounceStiffness: 260, bounceDamping: 9 }}
+        whileDrag={{ scale: 1.05, zIndex: 50 }}
+        className="relative cursor-grab active:cursor-grabbing select-none"
+      >
+        <motion.div
+          style={{ transformOrigin: 'top center' }}
+          animate={reduce ? undefined : { rotate: [-2.2, 2.2] }}
+          transition={reduce ? undefined : { duration: 3.4 + i * 0.5, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
+          className="relative flow-root"
+        >
+          <div className={`relative mt-7 sm:mt-11 rounded-[1.5rem] sm:rounded-[1.75rem] px-5 pb-5 pt-8 sm:px-4 sm:pb-5 sm:pt-9 md:px-6 md:pb-6 md:pt-10 text-center shadow-[0_18px_40px_rgba(0,0,0,0.35)] ${TAG_THEMES[i % TAG_THEMES.length]}`}>
+            <span className="absolute left-1/2 top-3 h-3 w-3 md:h-3.5 md:w-3.5 -translate-x-1/2 rounded-full bg-black" aria-hidden="true" />
+            <p className={`font-inter text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.2em] ${isGold ? 'text-white' : 'text-black/55'}`}>{tag.kicker}</p>
+            <h3 className="font-playfair mt-2 text-xl sm:text-lg md:text-2xl lg:text-3xl font-medium leading-tight">{tag.title}</h3>
+            <div className={`my-3 md:my-4 border-t border-dashed ${isGold ? 'border-white/40' : 'border-black/30'}`} />
+            <p className="font-inter text-[11px] sm:text-[10px] md:text-xs font-semibold uppercase tracking-[0.14em]">{tag.foot}</p>
+          </div>
+        </motion.div>
+      </motion.div>
+    </li>
+  );
+};
 
 const HangTags = ({ tags = [], reduce }) => {
   const displayTags = tags.length ? tags : DEFAULT_ABOUT.hero.tags;
+  const isSlider = displayTags.length > 3;
   return (
-    <div className="relative mx-auto mt-14 md:mt-20 max-w-5xl">
+    <div className="relative mx-auto mt-14 md:mt-20 max-w-7xl px-2 sm:px-6">
       <div className="absolute left-0 right-0 top-0 hidden items-center sm:flex" aria-hidden="true">
         <span className="h-3 w-3 rounded-full bg-[#DFC481]" />
         <span className="h-[3px] flex-1 rounded-full bg-[#DFC481]" />
         <span className="h-3 w-3 rounded-full bg-[#DFC481]" />
       </div>
 
-      <ul className="mx-auto grid max-w-[17rem] grid-cols-1 gap-3 px-2 sm:max-w-none sm:grid-cols-3 sm:gap-4 sm:px-6 sm:pt-1.5 md:gap-8 md:px-10">
+      <ul
+        className={`flex flex-nowrap items-stretch gap-4 sm:gap-6 md:gap-8 overflow-x-auto pb-32 -mb-28 px-2 sm:px-6 sm:pt-1.5 md:px-10 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          isSlider ? 'justify-start' : 'sm:justify-center'
+        }`}
+      >
         {displayTags.map((tag, i) => (
-          <li key={tag.title || i} className="relative">
-            <span className="absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 rounded-full sm:hidden" style={{ backgroundColor: THREAD[i % THREAD.length] }} aria-hidden="true" />
-            <motion.div
-              initial={{ opacity: 0, y: -40, rotate: i % 2 ? 7 : -7 }}
-              animate={{ opacity: 1, y: 0, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 90, damping: 11, delay: 0.5 + i * 0.15 }}
-              style={{ transformOrigin: 'top center' }}
-              whileHover={{ scale: 1.04 }}
-            >
-              <motion.div
-                style={{ transformOrigin: 'top center' }}
-                animate={reduce ? undefined : { rotate: [-2.2, 2.2] }}
-                transition={reduce ? undefined : { duration: 3.4 + i * 0.5, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
-                className="relative flow-root"
-              >
-                <div className={`relative mt-7 sm:mt-11 rounded-[1.5rem] sm:rounded-[1.75rem] px-5 pb-5 pt-8 sm:px-4 sm:pb-5 sm:pt-9 md:px-6 md:pb-6 md:pt-10 text-center shadow-[0_18px_40px_rgba(0,0,0,0.35)] ${TAG_THEMES[i % TAG_THEMES.length]}`}>
-                  <span className="absolute left-1/2 top-3 h-3 w-3 md:h-3.5 md:w-3.5 -translate-x-1/2 rounded-full bg-black" aria-hidden="true" />
-                  <span
-                    className="absolute left-1/2 z-10 -top-7 h-[46px] w-[2px] -translate-x-1/2 rounded-full sm:-top-11 sm:h-[62px]"
-                    style={{ backgroundColor: THREAD[i % THREAD.length] }}
-                    aria-hidden="true"
-                  />
-                  <p className="font-inter text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.2em] text-black/55">{tag.kicker}</p>
-                  <h3 className="font-playfair mt-2 text-xl sm:text-lg md:text-2xl lg:text-3xl font-medium leading-tight">{tag.title}</h3>
-                  <div className="my-3 md:my-4 border-t border-dashed border-black/30" />
-                  <p className="font-inter text-[11px] sm:text-[10px] md:text-xs font-semibold uppercase tracking-[0.14em]">{tag.foot}</p>
-                </div>
-              </motion.div>
-            </motion.div>
-          </li>
+          <HangTagItem key={tag.title || i} tag={tag} i={i} reduce={reduce} />
         ))}
       </ul>
     </div>
@@ -137,42 +169,115 @@ const HangTags = ({ tags = [], reduce }) => {
 const Who = ({ who = {} }) => {
   const photo = who.imageUrl ? getImageUrl(who.imageUrl) : null;
   return (
-    <section className="bg-white px-6 py-16 md:px-12 md:py-24" aria-label="Who we are">
-      <div className="mx-auto max-w-site">
-        <div className={`grid items-center gap-10 md:gap-16 ${photo ? 'lg:grid-cols-2' : 'md:grid-cols-12'}`}>
-          {photo && (
-            <FadeUp>
+    <section className="relative overflow-hidden bg-gradient-to-b from-white via-[#FBF7EE]/60 to-white px-6 py-16 md:px-12 md:py-24" aria-label="Who we are">
+      {/* Subtle abstract background accents */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="absolute -left-24 top-1/2 h-80 w-80 -translate-y-1/2 rounded-full bg-[#BEA266]/10 blur-3xl" />
+        <div className="absolute -right-24 top-1/2 h-80 w-80 -translate-y-1/2 rounded-full bg-[#DFC481]/15 blur-3xl" />
+        <div
+          className="absolute inset-0 opacity-[0.35]"
+          style={{
+            backgroundImage: 'radial-gradient(#BEA266 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+        <span className="hidden md:block absolute left-12 top-12 h-16 w-16 rotate-45 rounded-xl border border-[#BEA266]/25" />
+        <span className="hidden md:block absolute right-14 bottom-12 h-20 w-20 rotate-45 rounded-2xl border border-[#BEA266]/25" />
+        <span className="hidden md:block absolute left-1/4 bottom-10 h-3 w-3 rounded-full bg-[#BEA266]/35" />
+        <span className="hidden md:block absolute right-1/4 top-10 h-3 w-3 rounded-full bg-black/15" />
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-5xl">
+        {photo ? (
+          <div className="flex flex-col lg:flex-row items-center justify-center gap-16 lg:gap-0 py-10 lg:py-14">
+            {/* Left Diamond Card: Image */}
+            <FadeUp className="relative flex items-center justify-center shrink-0">
+              {/* Left chevron bracket */}
               <div
-                className="aspect-[3/4] w-full max-w-sm overflow-hidden border-2 border-dashed border-[#BEA266] p-1.5"
-                style={{ borderRadius: '9999px 9999px 1.25rem 1.25rem' }}
+                className="pointer-events-none absolute -left-3.5 h-44 w-44 sm:h-52 sm:w-52 rotate-45 rounded-bl-[2rem] border-b-[10px] border-l-[10px] border-[#BEA266]"
+                aria-hidden="true"
+              />
+              {/* Right horizontal pill tab + eyelet (desktop) */}
+              <div
+                className="hidden lg:flex items-center justify-end pr-2.5 absolute -right-12 top-1/2 -translate-y-1/2 h-10 w-20 rounded-r-full bg-[#BEA266] shadow-sm z-10"
+                aria-hidden="true"
               >
-                <img
-                  src={photo}
-                  alt={who.title || "Twin A Apparels"}
-                  className="h-full w-full object-cover"
-                  style={{ borderRadius: '9999px 9999px 0.9rem 0.9rem' }}
-                  loading="lazy"
-                />
+                <span className="h-4 w-4 rounded-full bg-white flex items-center justify-center">
+                  <span className="h-2 w-2 rounded-full bg-[#5A4D38]" />
+                </span>
+              </div>
+
+              <div className="relative h-64 w-64 sm:h-72 sm:w-72 rotate-45 rounded-[2rem] border-2 border-dotted border-[#BEA266]/80 bg-white p-3 shadow-[0_18px_45px_rgba(0,0,0,0.08)] z-10">
+                <div className="h-full w-full overflow-hidden rounded-[1.4rem]">
+                  <img
+                    src={photo}
+                    alt={who.title || 'Twin A Apparels'}
+                    className="h-full w-full -rotate-45 scale-[1.42] object-cover"
+                    loading="lazy"
+                  />
+                </div>
               </div>
             </FadeUp>
-          )}
 
-          <FadeUp className={photo ? '' : 'md:col-span-5'}>
-            <span className="mb-3 inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-[#7A5F28]">
-              <span className="h-px w-8 bg-[#BEA266]" />
-              {who.eyebrow || DEFAULT_ABOUT.who.eyebrow}
-            </span>
-            <h2 className="font-playfair text-2xl font-medium leading-snug text-black sm:text-3xl lg:text-[2.2rem]">
-              {who.title || DEFAULT_ABOUT.who.title}
-            </h2>
-          </FadeUp>
+            {/* Center connecting thread (desktop) */}
+            <div className="hidden lg:flex items-center w-36 shrink-0 z-20" aria-hidden="true">
+              <span className="h-[2px] w-full bg-[#5A4D38]" />
+            </div>
 
-          <FadeUp delay={0.1} className={photo ? '' : 'md:col-span-7'}>
-            <p className="border-l-2 border-[#BEA266] pl-6 text-base leading-[1.85] text-black/75 md:pl-10 md:text-lg md:leading-[1.85]">
-              {who.text || DEFAULT_ABOUT.who.text}
-            </p>
-          </FadeUp>
-        </div>
+            {/* Right Diamond Card: Who We Are / Mission */}
+            <FadeUp delay={0.1} className="relative flex items-center justify-center shrink-0">
+              {/* Right chevron bracket */}
+              <div
+                className="pointer-events-none absolute -right-3.5 h-44 w-44 sm:h-52 sm:w-52 rotate-45 rounded-tr-[2rem] border-t-[10px] border-r-[10px] border-black"
+                aria-hidden="true"
+              />
+              {/* Left horizontal pill tab + eyelet (desktop) */}
+              <div
+                className="hidden lg:flex items-center justify-start pl-2.5 absolute -left-12 top-1/2 -translate-y-1/2 h-10 w-20 rounded-l-full bg-black shadow-sm z-10"
+                aria-hidden="true"
+              >
+                <span className="h-4 w-4 rounded-full bg-white flex items-center justify-center">
+                  <span className="h-2 w-2 rounded-full bg-black" />
+                </span>
+              </div>
+
+              <div className="relative h-64 w-64 sm:h-72 sm:w-72 rotate-45 rounded-[2rem] border-2 border-dotted border-black/30 bg-white p-4 shadow-[0_18px_45px_rgba(0,0,0,0.08)] flex items-center justify-center z-10">
+                <div className="-rotate-45 text-center px-3 max-w-[220px] sm:max-w-[245px]">
+                  <span className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#7A5F28]">
+                    <span className="h-px w-4 bg-[#BEA266]" />
+                    {who.eyebrow || DEFAULT_ABOUT.who.eyebrow}
+                    <span className="h-px w-4 bg-[#BEA266]" />
+                  </span>
+                  <h2 className="font-playfair text-lg sm:text-xl font-medium leading-snug text-black">
+                    {who.title || DEFAULT_ABOUT.who.title}
+                  </h2>
+                  <div className="my-2.5 mx-auto w-12 border-t border-dashed border-[#BEA266]/60" />
+                  <p className="text-xs sm:text-[13px] leading-relaxed text-black/75 line-clamp-5">
+                    {who.text || DEFAULT_ABOUT.who.text}
+                  </p>
+                </div>
+              </div>
+            </FadeUp>
+          </div>
+        ) : (
+          <div className="grid items-center gap-10 md:gap-16 md:grid-cols-12">
+            <FadeUp className="md:col-span-5">
+              <span className="mb-3 inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-[#7A5F28]">
+                <span className="h-px w-8 bg-[#BEA266]" />
+                {who.eyebrow || DEFAULT_ABOUT.who.eyebrow}
+              </span>
+              <h2 className="font-playfair text-2xl font-medium leading-snug text-black sm:text-3xl lg:text-[2.2rem]">
+                {who.title || DEFAULT_ABOUT.who.title}
+              </h2>
+            </FadeUp>
+
+            <FadeUp delay={0.1} className="md:col-span-7">
+              <p className="border-l-2 border-[#BEA266] pl-6 text-base leading-[1.85] text-black/75 md:pl-10 md:text-lg md:leading-[1.85]">
+                {who.text || DEFAULT_ABOUT.who.text}
+              </p>
+            </FadeUp>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -224,7 +329,8 @@ const Fabrics = ({ fabrics = {} }) => {
         <FadeUp delay={0.1}>
           <ul className="mt-14 flex flex-wrap justify-center gap-5 md:mt-20 md:gap-6">
             {fabricList.map((name, i) => {
-              const src = FABRIC_IMAGES[name];
+              const customSrc = fabrics.images?.[name] ? getImageUrl(fabrics.images[name]) : null;
+              const src = customSrc || FABRIC_IMAGES[name];
               const staggered = i % 2 === 1;
               return (
                 <li

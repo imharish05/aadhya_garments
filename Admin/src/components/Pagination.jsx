@@ -23,18 +23,18 @@ export const PaginationTop = ({
   const endItem = Math.min(effectivePage * effectiveLimit, effectiveTotal);
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-5 py-3 bg-white border-b border-neutral-200/80 rounded-t-xl">
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-5 py-3.5 bg-white border-b border-brand-light rounded-t-2xl">
       {/* Left side: Search input and optional filters */}
       <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
         {onSearchChange ? (
           <div className="relative w-full sm:w-72">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
             <input
               type="search"
               placeholder={searchPlaceholder}
               value={search || ''}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 border border-neutral-300 rounded-lg text-xs font-medium text-neutral-800 placeholder-neutral-400 focus:outline-none focus:border-brand-gold bg-neutral-50/50"
+              className="w-full pl-9 pr-3.5 py-2 border border-brand-light rounded-xl text-xs font-medium text-neutral-800 placeholder-neutral-400 focus:outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/15 bg-brand-bg/60 transition-all"
             />
           </div>
         ) : null}
@@ -48,7 +48,7 @@ export const PaginationTop = ({
           <select
             value={effectiveLimit}
             onChange={(e) => onLimitChange && onLimitChange(Number(e.target.value))}
-            className="border border-neutral-300 rounded-lg px-2.5 py-1 text-xs bg-neutral-50 font-semibold text-neutral-800 focus:outline-none focus:border-brand-gold cursor-pointer shadow-2xs"
+            className="border border-brand-light rounded-xl px-2.5 py-1.5 text-xs bg-brand-bg/60 font-semibold text-neutral-800 focus:outline-none focus:border-brand-gold cursor-pointer"
           >
             {LIMIT_OPTIONS.map((opt) => (
               <option key={opt} value={opt}>

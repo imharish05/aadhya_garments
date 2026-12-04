@@ -45,11 +45,15 @@ const resolveColor = (name = '') => {
 const PRESET_OPTION_NAMES = [
   'Size',
   'Color',
+  'Age',
+  'Pieces',
 ];
 
 const PRESET_VALUES_BY_OPTION = {
   Size: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'FREE SIZE'],
   Color: ['Black', 'White', 'Red', 'Blue', 'Green', 'Gray', 'Navy', 'Pink', 'Gold', 'Brown'],
+  Age: ['0-1 Yrs', '1-2 Yrs', '2-3 Yrs', '3-4 Yrs', '4-5 Yrs', '5-6 Yrs', '7-8 Yrs', '9-10 Yrs'],
+  Pieces: ['1 Pc', '2 Pcs', '3 Pcs', '4 Pcs', '5 Pcs', '6 Pcs', '10 Pcs', '12 Pcs'],
 };
 
 const resolvePresetValues = (optName = '') => {
@@ -2083,7 +2087,7 @@ const ProductsAdminPage = () => {
       }
       setModalOpen(false);
       setEditing(null);
-      dispatch(fetchAdminProducts({ search: search || undefined }));
+      dispatch(fetchAdminProducts({ search: search || undefined, page, limit }));
     } catch (err) {
       const errMsg = typeof err === 'string' ? err : (err?.message || err?.error || 'Failed to save product');
       toast.error(errMsg);
@@ -2097,7 +2101,7 @@ const ProductsAdminPage = () => {
     try {
       await dispatch(deleteProduct(id)).unwrap();
       toast.success('Product deleted successfully');
-      dispatch(fetchAdminProducts({ search: search || undefined }));
+      dispatch(fetchAdminProducts({ search: search || undefined, page, limit }));
     } catch (err) {
       toast.error('Failed to deleted product');
     }
@@ -2203,6 +2207,12 @@ const ProductsAdminPage = () => {
                     {[...Array(tableHeaders.length)].map((_, j) => <td key={j} className="px-4 py-3"><div className="skeleton h-4 w-16" /></td>)}
                   </tr>
                 ))
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={tableHeaders.length} className="px-4 py-12 text-center text-sm text-brand-grey">
+                    No Products found
+                  </td>
+                </tr>
               ) : items.map(product => (
                 <tr key={product.id} className="border-b border-brand-light hover:bg-brand-light/20 transition-colors">
                   <td className="px-4 py-3">

@@ -21,9 +21,9 @@ const POLICIES = [
 ];
 
 const CARD_THEMES = [
-  { card: 'bg-[#BEA266] text-black', icon: 'bg-black text-[#DFC481]', sub: 'text-black/70' },
+  { card: 'bg-[#BEA266] text-black', icon: 'bg-black text-[#DFC481]', sub: 'text-black/90' },
   { card: 'bg-black text-[#FBF7EE]', icon: 'bg-[#BEA266] text-black', sub: 'text-[#FBF7EE]/70' },
-  { card: 'bg-white text-black', icon: 'bg-black text-[#DFC481]', sub: 'text-black/60' },
+  { card: 'bg-white text-black', icon: 'bg-black text-[#DFC481]', sub: 'text-neutral-800' },
 ];
 
 const CARD_COLS = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };

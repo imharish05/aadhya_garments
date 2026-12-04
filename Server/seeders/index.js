@@ -1,10 +1,8 @@
 'use strict';
 const bcrypt = require('bcryptjs');
-const { v4: uuidv4 } = require('uuid');
 const {
   Role, AdminUser, Category, Product, ProductVariant,
-  Banner, Customer, Order, OrderItem,
-  Cart, CartItem, Coupon, Wishlist, MarketingMessage, SiteSetting
+  Banner, Coupon, MarketingMessage, SiteSetting
 } = require('../models');
 
 const isTableEmpty = async (Model) => {
@@ -185,114 +183,6 @@ const seedAll = async () => {
 
     await Product.bulkCreate(products);
     console.log(`✅ Products seeded (${products.length} total)`);
-  }
-
-  // ─── Customers ────────────────────────────────────────────────────────────
-  if (await isTableEmpty(Customer)) {
-    const hash = (pw) => bcrypt.hash(pw, 10);
-    const customers = await Customer.bulkCreate([
-      { name: 'Priya Nair', email: 'priya.nair@gmail.com', password: await hash('Pass@123'), phone: '9876543200', referralCode: 'PRIYA001', whatsappOptIn: true, address: { line1: '14 Palm Beach Road', city: 'Mumbai', state: 'Maharashtra', pincode: '400001' } },
-      { name: 'Aisha Sharma', email: 'aisha.sharma@outlook.com', password: await hash('Pass@123'), phone: '9765432100', referralCode: 'AISHA002', whatsappOptIn: false, address: { line1: '22 Rajpur Road', city: 'Delhi', state: 'Delhi', pincode: '110001' } },
-      { name: 'Kavya Reddy', email: 'kavya.reddy@yahoo.com', password: await hash('Pass@123'), phone: '9654321000', referralCode: 'KAVYA003', whatsappOptIn: true, address: { line1: '5 Jubilee Hills', city: 'Hyderabad', state: 'Telangana', pincode: '500033' } },
-      { name: 'Sunita Patel', email: 'sunita.patel@gmail.com', password: await hash('Pass@123'), phone: '9543210900', referralCode: 'SUNIT004', whatsappOptIn: true, address: { line1: '9 Paldi', city: 'Ahmedabad', state: 'Gujarat', pincode: '380007' } },
-      { name: 'Nisha Menon', email: 'nisha.menon@gmail.com', password: await hash('Pass@123'), phone: '9432109800', referralCode: 'NISHA005', whatsappOptIn: false, address: { line1: '3 Marine Drive', city: 'Kochi', state: 'Kerala', pincode: '682001' } },
-    ]);
-
-    // Create carts for customers
-    await Cart.bulkCreate(customers.map(c => ({ customerId: c.id })));
-    console.log('✅ Customers seeded + carts created');
-  }
-
-  // Cart Items (Empty by default)
-
-  // ─── Orders & Order Items (including Cancelled Orders) ────────────────────
-  if (await isTableEmpty(Order)) {
-    const customers = await Customer.findAll();
-    const products = await Product.findAll();
-    if (customers.length > 0 && products.length > 0) {
-      // 1. Confirmed Order
-      const order1 = await Order.create({
-        orderNumber: `TA${uuidv4().slice(0, 8).toUpperCase()}`,
-        customerId: customers[0].id,
-        status: 'CONFIRMED',
-        paymentStatus: 'PAID',
-        paymentMethod: 'Razorpay Secure Online',
-        subtotal: products[0].price,
-        discountAmount: 0,
-        shippingAmount: 0,
-        taxAmount: Math.round(products[0].price * 0.18),
-        totalAmount: products[0].price,
-        currency: 'INR',
-        shippingAddress: customers[0].address || { line1: '14 Palm Beach Road', city: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
-        statusTimeline: { CONFIRMED: new Date().toISOString() }
-      });
-      await OrderItem.create({
-        orderId: order1.id,
-        productId: products[0].id,
-        productName: products[0].name,
-        productImage: Array.isArray(products[0].images) ? products[0].images[0] : '',
-        quantity: 1,
-        unitPrice: products[0].price,
-        totalPrice: products[0].price
-      });
-
-      // 2. Delivered Order
-      const order2 = await Order.create({
-        orderNumber: `TA${uuidv4().slice(0, 8).toUpperCase()}`,
-        customerId: customers[1].id,
-        status: 'DELIVERED',
-        paymentStatus: 'PAID',
-        paymentMethod: 'Cash on Delivery (COD)',
-        subtotal: products[1] ? products[1].price : products[0].price,
-        discountAmount: 0,
-        shippingAmount: 0,
-        taxAmount: Math.round((products[1] ? products[1].price : products[0].price) * 0.18),
-        totalAmount: products[1] ? products[1].price : products[0].price,
-        currency: 'INR',
-        shippingAddress: customers[1].address || { line1: '22 Rajpur Road', city: 'Delhi', state: 'Delhi', pincode: '110001' },
-        statusTimeline: { CONFIRMED: new Date().toISOString(), DELIVERED: new Date().toISOString() }
-      });
-      const orderItem2 = await OrderItem.create({
-        orderId: order2.id,
-        productId: products[1] ? products[1].id : products[0].id,
-        productName: products[1] ? products[1].name : products[0].name,
-        productImage: Array.isArray(products[1]?.images) ? products[1].images[0] : '',
-        quantity: 1,
-        unitPrice: products[1] ? products[1].price : products[0].price,
-        totalPrice: products[1] ? products[1].price : products[0].price
-      });
-
-      // 3. Processing Order
-      const order3 = await Order.create({
-        orderNumber: `TA${uuidv4().slice(0, 8).toUpperCase()}`,
-        customerId: customers[2].id,
-        status: 'PROCESSING',
-        paymentStatus: 'PAID',
-        paymentMethod: 'Razorpay Secure Online',
-        subtotal: products[2] ? products[2].price : products[0].price,
-        discountAmount: 0,
-        shippingAmount: 0,
-        taxAmount: Math.round((products[2] ? products[2].price : products[0].price) * 0.18),
-        totalAmount: products[2] ? products[2].price : products[0].price,
-        currency: 'INR',
-        shippingAddress: customers[2].address || { line1: '5 Jubilee Hills', city: 'Hyderabad', state: 'Telangana', pincode: '500033' },
-        statusTimeline: {
-          CONFIRMED: new Date(Date.now() - 3600000).toISOString(),
-          PROCESSING: new Date().toISOString()
-        }
-      });
-      await OrderItem.create({
-        orderId: order3.id,
-        productId: products[2] ? products[2].id : products[0].id,
-        productName: products[2] ? products[2].name : products[0].name,
-        productImage: Array.isArray(products[2]?.images) ? products[2].images[0] : '',
-        quantity: 1,
-        unitPrice: products[2] ? products[2].price : products[0].price,
-        totalPrice: products[2] ? products[2].price : products[0].price
-      });
-
-      console.log('✅ Orders (Confirmed, Delivered, Processing) & OrderItems seeded');
-    }
   }
 
   // ─── Marketing Messages ───────────────────────────────────────────────────

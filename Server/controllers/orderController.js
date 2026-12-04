@@ -1180,7 +1180,7 @@ const shipOrderWithCourier = async (req, res) => {
       order
     });
   } catch (err) {
-    console.error('[shipOrderWithCourier] Error:', err.message);
+    console.error('[shipOrderWithCourier] Error:', err.stack || err.message);
     res.status(500).json({ success: false, message: err.message });
   }
 };

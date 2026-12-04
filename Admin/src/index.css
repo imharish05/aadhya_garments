@@ -172,26 +172,34 @@ nav a,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 24px;
+  gap: 0.5rem;
+  padding: 10px 22px;
   background: #C58837;
   color: #fff;
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 14px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   border: none;
   cursor: pointer;
-  transition: all 0.2s;
-  border-radius: 8px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(197, 136, 55, 0.22);
 }
 .btn-primary:hover {
   background: #a8712a;
+  box-shadow: 0 4px 12px rgba(197, 136, 55, 0.3);
+  transform: translateY(-1px);
+}
+.btn-primary:active {
+  transform: translateY(0);
 }
 .btn-outline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 9px 23px;
+  gap: 0.5rem;
+  padding: 9px 21px;
   background: transparent;
   color: #1A1A1A;
   font-family: var(--font-body);
@@ -199,12 +207,20 @@ nav a,
   font-size: 14px;
   border: 1.5px solid #1A1A1A;
   cursor: pointer;
-  transition: all 0.2s;
-  border-radius: 8px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 12px;
 }
 .btn-outline:hover {
   background: #1A1A1A;
   color: #fff;
+}
+
+.admin-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(240, 238, 232, 0.95);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(26, 26, 26, 0.04), 0 4px 16px rgba(26, 26, 26, 0.02);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .skeleton {

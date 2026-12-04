@@ -63,8 +63,7 @@ const getRate = () => {
  * Called once from app.js — ensures the first user request never hits a cold fallback.
  */
 const warmUp = async () => {
-  console.log('[CurrencyRate] Warming up exchange rate cache...');
-  await fetchLiveRate();
+  // Disabled: store operates in INR only
 };
 
 module.exports = { getRate, warmUp, FALLBACK_RATE };

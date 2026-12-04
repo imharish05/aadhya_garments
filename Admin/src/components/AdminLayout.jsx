@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import adminAbstractBg from '../assets/admin-abstract-bg.jpg';
 import { NavLink, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -6,7 +7,8 @@ import {
   LayoutDashboard, Package, Tag, ShoppingBag, Users, Image, Ticket,
   Warehouse, UserCheck, BarChart3, Settings, LogOut, Menu, X,
   Store, CreditCard, Gift, MessageSquare, Globe, Bell, ShoppingCart, Star, Trash2,
-  ChevronDown, ChevronRight, Truck, XCircle, MapPin, Mail, ShieldCheck, RotateCcw
+  ChevronDown, ChevronRight, Truck, XCircle, MapPin, Mail, ShieldCheck, RotateCcw,
+  PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Logo from './Logo';
@@ -170,6 +172,8 @@ const Sidebar = ({
   setSidebarOpen,
   handleLogout,
   navigate,
+  collapsed = false,
+  onToggleCollapse,
 }) => {
   const navRef = useRef(null);
 
@@ -190,18 +194,47 @@ const Sidebar = ({
   };
 
   return (
-    <aside className="flex flex-col h-full bg-white border-r border-brand-light w-60">
+    <aside
+      className={`flex flex-col h-full bg-white/95 backdrop-blur-md border border-brand-light/90 shadow-[0_8px_30px_rgba(26,26,26,0.05)] lg:rounded-3xl transition-all duration-300 ${
+        collapsed ? 'w-[76px]' : 'w-64'
+      }`}
+    >
       {/* Logo */}
-      <div className="px-5 py-5 border-b border-brand-light flex-shrink-0">
-        <Logo size="md" showText={true} />
-        <p className="text-[10px] text-brand-grey mt-1 tracking-widest uppercase">Admin Panel</p>
+      <div className={`py-4 border-b border-brand-light flex items-center flex-shrink-0 ${collapsed ? 'px-3 justify-center' : 'px-5 justify-between'}`}>
+        {collapsed ? (
+          <button
+            onClick={onToggleCollapse}
+            className="p-2 rounded-xl text-brand-grey hover:text-brand-gold hover:bg-brand-light/70 transition-colors"
+            title="Expand sidebar"
+            aria-label="Expand sidebar"
+          >
+            <PanelLeftOpen size={18} />
+          </button>
+        ) : (
+          <>
+            <div>
+              <Logo size="md" showText={true} />
+              <p className="text-[10px] text-brand-grey mt-1 tracking-widest uppercase">Admin Panel</p>
+            </div>
+            {onToggleCollapse && (
+              <button
+                onClick={onToggleCollapse}
+                className="hidden lg:flex p-1.5 rounded-xl text-brand-grey hover:text-brand-gold hover:bg-brand-light/70 transition-colors"
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+              >
+                <PanelLeftClose size={17} />
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       {/* Nav */}
       <nav
         ref={navRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto py-4 px-2"
+        className={`flex-1 overflow-y-auto py-4 ${collapsed ? 'px-2' : 'px-3'}`}
         aria-label="Admin navigation"
       >
       {NAV_SECTIONS.map((section, si) => {
@@ -209,45 +242,50 @@ const Sidebar = ({
         if (visibleItems.length === 0) return null;
 
         return (
-          <div key={si}>
-            {section.heading && (
-              <p className="px-3 py-2 text-[10px] font-bold text-brand-grey uppercase tracking-[0.15em]">
+          <div key={si} className={si > 0 ? 'mt-3' : ''}>
+            {section.heading && !collapsed && (
+              <p className="px-3 py-1.5 text-[10px] font-bold text-brand-grey/80 uppercase tracking-[0.15em]">
                 {section.heading}
               </p>
             )}
             {visibleItems.map((item) => {
               if (item.isAccordion) {
               return (
-                <div key={item.label} className="mb-0.5">
+                <div key={item.label} className="mb-1">
                   {/* Orders Parent Toggle */}
                   <button
                     onClick={() => {
+                      if (collapsed) {
+                        navigate('/orders');
+                        return;
+                      }
                       setOrdersOpen(prev => !prev);
                       if (!isOrdersSectionActive) {
                         navigate('/orders');
                       }
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all border-l-2 ${
+                    title={collapsed ? item.label : undefined}
+                    className={`w-full flex items-center ${collapsed ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-2xl text-sm font-medium transition-all duration-200 ${
                       isOrdersSectionActive
-                        ? 'bg-amber-50/70 text-brand-gold border-brand-gold font-semibold'
-                        : 'border-transparent text-brand-grey hover:bg-brand-light hover:text-brand-text'
+                        ? 'bg-gradient-to-r from-brand-gold to-[#d89b48] text-white font-semibold shadow-md shadow-brand-gold/25'
+                        : 'text-brand-grey hover:bg-brand-light/70 hover:text-brand-text'
                     }`}
                     id="nav-orders-toggle"
                   >
                     <div className="flex items-center gap-3">
-                      <item.icon size={17} strokeWidth={1.5} />
-                      <span>{item.label}</span>
+                      <item.icon size={18} strokeWidth={1.7} />
+                      {!collapsed && <span>{item.label}</span>}
                     </div>
-                    {ordersOpen ? (
-                      <ChevronDown size={15} className="text-neutral-400" />
+                    {!collapsed && (ordersOpen ? (
+                      <ChevronDown size={15} className={isOrdersSectionActive ? 'text-white/90' : 'text-neutral-400'} />
                     ) : (
-                      <ChevronRight size={15} className="text-neutral-400" />
-                    )}
+                      <ChevronRight size={15} className={isOrdersSectionActive ? 'text-white/90' : 'text-neutral-400'} />
+                    ))}
                   </button>
 
                   {/* Orders Sub-Items Collapsible List */}
                   <AnimatePresence initial={false}>
-                    {ordersOpen && (
+                    {ordersOpen && !collapsed && (
                       <motion.div
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
@@ -295,18 +333,19 @@ const Sidebar = ({
               <NavLink
                 key={to}
                 to={to}
+                title={collapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium mb-0.5 transition-all border-l-2 ${
+                  `flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-3.5'} py-2.5 rounded-2xl text-sm font-medium mb-1 transition-all duration-200 ${
                     isActive
-                      ? 'bg-amber-50 text-brand-gold border-brand-gold'
-                      : 'border-transparent text-brand-grey hover:bg-brand-light hover:text-brand-text'
+                      ? 'bg-gradient-to-r from-brand-gold to-[#d89b48] text-white font-semibold shadow-md shadow-brand-gold/25'
+                      : 'text-brand-grey hover:bg-brand-light/70 hover:text-brand-text'
                   }`
                 }
                 id={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                 onClick={() => setSidebarOpen(false)}
               >
-                <Icon size={17} strokeWidth={1.5} />
-                {label}
+                <Icon size={18} strokeWidth={1.7} className="flex-shrink-0" />
+                {!collapsed && <span className="truncate">{label}</span>}
               </NavLink>
             );
           })}
@@ -316,25 +355,43 @@ const Sidebar = ({
     </nav>
 
     {/* Bottom user section */}
-    <div className="px-4 py-4 border-t border-brand-light">
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-8 h-8 rounded-full bg-brand-gold flex items-center justify-center flex-shrink-0">
-          <span className="text-white text-xs font-bold">{admin?.name?.[0] || 'A'}</span>
+    <div className={`border-t border-brand-light ${collapsed ? 'p-2.5' : 'p-3.5'}`}>
+      {collapsed ? (
+        <div className="flex flex-col items-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-brand-gold flex items-center justify-center shadow-sm" title={admin?.name || 'Admin'}>
+            <span className="text-white text-xs font-bold">{admin?.name?.[0] || 'A'}</span>
+          </div>
+          <button
+            onClick={handleLogout}
+            title="Sign Out"
+            className="p-2 rounded-xl text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+            id="admin-logout-btn"
+          >
+            <LogOut size={15} />
+          </button>
         </div>
-        <div className="min-w-0">
-          <p className="text-xs font-medium truncate">{admin?.name || 'Admin'}</p>
-          <p className="text-[10px] text-brand-grey truncate">
-            {admin?.name?.toLowerCase().includes('super admin') ? 'Super Admin' : (admin?.role || 'superadmin')}
-          </p>
+      ) : (
+        <div className="rounded-xl bg-brand-bg border border-brand-light p-2.5">
+          <div className="flex items-center gap-2.5 mb-2">
+            <div className="w-8 h-8 rounded-xl bg-brand-gold flex items-center justify-center flex-shrink-0 shadow-sm">
+              <span className="text-white text-xs font-bold">{admin?.name?.[0] || 'A'}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-brand-text truncate">{admin?.name || 'Admin'}</p>
+              <p className="text-[10px] text-brand-grey truncate uppercase tracking-wider">
+                {admin?.name?.toLowerCase().includes('super admin') ? 'Super Admin' : (admin?.role || 'superadmin')}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 text-xs font-medium text-red-500 hover:text-red-600 hover:bg-red-50/80 rounded-lg transition-colors py-1.5 focus-visible:outline-brand-gold"
+            id="admin-logout-btn"
+          >
+            <LogOut size={13} /> Sign Out
+          </button>
         </div>
-      </div>
-      <button
-        onClick={handleLogout}
-        className="w-full flex items-center gap-2 text-xs text-red-400 hover:text-red-600 transition-colors py-1.5 focus-visible:outline-brand-gold"
-        id="admin-logout-btn"
-      >
-        <LogOut size={14} /> Sign Out
-      </button>
+      )}
     </div>
   </aside>
 );
@@ -348,6 +405,20 @@ const AdminLayout = ({ children, title = '' }) => {
   const { admin } = useSelector(s => s.auth);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('admin_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed(prev => {
+      const next = !prev;
+      try { localStorage.setItem('admin_sidebar_collapsed', String(next)); } catch {}
+      return next;
+    });
+  };
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [dismissedIds, setDismissedIds] = useState(() => {
@@ -592,13 +663,18 @@ const AdminLayout = ({ children, title = '' }) => {
     setSidebarOpen,
     handleLogout,
     navigate,
+    collapsed: sidebarCollapsed,
+    onToggleCollapse: toggleSidebarCollapse,
   };
 
 
   return (
-    <div className="flex h-screen bg-brand-bg overflow-hidden">
-      {/* Desktop sidebar */}
-      <div className="hidden lg:flex flex-col flex-shrink-0">
+    <div
+      className="relative flex h-screen bg-brand-bg bg-cover bg-center bg-no-repeat overflow-hidden"
+      style={{ backgroundImage: `url(${adminAbstractBg})` }}
+    >
+      {/* Desktop floating sidebar */}
+      <div className="hidden lg:flex flex-col flex-shrink-0 p-3 pr-0">
         <Sidebar {...sidebarProps} />
       </div>
 
@@ -626,21 +702,30 @@ const AdminLayout = ({ children, title = '' }) => {
 
       {/* Main content area */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Glass surface: Admin top navbar */}
-        <header className="glass-nav flex-shrink-0 flex items-center justify-between px-4 md:px-6 h-14 z-30">
+        {/* Floating glass top navbar */}
+        <header className="mx-3 sm:mx-4 md:mx-6 mt-3 px-4 md:px-5 h-16 flex-shrink-0 flex items-center justify-between rounded-2xl bg-white/90 backdrop-blur-md border border-brand-light/90 shadow-[0_4px_20px_rgba(26,26,26,0.04)] z-30">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="lg:hidden p-1.5 hover:text-brand-gold transition-colors focus-visible:outline-brand-gold"
+              className="lg:hidden p-2 rounded-xl hover:bg-brand-light/70 hover:text-brand-gold transition-colors focus-visible:outline-brand-gold"
               aria-label="Toggle sidebar"
               id="admin-mobile-menu"
             >
-              <Menu size={20} strokeWidth={1.5} />
+              <Menu size={20} strokeWidth={1.6} />
             </button>
-            <h1 className="font-playfair text-lg font-semibold text-brand-text">{title}</h1>
+            <div className="flex items-center gap-2 text-xs text-brand-grey">
+              <span className="hidden sm:inline font-medium text-brand-grey/80">Admin</span>
+              <ChevronRight size={13} className="hidden sm:inline text-brand-grey/50" />
+              <h1 className="font-playfair text-lg sm:text-xl font-bold text-brand-text tracking-tight leading-none">{title}</h1>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <a href={import.meta.env.VITE_CLIENT_URL || '/'} target="_blank" rel="noopener noreferrer" className="text-xs text-brand-grey hover:text-brand-gold transition-colors focus-visible:outline-brand-gold">
+          <div className="flex items-center gap-2.5">
+            <a
+              href={import.meta.env.VITE_CLIENT_URL || '/'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-brand-grey bg-white/80 border border-brand-light hover:border-brand-gold/40 hover:text-brand-gold transition-all focus-visible:outline-brand-gold"
+            >
               View Store ↗
             </a>
 
@@ -652,7 +737,7 @@ const AdminLayout = ({ children, title = '' }) => {
                   setNotificationsOpen(next);
                   if (next) loadNotifications();
                 }}
-                className="p-1.5 text-brand-grey hover:text-brand-gold transition-colors focus-visible:outline-brand-gold relative flex items-center justify-center"
+                className="p-2 rounded-xl text-brand-grey bg-white/80 border border-brand-light hover:border-brand-gold/40 hover:text-brand-gold transition-all focus-visible:outline-brand-gold relative flex items-center justify-center"
                 aria-label="Notifications"
                 id="admin-notifications-bell"
               >
@@ -761,9 +846,10 @@ const AdminLayout = ({ children, title = '' }) => {
         {/* Page content — scrollable */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            key={location.pathname}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           >
             {children}
           </motion.div>

@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Phone, MapPin, Send, ArrowRight } from 'lucide-react';
+import { SCROLL_DURATION, SCROLL_EASE, SCROLL_VIEWPORT, SCROLL_Y_OFFSET } from '../components/animations/motionConfig';
+import { Mail, Phone, MapPin, Send, ArrowRight, Instagram, Facebook, Youtube, Twitter, MessageCircle, Globe } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../services/api';
+import { getImageUrl } from '../utils/imageUrl';
 import Footer from '../components/Footer';
 import Breadcrumb from '../components/Breadcrumb';
 import { FadeUp, StaggeredText } from '../components/animations';
@@ -118,6 +120,30 @@ const ContactPage = () => {
     }
   };
 
+  const [socialMedia, setSocialMedia] = useState({});
+
+  useEffect(() => {
+    api.get('/site-settings/about')
+      .then((res) => {
+        if (res.data?.success && res.data?.data?.socialMedia) {
+          setSocialMedia(res.data.data.socialMedia);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const SocialIconMap = { whatsapp: MessageCircle, instagram: Instagram, facebook: Facebook, youtube: Youtube, twitter: Twitter };
+  const socialItems = Array.isArray(socialMedia?.links)
+    ? socialMedia.links.filter((link) => link.isActive !== false && link.url)
+    : [
+        { platform: 'whatsapp', label: 'WhatsApp', url: socialMedia?.whatsapp },
+        { platform: 'instagram', label: 'Instagram', url: socialMedia?.instagram },
+        { platform: 'facebook', label: 'Facebook', url: socialMedia?.facebook },
+        { platform: 'youtube', label: 'YouTube', url: socialMedia?.youtube },
+        { platform: 'twitter', label: 'Twitter', url: socialMedia?.twitter },
+        ...(Array.isArray(socialMedia?.custom) ? socialMedia.custom.map((link) => ({ ...link, label: link.label || link.name })) : []),
+      ].filter((link) => link.url);
+
   return (
     <main id="main-content" className="min-h-screen overflow-x-hidden bg-[#FBF7EE] font-inter text-black">
       {/* ── 1. Header — same layout as the Products page ───────── */}
@@ -165,7 +191,7 @@ const ContactPage = () => {
               {CONTACT.cards.map((c, i) => {
                 const t = THEMES[c.theme];
                 const Icon = c.icon;
-                return (
+  return (
                   <li key={c.title} className="flex-1">
                     <FadeUp delay={0.1 + i * 0.1} className="h-full">
                       <div
@@ -279,13 +305,48 @@ const ContactPage = () => {
         </div>
       </section>
 
+      {/* ── Social Media Links ────────────────────────────────── */}
+      {socialItems.length > 0 && (
+        <section className="mx-auto max-w-site px-6 md:px-12 pb-12" aria-label="Social Media">
+          <div className="rounded-2xl border border-[#BEA266]/30 bg-[#FBF7EE]/60 px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#7A5F28]">Connect With Us</p>
+              <h3 className="font-playfair text-xl font-medium text-black mt-1">Follow Twin A Apparels</h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {socialItems.map((item, idx) => {
+                const Icon = SocialIconMap[item.platform] || Globe;
+                const label = item.label || item.name || item.platform || 'Social media';
+                return (
+                <a
+                  key={item.id || `${item.platform}-${idx}`}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={label}
+                  className="inline-flex min-h-12 items-center gap-3 rounded-full border border-black/15 bg-white px-5 py-2.5 text-xs font-semibold text-black hover:border-[#BEA266] hover:bg-[#BEA266] hover:text-white transition-all duration-200"
+                >
+                  {item.logoUrl ? (
+                    <img src={getImageUrl(item.logoUrl)} alt="" className="h-7 w-7 shrink-0 object-contain" />
+                  ) : (
+                    <Icon size={15} />
+                  )}
+                  <span>{label}</span>
+                </a>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── 3. Map ──────────────────────────────────────────────── */}
       <section className="mx-auto max-w-site px-6 md:px-12 pb-16 md:pb-24" aria-label="Map">
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: SCROLL_Y_OFFSET }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.6 }}
+          viewport={SCROLL_VIEWPORT}
+          transition={{ duration: SCROLL_DURATION, ease: SCROLL_EASE }}
           className="h-[300px] w-full overflow-hidden rounded-[1.75rem] md:h-[440px] md:rounded-[2.5rem] border border-black/10 grayscale transition-all duration-700 hover:grayscale-0"
         >
           <iframe

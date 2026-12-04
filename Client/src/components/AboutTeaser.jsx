@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
+import { SCROLL_VIEWPORT } from './animations/motionConfig';
 import { ChevronRight, ArrowRight } from 'lucide-react';
 import { getImageUrl } from '../utils/imageUrl';
 import OurStoryImg from '../assets/our story.png';
@@ -12,7 +13,7 @@ import OurStoryImg from '../assets/our story.png';
 function AnimatedCounter({ end = 15, prefix = '+', duration = 3.2, delay = 550 }) {
   const [count, setCount] = useState(0);
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, amount: 0.3 });
+  const inView = useInView(ref, SCROLL_VIEWPORT);
   const reduce = useReducedMotion();
 
   useEffect(() => {
@@ -66,7 +67,7 @@ function AnimatedCounter({ end = 15, prefix = '+', duration = 3.2, delay = 550 }
  */
 function ProgressBar({ label, percentage, delay = 0, duration = 2.4 }) {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, amount: 0.3 });
+  const inView = useInView(ref, SCROLL_VIEWPORT);
   const reduce = useReducedMotion();
   const [displayPercent, setDisplayPercent] = useState(0);
 

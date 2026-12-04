@@ -1,24 +1,32 @@
 import { useRef } from 'react';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
+import {
+  SCROLL_DURATION,
+  SCROLL_EASE,
+  SCROLL_VIEWPORT,
+  SCROLL_Y_OFFSET,
+} from './motionConfig';
 
 /**
- * ImageReveal — Masked editorial image entrance with restrained scale and opacity.
+ * ImageReveal — Uniform masked image entrance with subtle upward fade.
  */
 export const ImageReveal = ({
   children,
   className = '',
   imageClassName = '',
   delay = 0,
-  duration = 0.8,
+  duration = SCROLL_DURATION,
   trigger,
-  viewportThreshold = 0.15,
-  once = true,
+  viewportThreshold = SCROLL_VIEWPORT.amount,
+  once = SCROLL_VIEWPORT.once,
+  margin = SCROLL_VIEWPORT.margin,
   ...props
 }) => {
   const containerRef = useRef(null);
   const inView = useInView(containerRef, {
     once,
     amount: viewportThreshold,
+    margin,
   });
   const prefersReducedMotion = useReducedMotion();
 
@@ -40,16 +48,16 @@ export const ImageReveal = ({
     >
       <motion.div
         className={`w-full h-full ${imageClassName}`}
-        initial={{ opacity: 0, scale: 1.04, y: 15 }}
+        initial={{ opacity: 0, scale: 1.03, y: SCROLL_Y_OFFSET }}
         animate={
           isVisible
             ? { opacity: 1, scale: 1, y: 0 }
-            : { opacity: 0, scale: 1.04, y: 15 }
+            : { opacity: 0, scale: 1.03, y: SCROLL_Y_OFFSET }
         }
         transition={{
           duration,
-          delay,
-          ease: [0.16, 1, 0.3, 1],
+          delay: isVisible ? delay : 0,
+          ease: SCROLL_EASE,
         }}
       >
         {children}

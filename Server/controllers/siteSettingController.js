@@ -24,6 +24,7 @@ const defaultAboutSettings = {
     title: 'Superior fabrics, chosen with care',
     text: 'We use superior fabrics to ensure durability, comfort, and the latest trends for our customers.',
     list: ['2-way Lycra', 'NS Fabric', 'Loopknit', 'Pure Cotton', 'Muslin'],
+    images: {},
   },
   mission:
     'To deliver exceptional clothing that combines **modern fashion** with **unmatched comfort**, while maintaining the **highest standards** of quality and affordability.',
@@ -51,6 +52,23 @@ const defaultAboutSettings = {
     phone: '+91 98765 43210',
     email: 'info@twinaapparels.com',
     mapsUrl: 'https://www.google.com/maps/search/?api=1&query=6%2F154%2C+2nd+Street%2C+Radhithya+Avenue%2C+Checkpost%2C+Kinathukadavu+-+Pollachi+Main+Road%2C+Coimbatore+-+642109',
+  },
+  socialMedia: {
+    whatsapp: 'https://wa.me/919080706278',
+    instagram: '',
+    facebook: '',
+    youtube: '',
+    twitter: '',
+    links: [
+      {
+        id: 'default-whatsapp',
+        platform: 'whatsapp',
+        label: 'WhatsApp',
+        url: 'https://wa.me/919080706278',
+        logoUrl: '',
+        isActive: true,
+      },
+    ],
   },
 };
 
@@ -176,6 +194,9 @@ const validateAboutSettings = (input) => {
       title: fabricsTitle,
       text: fabricsText,
       list: fabricList,
+      images: (input.fabrics?.images && typeof input.fabrics.images === 'object' && !Array.isArray(input.fabrics.images))
+        ? input.fabrics.images
+        : {},
     },
     mission,
     missionTitle,
@@ -195,6 +216,34 @@ const validateAboutSettings = (input) => {
       phone,
       email,
       mapsUrl,
+    },
+    socialMedia: {
+      whatsapp: String(input.socialMedia?.whatsapp || '').trim(),
+      instagram: String(input.socialMedia?.instagram || '').trim(),
+      facebook: String(input.socialMedia?.facebook || '').trim(),
+      youtube: String(input.socialMedia?.youtube || '').trim(),
+      twitter: String(input.socialMedia?.twitter || '').trim(),
+      custom: Array.isArray(input.socialMedia?.custom)
+        ? input.socialMedia.custom
+            .map((c) => ({
+              name: String(c?.name || '').trim(),
+              url: String(c?.url || '').trim(),
+              logoUrl: String(c?.logoUrl || '').trim(),
+            }))
+            .filter((c) => c.name && c.url)
+        : [],
+      links: Array.isArray(input.socialMedia?.links)
+        ? input.socialMedia.links
+            .map((l) => ({
+              id: String(l?.id || Date.now()),
+              platform: String(l?.platform || 'custom').trim().toLowerCase(),
+              label: String(l?.label || '').trim(),
+              url: String(l?.url || '').trim(),
+              logoUrl: String(l?.logoUrl || '').trim(),
+              isActive: l?.isActive !== false,
+            }))
+            .filter((l) => l.url)
+        : [],
     },
   };
 
@@ -245,6 +294,7 @@ const getSetting = async (req, res) => {
         missionImages: { ...defaultAboutSettings.missionImages, ...(parsed.missionImages || {}) },
         contact: { ...defaultAboutSettings.contact, ...(parsed.contact || {}) },
         office: { ...defaultAboutSettings.office, ...(parsed.office || {}) },
+        socialMedia: { ...defaultAboutSettings.socialMedia, ...(parsed.socialMedia || {}) },
       };
       return res.json({ success: true, key, data: merged });
     }
@@ -302,6 +352,18 @@ const updateSetting = async (req, res) => {
           if (!toSave.missionImages) toSave.missionImages = {};
           toSave.missionImages.accent = `/uploads/settings/${accentFile.filename}`;
         }
+        req.files.forEach((f) => {
+          if (f.fieldname.startsWith('fabricImage_')) {
+            const fabricName = f.fieldname.slice('fabricImage_'.length);
+            if (!toSave.fabrics.images) toSave.fabrics.images = {};
+            toSave.fabrics.images[fabricName] = `/uploads/settings/${f.filename}`;
+          } else if (f.fieldname.startsWith('socialLinkLogo_')) {
+            const idx = Number(f.fieldname.slice('socialLinkLogo_'.length));
+            if (Array.isArray(toSave.socialMedia?.links) && toSave.socialMedia.links[idx]) {
+              toSave.socialMedia.links[idx].logoUrl = `/uploads/settings/${f.filename}`;
+            }
+          }
+        });
       } else if (req.file) {
         // Fallback for single file upload
         toSave.who.imageUrl = `/uploads/settings/${req.file.filename}`;

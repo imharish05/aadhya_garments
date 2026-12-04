@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
+import { SCROLL_DURATION, SCROLL_EASE, SCROLL_VIEWPORT } from './animations/motionConfig';
 import { EyebrowReveal, SplitTextReveal } from './animations';
 
 /**
@@ -52,8 +53,8 @@ export const SectionHeading = ({
               style={{ transformOrigin: 'right' }}
               initial={reduce ? { opacity: 0 } : { scaleX: 0 }}
               whileInView={reduce ? { opacity: 1 } : { scaleX: 1 }}
-              viewport={{ once: true, amount: 0.6 }}
-              transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: SCROLL_DURATION, ease: SCROLL_EASE }}
             />
             <div className="flex shrink-0 items-center gap-1.5 px-0.5" aria-hidden="true">
               <span className="h-1 w-1 rounded-full bg-[#BEA266]" />
@@ -66,8 +67,8 @@ export const SectionHeading = ({
               style={{ transformOrigin: 'left' }}
               initial={reduce ? { opacity: 0 } : { scaleX: 0 }}
               whileInView={reduce ? { opacity: 1 } : { scaleX: 1 }}
-              viewport={{ once: true, amount: 0.6 }}
-              transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: SCROLL_DURATION, ease: SCROLL_EASE }}
             />
           </>
         ) : (
@@ -82,8 +83,8 @@ export const SectionHeading = ({
               style={{ transformOrigin: 'left' }}
               initial={reduce ? { opacity: 0 } : { scaleX: 0 }}
               whileInView={reduce ? { opacity: 1 } : { scaleX: 1 }}
-              viewport={{ once: true, amount: 0.6 }}
-              transition={{ duration: 0.85, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: SCROLL_DURATION, delay: 0.1, ease: SCROLL_EASE }}
             />
           </>
         )}

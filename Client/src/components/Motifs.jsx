@@ -1,5 +1,6 @@
 ﻿import { useId } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { SCROLL_DURATION, SCROLL_EASE, SCROLL_VIEWPORT } from './animations/motionConfig';
 
 /**
  * Motifs — abstract decorative art inspired by saree borders and temple arches.
@@ -63,8 +64,8 @@ export const ArrivalsBackdrop = ({ className = '' }) => {
     : {
         initial: { opacity: 0 },
         whileInView: { opacity: 1 },
-        viewport: { once: true, amount: 0.1 },
-        transition: { duration: 1.4, ease: 'easeOut' },
+        viewport: SCROLL_VIEWPORT,
+        transition: { duration: SCROLL_DURATION, ease: SCROLL_EASE },
       };
   return (
     <motion.svg

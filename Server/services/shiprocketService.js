@@ -191,6 +191,25 @@ const createShiprocketOrder = async (order) => {
 
   const isCod = String(order.paymentMethod || '').toUpperCase().includes('COD');
 
+  let totalWeight = 0;
+  let maxLength = 0;
+  let maxBreadth = 0;
+  let totalHeight = 0;
+
+  items.forEach((it) => {
+    const qty = Number(it.quantity) || 1;
+    const p = it.product || {};
+    const w = Number(it.weight || p.weight || 0.5);
+    const l = Number(it.length || p.length || 10);
+    const b = Number(it.breadth || it.width || p.breadth || p.width || 10);
+    const h = Number(it.height || p.height || 5);
+
+    totalWeight += w * qty;
+    if (l > maxLength) maxLength = l;
+    if (b > maxBreadth) maxBreadth = b;
+    totalHeight += h * qty;
+  });
+
   const payload = {
     order_id: String(order.orderNumber || order.id),
     order_date: formattedDate,
@@ -213,10 +232,10 @@ const createShiprocketOrder = async (order) => {
     transaction_charges: 0,
     total_discount: Number(order.discountAmount || order.couponDiscount) || 0,
     sub_total: Number(order.subtotal ?? (Number(order.totalAmount || 0) - Number(order.shippingAmount || 0))) || 100,
-    length: 10,
-    breadth: 10,
-    height: 5,
-    weight: 0.5
+    length: maxLength > 0 ? maxLength : 10,
+    breadth: maxBreadth > 0 ? maxBreadth : 10,
+    height: totalHeight > 0 ? totalHeight : 5,
+    weight: totalWeight > 0 ? Number(totalWeight.toFixed(2)) : 0.5
   };
 
   const res = await apiCall('https://apiv2.shiprocket.in/v1/external/orders/create/adhoc', 'POST', payload);
@@ -238,9 +257,18 @@ const assignAwbAndCourier = async ({ shipmentId, courierId }) => {
 
   const res = await apiCall('https://apiv2.shiprocket.in/v1/external/courier/assign/awb', 'POST', payload);
   const data = res?.response?.data;
+  const awbCode = data?.awb_code || res?.awb_code;
+  if (!awbCode) {
+    const srMsg =
+      data?.awb_assign_error ||
+      res?.message ||
+      res?.response?.message ||
+      'Failed to assign AWB from Shiprocket (check wallet balance or courier availability)';
+    throw new Error(srMsg);
+  }
   return {
     success: true,
-    awbCode: data?.awb_code || res?.awb_code,
+    awbCode,
     courierCompanyId: data?.courier_company_id || courierId,
     courierName: data?.courier_name,
     shipmentId: data?.shipment_id || shipmentId,
@@ -299,10 +327,14 @@ const cancelShipmentByAwb = async (awbCode) => {
 };
 
 const pushOrder = async (orderId) => {
-  const { Order, OrderItem, Customer } = require('../models');
+  const { Order, OrderItem, Customer, Product } = require('../models');
   const order = await Order.findByPk(orderId, {
     include: [
-      { model: OrderItem, as: 'items' },
+      {
+        model: OrderItem,
+        as: 'items',
+        include: [{ model: Product, as: 'product' }]
+      },
       { model: Customer, as: 'customer', attributes: ['id', 'name', 'email', 'phone'] }
     ]
   });

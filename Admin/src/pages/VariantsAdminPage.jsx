@@ -916,7 +916,7 @@ const VariantsAdminPage = () => {
           }
         },
       };
-      if (editing) {
+      if (editing?.id) {
         await api.put(`/variants/update/${editing.id}`, formData, config);
         toast.success('Variant updated successfully');
       } else {
@@ -1213,7 +1213,14 @@ const VariantsAdminPage = () => {
               const isLastVariant = totalProdVariants <= 1;
 
               return (
-                <div key={group.productId} className="bg-white">
+                <div
+                  key={group.productId}
+                  className={`transition-all duration-200 ${
+                    isExpanded
+                      ? 'my-2 rounded-xl border border-[#BEA266]/50 bg-white shadow-[0_6px_20px_rgba(190,162,102,0.12)] overflow-hidden'
+                      : 'bg-white'
+                  }`}
+                >
                   {/* Product Summary Row */}
                   <div
                     role="button"
@@ -1227,12 +1234,16 @@ const VariantsAdminPage = () => {
                     }}
                     aria-expanded={isExpanded}
                     className={`flex items-center justify-between gap-4 px-4 py-3.5 cursor-pointer transition-colors select-none ${
-                      isExpanded ? 'bg-brand-light/30' : 'hover:bg-brand-light/20'
+                      isExpanded
+                  ? 'bg-[#FBF7EE] border-l-[3px] border-l-[#BEA266]'
+                  : 'hover:bg-neutral-50/80 border-l-[3px] border-l-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="text-brand-grey shrink-0 transition-transform">
-                        {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full transition-colors ${isExpanded ? 'bg-[#BEA266]/20 text-[#7A5F28] ring-1 ring-[#BEA266]/40' : 'text-brand-grey'}`}>
+                {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              </span>
                       </span>
                       <img
                         src={getImageUrl(group.productImage) || 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=80'}
@@ -1333,10 +1344,10 @@ const VariantsAdminPage = () => {
                                 </td>
                                 <td className="px-4 py-3 text-neutral-800 font-medium text-xs">
                                   <div className="flex items-center gap-2">
-                                    {variant.colorHex && (
+                                    {(variant.colorHex || variant.attributes?.Color || variant.attributes?.color) && (
                                       <span
                                         className="w-3 h-3 rounded-full border border-black/15 shrink-0"
-                                        style={{ background: variant.colorHex }}
+                                        style={{ background: variant.colorHex || resolveColor(variant.attributes?.Color || variant.attributes?.color) }}
                                       />
                                     )}
                                     <span>{attributesStr || <span className="italic text-neutral-400">Default Variant</span>}</span>

@@ -6,7 +6,7 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductCard from './ProductCard';
 import { ArrivalsBackdrop } from './Motifs';
 import SectionHeading from './SectionHeading';
-import { ButtonReveal, StaggeredText } from './animations';
+import { ButtonReveal, FadeUp, StaggeredText } from './animations';
 import { NewArrivalsSkeleton } from './skeletons';
 
 const arrowBtn = (enabled) =>
@@ -81,11 +81,9 @@ export const NewArrivalsSection = () => {
           <div className="lg:col-span-3 flex flex-col items-start min-w-0">
             <SectionHeading eyebrow="NEW SEASON" title="NEW ARRIVALS" align="left" className="mb-5" />
 
-            <motion.p
-              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.55, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            <FadeUp
+              as="p"
+              delay={0.1}
               className="font-montserrat text-neutral-600 text-sm sm:text-[15px] leading-relaxed max-w-xs mb-6"
             >
               <StaggeredText
@@ -96,7 +94,7 @@ export const NewArrivalsSection = () => {
                 duration={0.4}
                 startDelay={0.25}
               />
-            </motion.p>
+            </FadeUp>
 
             <ButtonReveal delay={0.3}>
               <Link
@@ -113,13 +111,7 @@ export const NewArrivalsSection = () => {
           </div>
 
           {/* ── RIGHT: ProductCard row ── */}
-          <motion.div
-            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-9 min-w-0 relative"
-          >
+          <FadeUp delay={0.15} className="lg:col-span-9 min-w-0 relative">
             {canScrollLeft && (
               <button
                 type="button"
@@ -155,7 +147,7 @@ export const NewArrivalsSection = () => {
                 <ChevronRight size={18} />
               </button>
             )}
-          </motion.div>
+          </FadeUp>
 
         </div>
       </div>

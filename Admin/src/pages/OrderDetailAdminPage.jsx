@@ -5,7 +5,7 @@ import {
   ArrowLeft, MapPin, CreditCard, Package, Phone, Mail, Copy, Printer,
   RefreshCw, Check, AlertTriangle, Truck, ExternalLink, CheckCircle2,
   ChevronRight, Edit3, Download, Clock, ShieldCheck, Box, X, HelpCircle,
-  Calendar, Info, Send
+  Calendar, Info, Send, PackageCheck
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import currencyJs from 'currency.js';
@@ -858,10 +858,66 @@ const OrderDetailAdminPage = () => {
                     className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-md font-semibold text-xs flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-50"
                   >
                     {pushingToSr ? <RefreshCw size={13} className="animate-spin" /> : <Send size={13} />}
-                    <span>Push to Shiprocket</span>
+                    <span>{pushingToSr ? 'Syncing...' : 'Retry / Push to Shiprocket'}</span>
                   </button>
                 </div>
               )}
+
+                  {order.shiprocketOrderId && (
+                    <div className="mt-3 p-4 bg-white border border-neutral-200 rounded-xl space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Truck size={15} className="text-emerald-700" />
+                          <span className="text-sm font-bold text-neutral-900">Shiprocket</span>
+                        </div>
+                        <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                          Synced
+                        </span>
+                      </div>
+
+                      <div className="p-3 bg-neutral-50 border border-neutral-200/80 rounded-lg space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-neutral-500">Dashboard Order #</span>
+                          <span className="font-bold text-emerald-800">{order.orderNumber || order.id}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-neutral-500">Shiprocket System ID</span>
+                          <span className="font-medium text-neutral-800">#{order.shiprocketOrderId}</span>
+                        </div>
+                        {order.shiprocketShipmentId && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-neutral-500">Shipment ID</span>
+                            <span className="font-medium text-neutral-800">#{order.shiprocketShipmentId}</span>
+                          </div>
+                        )}
+                        <p className="text-[11px] text-neutral-400 pt-1.5 border-t border-neutral-200/60">
+                          Tip: In Shiprocket dashboard, this order is listed as <span className="font-semibold text-neutral-600">{order.orderNumber || order.id}</span>.
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        {!order.awbCode && (
+                          <button
+                            type="button"
+                            onClick={() => setShipModalOpen(true)}
+                            className="w-full py-2.5 px-4 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                          >
+                            <PackageCheck size={14} />
+                            <span>Assign Courier & AWB</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={trackingLoading || pushingToSr}
+                          onClick={order.awbCode ? handleTrackLive : handlePushToShiprocket}
+                          className="w-full py-2.5 px-4 bg-white hover:bg-neutral-50 text-neutral-800 border border-neutral-200 rounded-lg font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw size={13} className={(trackingLoading || pushingToSr) ? 'animate-spin' : ''} />
+                          <span>{trackingLoading || pushingToSr ? 'Syncing...' : 'Track & Sync Status'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
               {/* SECTION B: Courier Partner for Shipment (Customer Selection / Lowest Price) */}
               {!order.awbCode && (

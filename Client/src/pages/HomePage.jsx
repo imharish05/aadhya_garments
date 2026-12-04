@@ -2,7 +2,8 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { motion, useInView, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { SCROLL_DURATION, SCROLL_EASE, SCROLL_VIEWPORT, SCROLL_Y_OFFSET } from '../components/animations/motionConfig';
 import { ChevronLeft, ChevronRight, Play, Star, ArrowRight, Clock, Sparkles, Volume2, Compass, Eye, Plus, X } from 'lucide-react';
 import { fetchProducts, fetchNewArrivals, fetchBestSellers } from '../redux/slices/productsSlice';
 import { fetchCategories } from '../redux/slices/categoriesSlice';
@@ -75,21 +76,11 @@ const useCountdown = (targetDate) => {
 };
 
 /* ── Scroll-reveal wrapper (triggers on scroll into visible viewport) ───── */
-const ScrollReveal = ({ children, delay = 0, className = '' }) => {
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: '0px 0px -40px 0px', amount: 0.1 });
-  return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 28 }}
-      animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
-      transition={{ duration: 0.55, delay: inView ? delay : 0, ease: [0.16, 1, 0.3, 1] }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-};
+const ScrollReveal = ({ children, delay = 0, className = '' }) => (
+  <FadeUp delay={delay} className={className}>
+    {children}
+  </FadeUp>
+);
 
 /* ── Countdown Unit ──────────────────────────────────────────────────────── */
 const CountUnit = ({ value, label }) => (
@@ -362,10 +353,10 @@ const HomePage = () => {
               <ProductGridSkeleton count={4} layout="carousel" />
             ) : (
               <motion.div
-                initial={{ opacity: 0, y: 24 }}
+                initial={{ opacity: 0, y: SCROLL_Y_OFFSET }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.1 }}
-                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: SCROLL_DURATION, ease: SCROLL_EASE }}
                 className="relative group/carousel px-4"
               >
                 {/* Left Arrow Button */}

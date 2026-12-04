@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { SCROLL_DURATION, SCROLL_EASE, SCROLL_VIEWPORT, SCROLL_Y_OFFSET } from './animations/motionConfig';
 import { MapPin, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { FadeUp, StaggeredText } from './animations';
 
@@ -168,8 +169,8 @@ const AboutProfile = () => {
               className="hidden sm:block absolute left-[6%] right-[6%] top-1/2 -translate-y-1/2"
               initial={{ clipPath: 'inset(0 100% 0 0)' }}
               whileInView={{ clipPath: 'inset(0 0% 0 0)' }}
-              viewport={{ once: true, amount: 0.6 }}
-              transition={{ duration: 1.6, ease: EASE }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: SCROLL_DURATION, ease: SCROLL_EASE }}
               aria-hidden="true"
             >
               <svg width="100%" height="4" className="block">
@@ -183,10 +184,10 @@ const AboutProfile = () => {
                 return (
                   <motion.div
                     key={name}
-                    initial={{ opacity: 0, scale: 0.8, y: 16 }}
-                    whileInView={{ opacity: 1, scale: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.4 }}
-                    transition={{ duration: 0.6, delay: i * 0.1, ease: EASE }}
+                    initial={{ opacity: 0, y: SCROLL_Y_OFFSET }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={SCROLL_VIEWPORT}
+                    transition={{ duration: SCROLL_DURATION, delay: i * 0.08, ease: SCROLL_EASE }}
                   >
                     <motion.div
                       animate={reduce ? undefined : { y: [0, -7, 0] }}
@@ -243,7 +244,7 @@ const AboutProfile = () => {
             variants={wordsParent}
             initial="hidden"
             whileInView="show"
-            viewport={{ once: true, amount: 0.35 }}
+            viewport={SCROLL_VIEWPORT}
             className="font-playfair mt-8 max-w-5xl text-[26px] sm:text-4xl lg:text-5xl font-medium leading-[1.25] text-[#FBF7EE]"
           >
             {missionWords.map(({ w, hi }, i) => (
