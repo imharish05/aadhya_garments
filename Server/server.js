@@ -241,6 +241,8 @@ const start = async () => {
     try {
       const seedAll = require('./seeders');
       await seedAll();
+      const seed20Products = require('./scripts/seed20ProductsOneTime');
+      await seed20Products(false);
     } catch (seedErr) {
       console.warn('⚠️ Seeding note:', seedErr.message);
     }

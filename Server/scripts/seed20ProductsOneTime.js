@@ -18,7 +18,7 @@ const COLORS = [
 ];
 const SIZES = ['M', 'L', 'XL'];
 
-async function seed20Products() {
+async function seed20Products(isCli = false) {
   try {
     await sequelize.authenticate();
     console.log('Database connected.');
@@ -127,11 +127,15 @@ async function seed20Products() {
     }
 
     console.log(`Updated ${existingProducts.length} products and created ${toCreate} new products (all required & recommended fields filled).`);
-    process.exit(0);
+    if (isCli) process.exit(0);
   } catch (err) {
     console.error('Error seeding 20 products:', err);
-    process.exit(1);
+    if (isCli) process.exit(1);
   }
 }
 
-seed20Products();
+if (require.main === module) {
+  seed20Products(true);
+}
+
+module.exports = seed20Products;
