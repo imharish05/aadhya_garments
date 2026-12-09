@@ -136,7 +136,11 @@ const getCart = async (req, res) => {
 // Add item to cart with strict stock validation
 const addToCart = async (req, res) => {
   try {
-    const { productId, variantId, quantity = 1 } = req.body;
+    const { productId, variantId } = req.body;
+    const quantity = parseInt(req.body.quantity ?? 1, 10);
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      return res.status(400).json({ success: false, message: 'Quantity must be a positive integer' });
+    }
     if (quantity <= 0) {
       return res.status(400).json({ success: false, message: 'Quantity must be positive' });
     }
@@ -230,7 +234,10 @@ const addToCart = async (req, res) => {
 // Update cart item quantity with strict stock bounds checking
 const updateCartItem = async (req, res) => {
   try {
-    const { quantity } = req.body;
+    const quantity = parseInt(req.body.quantity, 10);
+    if (!Number.isInteger(quantity)) {
+      return res.status(400).json({ success: false, message: 'Invalid quantity' });
+    }
     const selector = getCartSelector(req);
     if (!selector) return res.status(400).json({ success: false, message: 'No active cart session' });
 

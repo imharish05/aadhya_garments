@@ -39,7 +39,10 @@ const CheckoutPage = () => {
   const searchParams = new URLSearchParams(location.search);
   const isBuyNowMode = searchParams.get('mode') === 'buynow';
 
-  const { items: cartItems, subtotal: cartSubtotal, buyNowItem } = useSelector(s => s.cart);
+  const { items: cartItems, subtotal: cartSubtotal, buyNowItem, loading: cartLoading } = useSelector(s => s.cart);
+  const [cartInitialized, setCartInitialized] = useState(false);
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(1499);
+  const [codEnabled, setCodEnabled] = useState(true);
   const { isAuthenticated, customer } = useSelector(s => s.auth);
   const { code: currencyCode, rate: currencyRate } = useSelector(s => s.currency);
 
@@ -407,7 +410,8 @@ const CheckoutPage = () => {
         }
       } catch (e) {
         console.log('Shiprocket couriers check note:', e.message);
-        lastCheckedPincodeRef.current = '';
+        setShiprocketCouriers([]);
+        setSelectedCourier(null);
       } finally {
         setLoadingCouriers(false);
       }
@@ -416,19 +420,28 @@ const CheckoutPage = () => {
     return () => clearTimeout(timer);
   }, [activePincode]);
 
-  // Fetch live cart on mount to ensure fresh stock and live GST rate
+  // Fetch live cart & shipping settings on mount
   useEffect(() => {
-    dispatch(fetchCart());
+    dispatch(fetchCart()).finally(() => setCartInitialized(true));
+    api.get('/site-settings/shipping')
+      .then((res) => {
+        const val = res.data?.data?.freeShippingThreshold;
+        if (val !== undefined && !isNaN(Number(val))) {
+          setFreeShippingThreshold(Math.max(0, Number(val)));
+        }
+        setCodEnabled(res.data?.data?.codEnabled !== false);
+      })
+      .catch(() => {});
   }, [dispatch]);
 
   // Guard: don't let an empty cart sit on checkout (unless order was just completed and navigating to confirmation)
   useEffect(() => {
-    if (items.length === 0 && !orderCompletedRef.current) {
+    if (cartInitialized && !cartLoading && items.length === 0 && !orderCompletedRef.current) {
       toast.error('Your cart is empty. Add something before checking out.');
       dispatch(openCart());
       navigate('/products', { replace: true });
     }
-  }, [items, navigate]);
+  }, [cartInitialized, cartLoading, items, navigate, dispatch]);
 
   const [appliedCoupon, setAppliedCoupon] = useState(() => {
     try {
@@ -576,14 +589,14 @@ const CheckoutPage = () => {
   };
 
   let shipping = 0;
-  let shippingStatus = 'PENDING'; // 'PENDING' | 'DELIVERABLE' | 'NOT_DELIVERABLE'
+  let shippingStatus = 'PENDING'; // 'PENDING' | 'DELIVERABLE' | 'NOT_DELIVERABLE' | 'SERVICE_UNAVAILABLE'
 
   if (!activePincode || activePincode.trim().length < 3) {
     shippingStatus = 'PENDING';
     shipping = 0;
   } else if (selectedCourier) {
     shippingStatus = 'DELIVERABLE';
-    if (subtotal >= 1499 || (appliedCoupon && appliedCoupon.type === 'FREE_SHIPPING')) {
+    if (subtotal >= freeShippingThreshold || (appliedCoupon && appliedCoupon.type === 'FREE_SHIPPING')) {
       shipping = 0;
     } else {
       shipping = Number(selectedCourier.rate) || 0;
@@ -600,6 +613,9 @@ const CheckoutPage = () => {
       shippingStatus = 'NOT_DELIVERABLE';
       shipping = 0;
     }
+  } else if (activePincode.trim().length === 6) {
+    shippingStatus = 'SERVICE_UNAVAILABLE';
+    shipping = 0;
   } else {
     shippingStatus = 'PENDING';
     shipping = 0;
@@ -611,7 +627,7 @@ const CheckoutPage = () => {
   let tax = 0;
   let weightedTaxSum = 0;
   items.forEach(item => {
-    const price = Number(item.price || item.selectedVariant?.price || item.product?.price || 0);
+    const price = Number(item.priceAtAdd || item.price || item.selectedVariant?.price || item.product?.price || 0);
     const qty = Number(item.quantity || 1);
     const itemLineTotal = price * qty;
     const itemDiscount = subtotal > 0 ? (totalDiscount * itemLineTotal) / subtotal : 0;
@@ -1809,13 +1825,20 @@ const CheckoutPage = () => {
                       Payment Method
                     </label>
 
-                    <div className="p-3.5 sm:p-4 rounded-xl border-2 border-[#BEA266] bg-[#FAF9F5] flex items-center justify-between">
+                    <div
+                      onClick={() => setPaymentMethod('Razorpay')}
+                      className={`p-3.5 sm:p-4 rounded-xl border-2 cursor-pointer flex items-center justify-between transition-all ${
+                        paymentMethod !== 'Cash on Delivery (COD)'
+                          ? 'border-[#BEA266] bg-[#FAF9F5]'
+                          : 'border-neutral-200 bg-white hover:border-neutral-300'
+                      }`}
+                    >
                       <div className="flex items-center gap-3">
                         <input
                           type="radio"
                           name="payment"
-                          checked
-                          readOnly
+                          checked={paymentMethod !== 'Cash on Delivery (COD)'}
+                          onChange={() => setPaymentMethod('Razorpay')}
                           className="w-4 h-4 accent-[#BEA266]"
                         />
                         <div>
@@ -1832,6 +1855,39 @@ const CheckoutPage = () => {
                         100% Secure
                       </span>
                     </div>
+
+                    {codEnabled && (
+                      <div
+                        onClick={() => setPaymentMethod('Cash on Delivery (COD)')}
+                        className={`p-3.5 sm:p-4 rounded-xl border-2 cursor-pointer flex items-center justify-between transition-all ${
+                          paymentMethod === 'Cash on Delivery (COD)'
+                            ? 'border-[#BEA266] bg-[#FAF9F5]'
+                            : 'border-neutral-200 bg-white hover:border-neutral-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="radio"
+                            name="payment"
+                            checked={paymentMethod === 'Cash on Delivery (COD)'}
+                            onChange={() => setPaymentMethod('Cash on Delivery (COD)')}
+                            className="w-4 h-4 accent-[#BEA266]"
+                          />
+                          <div>
+                            <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                              <Truck size={14} className="text-[#BEA266]" />
+                              Cash on Delivery (COD)
+                            </p>
+                            <p className="text-[11px] text-neutral-500 mt-0.5">
+                              Pay {fmt(total)} in cash/UPI upon delivery
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          Pay on Delivery
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Action Buttons */}
@@ -2070,6 +2126,8 @@ const CheckoutPage = () => {
                       <span className="text-xs text-neutral-500 font-medium">Enter pincode</span>
                     ) : shippingStatus === 'NOT_DELIVERABLE' ? (
                       <span className="text-xs font-semibold text-red-600">Not deliverable</span>
+                    ) : shippingStatus === 'SERVICE_UNAVAILABLE' ? (
+                      <span className="text-xs font-semibold text-red-600">Service unavailable</span>
                     ) : shippingStatus === 'PENDING' ? (
                       <span className="text-xs text-neutral-500 font-medium">Calculated at next step</span>
                     ) : shipping === 0 ? (

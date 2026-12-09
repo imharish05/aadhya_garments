@@ -61,7 +61,7 @@ const verifyAdmin = async (req, res, next) => {
     }
 
     if (!admin.role) {
-      admin.role = { name: 'Super Admin', permissions: { all: true } };
+      return res.status(403).json({ success: false, message: 'Admin role not assigned' });
     }
 
     req.admin = admin;

@@ -306,17 +306,17 @@ const CouponsAdminPage = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-val">Value *</label>
-                      <input id="coup-val" type="number" value={form.value} onChange={e=>setForm(p=>({...p,value:e.target.value}))} required className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold"/>
+                      <input id="coup-val" type="number" min="0" value={form.value} onKeyDown={e=>{if(['-','e','E','+'].includes(e.key))e.preventDefault();}} onChange={e=>{const val=e.target.value;if(val===''||Number(val)>=0)setForm(p=>({...p,value:val}));}} required className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold"/>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-min">Min Order (₹)</label>
-                      <input id="coup-min" type="number" value={form.minOrderValue} onChange={e=>setForm(p=>({...p,minOrderValue:e.target.value}))} className="w-full border border-brand-light px-2.5 py-2 text-xs focus:outline-none focus:border-brand-gold"/>
+                      <input id="coup-min" type="number" min="0" value={form.minOrderValue} onKeyDown={e=>{if(['-','e','E','+'].includes(e.key))e.preventDefault();}} onChange={e=>{const val=e.target.value;if(val===''||Number(val)>=0)setForm(p=>({...p,minOrderValue:val}));}} className="w-full border border-brand-light px-2.5 py-2 text-xs focus:outline-none focus:border-brand-gold"/>
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-brand-grey mb-1.5 text-ellipsis overflow-hidden whitespace-nowrap" htmlFor="coup-max">Max Disc (₹)</label>
-                      <input id="coup-max" type="number" value={form.maxDiscount} onChange={e=>setForm(p=>({...p,maxDiscount:e.target.value}))} disabled={form.type === 'FLAT'} className="w-full border border-brand-light px-2.5 py-2 text-xs focus:outline-none focus:border-brand-gold disabled:bg-neutral-100 disabled:text-neutral-400" placeholder="N/A"/>
+                      <input id="coup-max" type="number" min="0" value={form.maxDiscount} onKeyDown={e=>{if(['-','e','E','+'].includes(e.key))e.preventDefault();}} onChange={e=>{const val=e.target.value;if(val===''||Number(val)>=0)setForm(p=>({...p,maxDiscount:val}));}} disabled={form.type === 'FLAT'} className="w-full border border-brand-light px-2.5 py-2 text-xs focus:outline-none focus:border-brand-gold disabled:bg-neutral-100 disabled:text-neutral-400" placeholder="N/A"/>
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-brand-grey mb-1" htmlFor="coup-limit">
@@ -327,7 +327,8 @@ const CouponsAdminPage = () => {
                         type="number"
                         min="1"
                         value={form.usageLimit}
-                        onChange={e=>setForm(p=>({...p,usageLimit:e.target.value}))}
+                        onKeyDown={e=>{if(['-','e','E','+'].includes(e.key))e.preventDefault();}}
+                        onChange={e=>{const val=e.target.value;if(val===''||Number(val)>=0)setForm(p=>({...p,usageLimit:val}));}}
                         className="w-full border border-brand-light px-2.5 py-2 text-xs focus:outline-none focus:border-brand-gold"
                         placeholder="Infinite"
                       />

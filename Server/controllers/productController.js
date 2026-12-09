@@ -169,6 +169,9 @@ const getAll = async (req, res) => {
     } = req.query;
 
     const where = {};
+    if (req.query.admin !== 'true') {
+      where.isActive = true;
+    }
     if (category) {
       if (isNaN(category)) {
         let found = await Category.findOne({ where: { slug: category, isActive: true } });
@@ -330,17 +333,13 @@ const create = async (req, res) => {
           const vMainFile = req.files ? req.files.find(f => f.fieldname === `variantMain_${i}`) : null;
           let vMainPath = null;
           if (vMainFile) {
-            const normalizedPath = vMainFile.path.replace(/\\/g, '/');
-            const uploadsIndex = normalizedPath.indexOf('uploads');
-            vMainPath = '/' + normalizedPath.substring(uploadsIndex);
+            vMainPath = await getUploadedUrl(vMainFile, 'products');
           }
 
           const vGalleryFiles = req.files ? req.files.filter(f => f.fieldname === `variantGallery_${i}` || f.fieldname === `variantFiles_${i}`) : [];
-          const newGalleryPaths = vGalleryFiles.map(file => {
-            const normalizedPath = file.path.replace(/\\/g, '/');
-            const uploadsIndex = normalizedPath.indexOf('uploads');
-            return '/' + normalizedPath.substring(uploadsIndex);
-          });
+          const newGalleryPaths = (await Promise.all(
+            vGalleryFiles.map(file => getUploadedUrl(file, 'products'))
+          )).filter(Boolean);
 
           const mainVarImg = vMainPath || v.image || newGalleryPaths[0] || product.defaultProductImage || product.images?.[0] || null;
           const fallbackSku = `SKU-P${product.id}-V${i + 1}`;
@@ -432,17 +431,13 @@ const update = async (req, res) => {
           const vMainFile = req.files ? req.files.find(f => f.fieldname === `variantMain_${i}`) : null;
           let vMainPath = null;
           if (vMainFile) {
-            const normalizedPath = vMainFile.path.replace(/\\/g, '/');
-            const uploadsIndex = normalizedPath.indexOf('uploads');
-            vMainPath = '/' + normalizedPath.substring(uploadsIndex);
+            vMainPath = await getUploadedUrl(vMainFile, 'products');
           }
 
           const vGalleryFiles = req.files ? req.files.filter(f => f.fieldname === `variantGallery_${i}` || f.fieldname === `variantFiles_${i}`) : [];
-          const newGalleryPaths = vGalleryFiles.map(file => {
-            const normalizedPath = file.path.replace(/\\/g, '/');
-            const uploadsIndex = normalizedPath.indexOf('uploads');
-            return '/' + normalizedPath.substring(uploadsIndex);
-          });
+          const newGalleryPaths = (await Promise.all(
+            vGalleryFiles.map(file => getUploadedUrl(file, 'products'))
+          )).filter(Boolean);
 
           const existingGallery = v.images ? (typeof v.images === 'string' ? JSON.parse(v.images) : v.images) : (v.existingImages || []);
           const mainVarImg = vMainPath || v.image || newGalleryPaths[0] || product.defaultProductImage || null;

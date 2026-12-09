@@ -216,9 +216,9 @@ const OrdersAdminPage = () => {
                   {canUpdateOrder && (
                     <td className="px-4 py-3">
                       <select
-                        value={order.status}
+                        value={order.status === 'PAID' ? 'PENDING' : order.status}
                         onChange={e => handleStatusUpdate(order.id, e.target.value)}
-                        className={`text-xs px-2 py-1 rounded-full border-0 cursor-pointer focus:outline-none ${STATUS_COLORS[order.status] || 'bg-gray-100'}`}
+                        className={`text-xs px-2 py-1 rounded-full border-0 cursor-pointer focus:outline-none ${STATUS_COLORS[order.status === 'PAID' ? 'PENDING' : order.status] || 'bg-gray-100'}`}
                         id={`status-${order.id}`}
                         aria-label="Order status"
                       >

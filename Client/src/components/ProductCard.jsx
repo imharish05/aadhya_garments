@@ -141,7 +141,7 @@ const ProductCard = React.memo(({ product, index = 0, compactMobile = false }) =
 
   const hasDiscount = !priceVaries && base.mrp && base.mrp > base.price;
   const discount = hasDiscount ? Math.round(((base.mrp - base.price) / base.mrp) * 100) : null;
-  const fmt = (v) => formatPrice(v);
+  const fmt = (v) => formatPrice(v, currencyCode, currencyRate);
 
   const inCart = !info.hasOptions && cartItems.some(item =>
     isCartItemMatch(item, product, base.variantId ? { id: base.variantId } : null, base.attributes, hasDbVariants)

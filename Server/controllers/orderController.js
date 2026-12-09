@@ -1,6 +1,6 @@
 const { couponReason, couponDiscount } = require('../services/couponRules');
 'use strict';
-const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category } = require('../models');
+const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category, Review } = require('../models');
 const { Op } = require('sequelize');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderStatusNotification } = require('../services/emailService');
@@ -149,10 +149,10 @@ const getMyOrders = async (req, res) => {
       where: {
         customerId: req.customer.id,
         [Op.or]: [
-          { paymentStatus: 'PAID' },
+          { paymentStatus: { [Op.in]: ['PAID', 'REFUNDED', 'REFUND_PENDING'] } },
           { paymentMethod: 'Cash on Delivery (COD)' },
           { paymentMethod: 'COD' },
-          { status: { [Op.in]: ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'REFUNDED'] } }
+          { status: { [Op.in]: ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'REFUNDED', 'CANCELLED'] } }
         ]
       },
       order: [['createdAt', 'DESC']],
@@ -177,7 +177,29 @@ const getMyOrderById = async (req, res) => {
       ],
     });
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
-    res.json({ success: true, order: formatOrder(order, req) });
+    const formatted = formatOrder(order, req);
+
+    // Annotate each item with whether this customer has already reviewed the product
+    if (Array.isArray(formatted.items) && formatted.items.length > 0) {
+      const productIds = [...new Set(formatted.items.map(it => it.productId).filter(Boolean))];
+      if (productIds.length > 0) {
+        const userReviews = await Review.findAll({
+          where: { customerId: req.customer.id, productId: { [Op.in]: productIds } },
+          attributes: ['id', 'productId', 'rating', 'isApproved']
+        });
+        const reviewMap = new Map(userReviews.map(r => [r.productId, r]));
+        formatted.items = formatted.items.map(it => {
+          const rev = reviewMap.get(it.productId);
+          return {
+            ...it,
+            hasReviewed: Boolean(rev),
+            reviewApproved: rev ? Boolean(rev.isApproved) : false
+          };
+        });
+      }
+    }
+
+    res.json({ success: true, order: formatted });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -324,7 +346,10 @@ const placeOrder = async (req, res) => {
         include: [{
           model: CartItem,
           as: 'items',
-          include: [{ model: Product, as: 'product' }]
+          include: [
+            { model: Product, as: 'product' },
+            { model: ProductVariant, as: 'variant' }
+          ]
         }],
         transaction
       });
@@ -368,6 +393,10 @@ const placeOrder = async (req, res) => {
         }
         currentStock = variant.stock;
         lockedStock[`v_${item.variantId}`] = variant;
+        if (!lockedStock[`p_${item.productId}`]) {
+          const parentProd = await Product.findByPk(item.productId, { transaction });
+          if (parentProd) lockedStock[`p_${item.productId}`] = parentProd;
+        }
         if (variant.image) {
           item.image = variant.image;
         }
@@ -438,9 +467,20 @@ const placeOrder = async (req, res) => {
       }
     }
 
-    // Standard Shipping Calculation
-    let shippingAmount = subtotal >= 1499 ? 0 : 99;
-    if (req.body.shippingAmount !== undefined && !isNaN(Number(req.body.shippingAmount))) {
+    // Standard Shipping Calculation using dynamic threshold from SiteSetting
+    let freeShippingThreshold = 1499;
+    try {
+      const shippingSetting = await SiteSetting.findOne({ where: { key: 'shipping' } });
+      if (shippingSetting?.value) {
+        const parsedShipping = JSON.parse(shippingSetting.value);
+        if (parsedShipping?.freeShippingThreshold !== undefined && !isNaN(Number(parsedShipping.freeShippingThreshold))) {
+          freeShippingThreshold = Math.max(0, Number(parsedShipping.freeShippingThreshold));
+        }
+      }
+    } catch (e) {}
+
+    let shippingAmount = subtotal >= freeShippingThreshold ? 0 : 99;
+    if (req.body.shippingAmount !== undefined && !isNaN(Number(req.body.shippingAmount)) && Number(req.body.shippingAmount) >= 0) {
       shippingAmount = Number(req.body.shippingAmount);
     }
     if (couponId && couponFreeShipping) shippingAmount = 0;
@@ -720,13 +760,16 @@ const updateStatus = async (req, res) => {
           updatedTimeline.refundAmount = refundResult.amount || refundAmount;
           updatedTimeline.refundNote = `100% full refund of ₹${refundAmount} processed successfully via Razorpay (Ref: ${refundResult.gatewayRef || paymentId}).`;
 
-          await InventoryMovementLog.create({
-            productId: 0,
-            orderId: order.id,
-            quantity: 0,
-            type: 'REFUND_OOS',
-            reason: `Automated 100% full refund of ${order.currency || 'INR'} ${refundAmount} on status transition to ${status} (Gateway Ref: ${refundResult.gatewayRef || paymentId}).`
-          }, { transaction });
+          const logProductId = order.items?.[0]?.productId;
+          if (logProductId) {
+            await InventoryMovementLog.create({
+              productId: logProductId,
+              orderId: order.id,
+              quantity: 0,
+              type: 'REFUND_OOS',
+              reason: `Automated 100% full refund of ${order.currency || 'INR'} ${refundAmount} on status transition to ${status} (Gateway Ref: ${refundResult.gatewayRef || paymentId}).`
+            }, { transaction });
+          }
         } else {
           console.warn(`[updateStatus] Gateway refund note: ${refundResult.status}`);
           updatedTimeline.refundStatus = 'PENDING_MANUAL';
@@ -797,6 +840,7 @@ const getDashboardStats = async (req, res) => {
     const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
     const validOrderWhere = {
+      status: { [Op.notIn]: ['CANCELLED', 'REFUNDED'] },
       [Op.or]: [
         { paymentStatus: 'PAID' },
         { paymentMethod: 'COD' }
@@ -813,7 +857,10 @@ const getDashboardStats = async (req, res) => {
     ]);
 
     const revenueData = await Order.findAll({
-      where: { paymentStatus: 'PAID' },
+      where: {
+        paymentStatus: 'PAID',
+        status: { [Op.notIn]: ['CANCELLED', 'REFUNDED'] },
+      },
       attributes: ['totalAmount'],
     });
     
@@ -821,6 +868,36 @@ const getDashboardStats = async (req, res) => {
     revenueData.forEach(o => {
       totalRevenueINR += (parseFloat(o.totalAmount) || 0);
     });
+
+    // Build real 7-day revenue & orders chart
+    const sevenDaysAgo = new Date(today);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const recentOrders = await Order.findAll({
+      where: { ...validOrderWhere, createdAt: { [Op.gte]: sevenDaysAgo } },
+      attributes: ['totalAmount', 'paymentStatus', 'createdAt'],
+    });
+
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const chartMap = new Map();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(sevenDaysAgo);
+      d.setDate(d.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      chartMap.set(key, { day: dayNames[d.getDay()], revenue: 0, orders: 0 });
+    }
+
+    recentOrders.forEach(o => {
+      const key = new Date(o.createdAt).toISOString().slice(0, 10);
+      const bucket = chartMap.get(key);
+      if (bucket) {
+        bucket.orders += 1;
+        if (o.paymentStatus === 'PAID') {
+          bucket.revenue += Math.round(parseFloat(o.totalAmount) || 0);
+        }
+      }
+    });
+
+    const revenueChart = Array.from(chartMap.values());
 
     res.json({
       success: true,
@@ -833,6 +910,7 @@ const getDashboardStats = async (req, res) => {
         deliveredOrders, 
         totalRevenue: Math.round(totalRevenueINR)
       },
+      revenueChart,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -975,10 +1053,13 @@ const cancelOrder = async (req, res) => {
           updatedTimeline.refundGatewayRef = refundResult.gatewayRef || paymentId;
           updatedTimeline.refundAmount = refundAmount;
           updatedTimeline.refundNote = `Full refund of ₹${refundAmount} processed via Razorpay on customer cancellation.`;
-          await InventoryMovementLog.create({
-            productId: 0, orderId: order.id, quantity: 0, type: 'REFUND_OOS',
-            reason: `Customer cancellation full refund of INR ${refundAmount} (Ref: ${refundResult.gatewayRef || paymentId}).`
-          }, { transaction });
+          const cancelLogProductId = order.items?.[0]?.productId;
+          if (cancelLogProductId) {
+            await InventoryMovementLog.create({
+              productId: cancelLogProductId, orderId: order.id, quantity: 0, type: 'REFUND_OOS',
+              reason: `Customer cancellation full refund of INR ${refundAmount} (Ref: ${refundResult.gatewayRef || paymentId}).`
+            }, { transaction });
+          }
         } else {
           updatedTimeline.refundStatus = 'PENDING_MANUAL';
           updatedTimeline.refundNote = `Refund pending manual processing. Reason: ${refundResult.status}`;
@@ -1010,7 +1091,7 @@ const cancelOrder = async (req, res) => {
     // Send email notification
     try {
       const { sendOrderStatusNotification } = require('../services/emailService');
-      await sendOrderStatusNotification(order.id, 'CANCELLED');
+      await sendOrderStatusNotification(order, 'CANCELLED');
     } catch (emailErr) {
       console.error('[cancelOrder] Email notification failed:', emailErr.message);
     }
@@ -1045,7 +1126,7 @@ const getCourierServiceability = async (req, res) => {
       return res.status(400).json({ success: false, message: 'No delivery pincode found for this order' });
     }
 
-    const pickupPincode = req.query.pickupPincode || '641104';
+    const pickupPincode = req.query.pickupPincode || process.env.SHIPROCKET_PICKUP_PINCODE || '641104';
     const isCod = String(order.paymentMethod || '').toUpperCase().includes('COD');
 
     const result = await shiprocketService.checkCourierServiceability({
@@ -1069,7 +1150,7 @@ const getPublicCourierServiceability = async (req, res) => {
     if (!deliveryPincode) {
       return res.status(400).json({ success: false, message: 'deliveryPincode is required' });
     }
-    const pickupPincode = req.query.pickupPincode || '641104';
+    const pickupPincode = req.query.pickupPincode || process.env.SHIPROCKET_PICKUP_PINCODE || '641104';
     const weight = parseFloat(req.query.weight) || 0.5;
     const cod = req.query.cod === '1' || req.query.cod === 'true' ? 1 : 0;
     const declaredValue = parseFloat(req.query.declaredValue || req.query.subtotal) || 498;
@@ -1125,7 +1206,7 @@ const shipOrderWithCourier = async (req, res) => {
       const pincode = addr.pincode || addr.postalCode;
       const isCod = String(order.paymentMethod || '').toUpperCase().includes('COD');
       const serviceability = await shiprocketService.checkCourierServiceability({
-        pickupPincode: '641104',
+        pickupPincode: process.env.SHIPROCKET_PICKUP_PINCODE || '641104',
         deliveryPincode: pincode,
         weight: 0.5,
         cod: isCod ? 1 : 0
@@ -1225,6 +1306,10 @@ const trackOrderShipment = async (req, res) => {
     const order = await Order.findByPk(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
 
+    if (req.customer && !req.admin && order.customerId !== req.customer.id) {
+      return res.status(403).json({ success: false, message: 'Unauthorized to track this order' });
+    }
+
     const awb = order.awbCode || order.trackingNumber;
     if (!awb) {
       return res.status(400).json({ success: false, message: 'No AWB tracking code assigned to this order yet' });
@@ -1240,6 +1325,16 @@ const trackOrderShipment = async (req, res) => {
 
 const handleShiprocketWebhook = async (req, res) => {
   try {
+    const configuredToken = process.env.SHIPROCKET_WEBHOOK_TOKEN;
+    if (configuredToken) {
+      const providedToken =
+        req.headers['x-api-key'] ||
+        (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '').trim();
+      if (!providedToken || providedToken !== configuredToken) {
+        return res.status(401).json({ success: false, message: 'Unauthorized webhook request' });
+      }
+    }
+
     const payload = req.body || {};
     console.log('[Shiprocket Webhook] Received payload:', JSON.stringify(payload).substring(0, 300));
 
@@ -1297,6 +1392,17 @@ const handleShiprocketWebhook = async (req, res) => {
     } else if (statusId === 8 || currentStatus.includes('CANCEL') || currentStatus.includes('RTO')) {
       updateData.status = 'CANCELLED';
       timeline.CANCELLED = nowIso;
+      if (order.inventoryProcessed && order.status !== 'CANCELLED') {
+        const orderItems = await OrderItem.findAll({ where: { orderId: order.id } });
+        for (const item of orderItems) {
+          if (item.variantId) {
+            await ProductVariant.increment('stock', { by: item.quantity, where: { id: item.variantId } });
+          } else {
+            await Product.increment('stock', { by: item.quantity, where: { id: item.productId } });
+          }
+        }
+        updateData.inventoryProcessed = false;
+      }
     }
 
     updateData.statusTimeline = timeline;

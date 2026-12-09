@@ -94,13 +94,17 @@ class RazorpayService extends PaymentGatewayInterface {
    */
   async verifySignature(payload, signature) {
     try {
-      const secret = process.env.RAZORPAY_WEBHOOK_SECRET || 'rzp_webhook_mocksecret';
+      const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+      if (!secret || !signature) return false;
       const body = typeof payload === 'string' ? payload : JSON.stringify(payload);
       const expectedSignature = crypto
         .createHmac('sha256', secret)
         .update(body)
         .digest('hex');
-      return expectedSignature === signature;
+      const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+      const providedBuf = Buffer.from(String(signature), 'utf8');
+      if (expectedBuf.length !== providedBuf.length) return false;
+      return crypto.timingSafeEqual(expectedBuf, providedBuf);
     } catch (err) {
       console.error('[Razorpay verifySignature] Error:', err.message);
       return false;

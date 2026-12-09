@@ -251,7 +251,7 @@ const OrderDetailAdminPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { permissions } = useSelector((state) => state.auth);
+  const { admin } = useSelector((state) => state.auth);
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -274,7 +274,7 @@ const OrderDetailAdminPage = () => {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState(false);
 
-  const canUpdateOrder = checkPermission(permissions, 'update_orders');
+  const canUpdateOrder = checkPermission(admin, 'update_orders');
 
   const fetchOrder = () => {
     return api.get(`/orders/${id}`)
@@ -600,48 +600,18 @@ const OrderDetailAdminPage = () => {
               )}
             </div>
 
-            {/* Quick Advance Button & Status Controls */}
-            {canUpdateOrder && !isOrderCancelled && (
+            {/* Quick Advance Button */}
+            {canUpdateOrder && !isOrderCancelled && nextStepInfo && (
               <div className="flex items-center gap-2">
-                {nextStepInfo && (
-                  <button
-                    type="button"
-                    disabled={updatingStatus}
-                    onClick={() => handleNextStepClick(nextStepInfo)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${nextStepInfo.buttonClass || 'bg-[#0e623a] text-white'}`}
-                  >
-                    <span>{nextStepInfo.label}</span>
-                    <ChevronRight size={13} />
-                  </button>
-                )}
-                <select
-                  value={order.status}
+                <button
+                  type="button"
                   disabled={updatingStatus}
-                  onChange={(e) => {
-                    const targetVal = e.target.value;
-                    if (targetVal === 'CANCELLED') {
-                      setCancelModalOpen(true);
-                    } else {
-                      handleStatusUpdate(targetVal);
-                    }
-                  }}
-                  className="border border-neutral-300 rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer focus:outline-none focus:border-brand-gold bg-white"
-                  title="Direct Status Selection"
+                  onClick={() => handleNextStepClick(nextStepInfo)}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${nextStepInfo.buttonClass || 'bg-[#0e623a] text-white'}`}
                 >
-                  {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].map(s => (
-                    <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
-                  ))}
-                </select>
-                {order.status !== 'DELIVERED' && (
-                  <button
-                    type="button"
-                    onClick={() => setCancelModalOpen(true)}
-                    className="px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 border border-red-200 rounded-md transition-colors cursor-pointer"
-                    title="Cancel Order"
-                  >
-                    Cancel
-                  </button>
-                )}
+                  <span>{nextStepInfo.label}</span>
+                  <ChevronRight size={13} />
+                </button>
               </div>
             )}
           </div>
@@ -899,7 +869,7 @@ const OrderDetailAdminPage = () => {
                         {!order.awbCode && (
                           <button
                             type="button"
-                            onClick={() => setShipModalOpen(true)}
+                            onClick={() => setShipConfirmModalOpen(true)}
                             className="w-full py-2.5 px-4 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                           >
                             <PackageCheck size={14} />
@@ -1003,17 +973,6 @@ const OrderDetailAdminPage = () => {
                           Current Stage: <strong className="text-neutral-900">{STATUS_LABELS[order.status] || order.status}</strong>. Order must be packed before generating AWB.
                         </span>
                       </div>
-                      {nextStepInfo && (
-                        <button
-                          type="button"
-                          disabled={updatingStatus}
-                          onClick={() => handleNextStepClick(nextStepInfo)}
-                          className={`px-3 py-1.5 rounded-md font-semibold text-xs transition-colors flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50 ${nextStepInfo.buttonClass}`}
-                        >
-                          <span>{nextStepInfo.label}</span>
-                          <ChevronRight size={13} />
-                        </button>
-                      )}
                     </div>
                   )}
                 </div>
@@ -1180,7 +1139,14 @@ const OrderDetailAdminPage = () => {
                     <select
                       value={order.status}
                       disabled={updatingStatus}
-                      onChange={(e) => handleStatusUpdate(e.target.value)}
+                      onChange={(e) => {
+                        const targetVal = e.target.value;
+                        if (targetVal === 'CANCELLED') {
+                          setCancelModalOpen(true);
+                        } else {
+                          handleStatusUpdate(targetVal);
+                        }
+                      }}
                       className={`w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer focus:outline-none focus:border-brand-gold bg-white ${STATUS_COLORS[order.status] || ''}`}
                     >
                       {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].map(s => (

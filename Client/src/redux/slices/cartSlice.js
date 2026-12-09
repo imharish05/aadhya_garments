@@ -157,6 +157,7 @@ const cartSlice = createSlice({
         : '';
       const resolvedVariant = payload.selectedVariant || payload.variant?.attributes || {};
       const resolvedPrice = parseFloat(payload.priceAtAdd || payload.price || payload.product?.price || 0);
+      const resolvedSlug = payload.slug || payload.product?.slug || null;
       const addedQty = parseInt(payload.quantity || 1, 10);
 
       const existingIndex = state.items.findIndex(i => {
@@ -173,6 +174,7 @@ const cartSlice = createSlice({
         if (resolvedName) state.items[existingIndex].name = resolvedName;
         if (resolvedImage) state.items[existingIndex].image = resolvedImage;
         if (resolvedPrice) state.items[existingIndex].priceAtAdd = resolvedPrice;
+        if (resolvedSlug) state.items[existingIndex].slug = resolvedSlug;
         if (resolvedVariant && Object.keys(resolvedVariant).length > 0) {
           state.items[existingIndex].selectedVariant = resolvedVariant;
         }
@@ -184,6 +186,7 @@ const cartSlice = createSlice({
           productId: targetProductId,
           variantId: targetVariantId,
           name: resolvedName,
+          slug: resolvedSlug,
           image: resolvedImage,
           priceAtAdd: resolvedPrice,
           selectedVariant: resolvedVariant,

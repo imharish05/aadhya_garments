@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowUp, Globe } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import api from '../services/api';
 import { getImageUrl } from '../utils/imageUrl';
+import { getSocialPlatformConfig } from '../utils/socialMedia';
 
 const ScrollToTop = () => {
   const { pathname, search } = useLocation();
@@ -63,43 +64,52 @@ const ScrollToTop = () => {
   };
 
   return (
-    <>
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-center gap-3 pointer-events-none">
       {/* Floating Custom Social Buttons */}
-      {socialLinks.map((item, idx) => (
-        <motion.a
-          key={`float-social-${idx}`}
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{
-            opacity: 1,
-            scale: 1,
-            y: (isVisible ? -48 : 0) - (idx + 1) * 44,
-          }}
-          transition={{ duration: 0.3, ease: 'easeOut' }}
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 w-10 h-10 sm:w-11 sm:h-11 bg-white border border-black/15 text-black shadow-lg hover:shadow-xl transition-all duration-300 rounded-full overflow-hidden active:scale-95 flex items-center justify-center"
-          aria-label={item.label || item.name || item.platform || 'Social media'}
-          title={item.label || item.name || item.platform || 'Social media'}
-        >
-          {item.logoUrl ? (
-            <img src={getImageUrl(item.logoUrl)} alt={item.label || item.name || item.platform || 'Social media'} className="h-full w-full object-contain" />
-          ) : (
-            <Globe size={18} />
-          )}
-        </motion.a>
-      ))}
+      <div className="flex flex-col-reverse items-center gap-3 pointer-events-auto">
+        {socialLinks.map((item, idx) => {
+          const { Icon, bgClass } = getSocialPlatformConfig(item.platform);
+          return (
+            <motion.a
+              key={item.id || `float-social-${idx}`}
+              layout
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className={`w-10 h-10 sm:w-11 sm:h-11 shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 rounded-full overflow-hidden active:scale-95 flex items-center justify-center ${
+                item.logoUrl ? 'bg-white' : bgClass
+              }`}
+              aria-label={item.label || item.name || item.platform || 'Social media'}
+              title={item.label || item.name || item.platform || 'Social media'}
+            >
+              {item.logoUrl ? (
+                <img
+                  src={getImageUrl(item.logoUrl)}
+                  alt={item.label || item.name || item.platform || 'Social media'}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Icon size={18} />
+              )}
+            </motion.a>
+          );
+        })}
+      </div>
 
       {/* Scroll to Top Button */}
       <AnimatePresence>
         {isVisible && (
           <motion.button
+            layout
             onClick={scrollToTop}
-            initial={{ opacity: 0, y: 30, scale: 0.8 }}
+            initial={{ opacity: 0, y: 16, scale: 0.8 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 30, scale: 0.8 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 p-2.5 sm:p-3 bg-brand-gold hover:bg-neutral-900 text-white shadow-lg hover:shadow-xl transition-colors rounded-full focus-visible:outline-2 focus-visible:outline-brand-gold active:scale-95"
+            exit={{ opacity: 0, y: 16, scale: 0.8 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            className="pointer-events-auto w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center bg-brand-gold hover:bg-neutral-900 text-white shadow-lg hover:shadow-xl transition-colors rounded-full focus-visible:outline-2 focus-visible:outline-brand-gold active:scale-95"
             aria-label="Scroll to top"
             id="scroll-to-top-btn"
           >
@@ -107,7 +117,7 @@ const ScrollToTop = () => {
           </motion.button>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 };
 

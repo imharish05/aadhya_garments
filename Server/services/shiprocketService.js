@@ -99,7 +99,7 @@ const getPickupLocations = async () => {
 };
 
 const checkCourierServiceability = async ({ pickupPincode, deliveryPincode, weight = 0.5, cod = 0, declaredValue = 498 }) => {
-  const pickup = pickupPincode || '641104';
+  const pickup = pickupPincode || process.env.SHIPROCKET_PICKUP_PINCODE || '641104';
   const delivery = deliveryPincode;
   if (!delivery) {
     throw new Error('Delivery pincode is required to check courier serviceability');

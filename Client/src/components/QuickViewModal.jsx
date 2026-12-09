@@ -218,13 +218,13 @@ const QuickViewModal = () => {
     ? parseFloat(selectedVariant.mrp)
     : (product?.comparePrice ? parseFloat(product.comparePrice) : null);
 
-  const fmt = (v) => formatPrice(v);
+  const fmt = (v) => formatPrice(v, currencyCode, currencyRate);
 
   const inStock = selectedVariant
-    ? (selectedVariant.stock !== undefined ? selectedVariant.stock > 0 : true)
-    : product?.inStock !== false;
+    ? (selectedVariant.stock !== undefined ? Number(selectedVariant.stock) > 0 : true)
+    : Number(product?.stock || 0) > 0;
 
-  const stockLimit = selectedVariant?.stock !== undefined ? parseInt(selectedVariant.stock, 10) : (product?.stock || 10);
+  const stockLimit = selectedVariant?.stock !== undefined ? parseInt(selectedVariant.stock, 10) : parseInt(product?.stock || 0, 10);
 
   const currentSelectedAttrs = selectedVariant?.attributes || selectedAttributes;
 
@@ -362,6 +362,10 @@ const QuickViewModal = () => {
   };
 
   const handleBuyNow = () => {
+    if (!inStock || stockLimit <= 0) {
+      toast.error('This item is currently out of stock.');
+      return;
+    }
     const cartItem = {
       id: product.id,
       productId: product.id,

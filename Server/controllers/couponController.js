@@ -27,9 +27,13 @@ const getAll = async (req, res) => {
     const where = {};
     if (search) where.code = { [Op.like]: `%${search}%` };
 
+    if (req.query.admin !== 'true') {
+      where.isActive = true;
+    }
+
     if (page !== undefined || limit !== undefined) {
-      const p = Math.max(1, parseInt(page || 1, 10));
-      const l = Math.max(1, parseInt(limit || 10, 10));
+      const p = Math.max(1, parseInt(page, 10) || 1);
+      const l = Math.max(1, parseInt(limit, 10) || 10);
 
       const { count, rows } = await Coupon.findAndCountAll({
         where,

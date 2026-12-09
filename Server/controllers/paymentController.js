@@ -92,14 +92,17 @@ const initiateIdempotentRefund = async (orderId, paymentId, amount) => {
       }
     });
 
-    // 2. Log refund to audit trail
-    await InventoryMovementLog.create({
-      productId: 0,
-      orderId,
-      quantity: 0,
-      type: 'REFUND_OOS',
-      reason: `Automated refund of ${order.currency} ${amount} completed successfully via gateway ref: ${refundResult.gatewayRef}.`
-    });
+    // 2. Log refund to audit trail (only if order has a valid productId for FK)
+    const firstItem = await OrderItem.findOne({ where: { orderId }, attributes: ['productId'] });
+    if (firstItem?.productId) {
+      await InventoryMovementLog.create({
+        productId: firstItem.productId,
+        orderId,
+        quantity: 0,
+        type: 'REFUND_OOS',
+        reason: `Automated refund of ${order.currency} ${amount} completed successfully via gateway ref: ${refundResult.gatewayRef}.`
+      });
+    }
     console.log(`[Refund] Idempotent refund logged for Order ID ${orderId}`);
   } catch (err) {
     console.error(`[Refund] Error during refund of payment ${paymentId}:`, err.message);
@@ -124,6 +127,9 @@ const initiatePayment = async (req, res) => {
     });
     if (!order) {
       return res.status(404).json({ success: false, message: `Order ${orderId} not found` });
+    }
+    if (req.customer && order.customerId && order.customerId !== req.customer.id) {
+      return res.status(403).json({ success: false, message: 'Unauthorized to initiate payment for this order' });
     }
 
     if (order.status !== 'PENDING_PAYMENT') {
@@ -206,6 +212,12 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
         await transaction.rollback();
       }
       return res.json({ success: true, status: 'PAID', message: 'Payment already processed previously (no-op)' });
+    }
+    if (order.status === 'EXPIRED' || order.status === 'CANCELLED') {
+      if (transaction && !transaction.finished) {
+        await transaction.rollback();
+      }
+      return res.status(400).json({ success: false, message: `Cannot confirm payment for ${order.status} order` });
     }
 
     // Verify duplicate payment ID check at order level (excluding current order)
@@ -540,7 +552,12 @@ const getPaymentSummary = async (req, res) => {
     });
 
     const refundedSummary = await Order.findAll({
-      where: { status: 'REFUNDED' },
+      where: {
+        [Op.or]: [
+          { paymentStatus: { [Op.in]: ['REFUNDED', 'PARTIALLY_REFUNDED'] } },
+          { status: 'REFUNDED' }
+        ]
+      },
       attributes: [
         'currency',
         [sequelize.fn('SUM', sequelize.col('totalAmount')), 'totalRefunded']
@@ -636,6 +653,9 @@ const verifyPayment = async (req, res) => {
     if (order.status === 'PAID' && order.paymentStatus === 'PAID') {
       return res.json({ success: true, status: 'PAID', message: 'Order is already marked as PAID' });
     }
+    if (order.status !== 'PENDING_PAYMENT') {
+      return res.status(400).json({ success: false, message: `Order is in '${order.status}' state and cannot be verified` });
+    }
 
     // ── RAZORPAY / INR ORDER VERIFICATION ─────────────────────────────
     if (!razorpayPaymentId || !razorpayOrderId || !razorpaySignature) {
@@ -645,8 +665,8 @@ const verifyPayment = async (req, res) => {
       });
     }
 
-    // Verify order ID matches razorpay_order_id if recorded
-    if (order.razorpay_order_id && order.razorpay_order_id !== razorpayOrderId) {
+    // Strictly verify order ID matches recorded razorpay_order_id
+    if (!order.razorpay_order_id || order.razorpay_order_id !== razorpayOrderId) {
       return res.status(400).json({ success: false, message: 'Razorpay order mismatch for this order record' });
     }
 

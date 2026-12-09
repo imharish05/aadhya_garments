@@ -97,29 +97,30 @@ const calculateTrackingSteps = (currentStatus, currentPaymentStatus) => {
   }
 
   const statusLevelMap = {
-    PENDING_PAYMENT: isPaid ? 1 : 0,
-    PAID: 1,
-    PENDING: 1,
+    PENDING_PAYMENT: 0,
+    PAID: 0,
+    PENDING: 0,
     CONFIRMED: 1,
     PROCESSING: 2,
     SHIPPED: 3,
-    OUT_FOR_DELIVERY: 3,
-    DELIVERED: 4,
+    OUT_FOR_DELIVERY: 4,
+    DELIVERED: 5,
   };
 
-  const currentLevel = statusLevelMap[status] !== undefined ? statusLevelMap[status] : 1;
+  const currentLevel = statusLevelMap[status] !== undefined ? statusLevelMap[status] : 0;
 
   const baseSteps = [
-    { status: 'Placed', desc: 'Order received', level: 0 },
+    { status: 'Order Placed', desc: 'Order received', level: 0 },
     { status: 'Confirmed', desc: 'Verified & Accepted', level: 1 },
-    { status: 'Processing', desc: 'Crafting in Atelier', level: 2 },
+    { status: 'Packing', desc: 'Crafting in Atelier', level: 2 },
     { status: 'Dispatched', desc: 'In Transit', level: 3 },
-    { status: 'Delivered', desc: 'At Your Doorstep', level: 4 },
+    { status: 'Out for Delivery', desc: 'On the Way', level: 4 },
+    { status: 'Delivered', desc: 'At Your Doorstep', level: 5 },
   ];
 
   return baseSteps.map(step => ({
     ...step,
-    done: currentLevel >= step.level || (step.level === 1 && isPaid) || status === 'DELIVERED',
+    done: currentLevel >= step.level || status === 'DELIVERED',
     isCurrent: currentLevel === step.level,
   }));
 };
@@ -367,13 +368,13 @@ const OrderConfirmationPage = () => {
 
             {/* Stepper Timeline */}
             <div className="pt-6 pb-2">
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 relative">
+              <div className={`grid grid-cols-2 ${trackingSteps.length === 6 ? 'sm:grid-cols-6' : 'sm:grid-cols-5'} gap-4 relative`}>
                 {/* Connecting Track line for Desktop */}
                 <div className="hidden sm:block absolute top-[18px] left-[10%] right-[10%] h-[2px] bg-neutral-200 -z-0">
                   <div
                     className="h-full bg-gradient-to-r from-[#BEA266] to-[#17130B] transition-all duration-700"
                     style={{
-                      width: `${Math.min(100, (trackingSteps.filter(s => s.done).length - 1) * 25)}%`
+                      width: `${Math.min(100, Math.max(0, (trackingSteps.filter(s => s.done).length - 1) * (100 / Math.max(1, trackingSteps.length - 1))))}%`
                     }}
                   />
                 </div>
@@ -463,7 +464,7 @@ const OrderConfirmationPage = () => {
                       <div className="flex-1 min-w-0">
                         {productSlug ? (
                           <Link
-                            to={`/product/${productSlug}`}
+                            to={`/products/${productSlug}`}
                             className="font-medium text-xs sm:text-sm text-neutral-900 hover:text-[#996822] transition-colors line-clamp-1 block leading-snug"
                           >
                             {productName}
@@ -547,7 +548,7 @@ const OrderConfirmationPage = () => {
                 <Truck size={18} className="text-[#BEA266] shrink-0" />
                 <div className="text-xs text-neutral-600">
                   <span className="font-semibold text-neutral-900">Standard Insured Courier: </span>
-                  Dispatched in pristine luxury garment packaging with real-time transit telemetry.
+                  Delivered in proper packaging with real-time shipment tracking.
                 </div>
               </div>
             </div>

@@ -10,6 +10,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Lock background scroll whenever any modal/dialog overlay is open */
+html:has(body .fixed.inset-0:not(.pointer-events-none)),
+body:has(.fixed.inset-0:not(.pointer-events-none)) {
+  overflow: hidden !important;
+}
+
 /* ── Sleek Custom Thin Scrollbar ───────────────────────────────────────────── */
 .scrollbar-thin {
   scrollbar-width: thin;

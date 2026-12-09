@@ -125,13 +125,15 @@ const DashboardPage = () => {
     { icon: TrendingUp, label: 'Total Revenue (INR)', value: stats.totalRevenue || 0, prefix: '₹', color: '#C9A24B' },
     { icon: ShoppingBag, label: 'Total Orders', value: stats.totalOrders || 0, color: '#3B82F6' },
     { icon: Users, label: 'Total Customers', value: stats.totalCustomers || 0, color: '#8B5CF6' },
-    { icon: Clock, label: 'Pending Orders', value: stats.pendingOrders || 0, color: '#F59E0B' },
+    { icon: Clock, label: 'New Orders', value: orders.filter(o => o.status === 'PENDING' || o.status === 'PAID').length, color: '#F59E0B' },
   ];
 
   // Dynamic Chart Revenue Calculation based on INR orders
   const chartData = useMemo(() => {
     const today = new Date();
-    const filteredOrders = orders;
+    const filteredOrders = orders.filter(
+      (o) => o.status !== 'CANCELLED' && o.status !== 'REFUNDED'
+    );
     const roundVal = (v) => Math.round(Number(v || 0));
 
     const getLocalDateStr = (dateObj) => {

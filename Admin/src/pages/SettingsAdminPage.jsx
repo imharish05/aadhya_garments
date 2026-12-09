@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Save, ShieldCheck, RefreshCw, Check } from 'lucide-react';
+import { Save, ShieldCheck, RefreshCw, Check, Truck } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
 const TABS = [
   'Inventory Alerts',
+  'Shipping',
   // 'Security & OTP', // Hidden: OTP verification is strictly COD-only; un-comment when needed
 ];
 
@@ -27,6 +28,12 @@ const SettingsAdminPage = () => {
     globalLowStockThreshold: 10,
   });
 
+  // Free Shipping Threshold State
+  const [shippingSettings, setShippingSettings] = useState({
+    freeShippingThreshold: 1499,
+    codEnabled: true,
+  });
+
   // Fetch settings on mount
   useEffect(() => {
     fetchSettings();
@@ -35,9 +42,10 @@ const SettingsAdminPage = () => {
   const fetchSettings = async () => {
     setLoading(true);
     try {
-      const [otpRes, invRes] = await Promise.all([
+      const [otpRes, invRes, shipRes] = await Promise.all([
         api.get('/settings/otp_threshold').catch(() => null),
         api.get('/settings/inventory').catch(() => null),
+        api.get('/settings/shipping').catch(() => null),
       ]);
 
       if (otpRes?.data?.success && otpRes?.data?.data) {
@@ -51,6 +59,13 @@ const SettingsAdminPage = () => {
       if (invRes?.data?.success && invRes?.data?.data) {
         setInventorySettings({
           globalLowStockThreshold: invRes.data.data.globalLowStockThreshold ?? 10,
+        });
+      }
+
+      if (shipRes?.data?.success && shipRes?.data?.data) {
+        setShippingSettings({
+          freeShippingThreshold: shipRes.data.data.freeShippingThreshold ?? 1499,
+          codEnabled: shipRes.data.data.codEnabled ?? true,
         });
       }
     } catch (err) {
@@ -72,6 +87,29 @@ const SettingsAdminPage = () => {
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save inventory settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveShippingSettings = async (e) => {
+    e.preventDefault();
+    const val = Number(shippingSettings.freeShippingThreshold);
+    if (isNaN(val) || val < 0) {
+      toast.error('Please enter a valid non-negative free shipping threshold.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.put('/settings/shipping', {
+        freeShippingThreshold: val,
+        codEnabled: Boolean(shippingSettings.codEnabled),
+      });
+      setSaved(true);
+      toast.success('Shipping & COD settings saved successfully!');
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save shipping settings');
     } finally {
       setSaving(false);
     }
@@ -144,8 +182,13 @@ const SettingsAdminPage = () => {
                     label="Global Low Stock Threshold (units)"
                     id="inv-global-threshold"
                     type="number"
+                    min="0"
                     value={inventorySettings.globalLowStockThreshold}
-                    onChange={e => setInventorySettings(s => ({ ...s, globalLowStockThreshold: e.target.value }))}
+                    onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '' || Number(val) >= 0) setInventorySettings(s => ({ ...s, globalLowStockThreshold: val }));
+                    }}
                     helpText="When stock in the fulfillment hub or any warehouse falls to or below this unit limit, an alert triggers in the header notification bell."
                   />
                   <div className="pt-4 border-t border-brand-light flex items-center gap-3">
@@ -154,6 +197,59 @@ const SettingsAdminPage = () => {
                       {saving ? 'Saving...' : 'Save Inventory Threshold'}
                     </button>
                     {saved && <span className="text-green-600 text-sm font-semibold flex items-center gap-1"><Check size={14} /> Threshold updated!</span>}
+                  </div>
+                </>
+              )}
+            </form>
+          ) : tab === 'Shipping' ? (
+            <form onSubmit={handleSaveShippingSettings} className="space-y-6">
+              <div className="flex items-center gap-2 pb-3 border-b border-neutral-100">
+                <Truck className="text-brand-gold" size={20} />
+                <div>
+                  <h2 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">Free Shipping Threshold</h2>
+                  <p className="text-xs text-neutral-500">Orders with subtotal equal to or above this amount automatically qualify for free shipping in Cart &amp; Checkout.</p>
+                </div>
+              </div>
+              {loading ? (
+                <div className="py-8 text-center text-xs text-neutral-400 flex items-center justify-center gap-2">
+                  <RefreshCw size={16} className="animate-spin text-brand-gold" /> Loading shipping settings…
+                </div>
+              ) : (
+                <>
+                  <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2 mb-4">
+                    <label className="flex items-center gap-2.5 text-sm font-semibold text-neutral-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(shippingSettings.codEnabled)}
+                        onChange={e => setShippingSettings(s => ({ ...s, codEnabled: e.target.checked }))}
+                        className="w-4 h-4 accent-[#C9A24B] rounded cursor-pointer"
+                        id="shipping-cod-toggle"
+                      />
+                      <span>Enable Cash on Delivery (COD)</span>
+                    </label>
+                    <p className="text-xs text-neutral-600 pl-6">
+                      When enabled, customers will see the Cash on Delivery (COD) payment option at checkout.
+                    </p>
+                  </div>
+                  <Field
+                    label="Free Shipping Minimum Order (₹)"
+                    id="ship-free-threshold"
+                    type="number"
+                    min="0"
+                    value={shippingSettings.freeShippingThreshold}
+                    onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '' || Number(val) >= 0) setShippingSettings(s => ({ ...s, freeShippingThreshold: val }));
+                    }}
+                    helpText="Set to 0 to offer free shipping on all orders. Default is ₹1,499."
+                  />
+                  <div className="pt-4 border-t border-brand-light flex items-center gap-3">
+                    <button type="submit" disabled={saving} className="btn-primary flex items-center gap-2 text-sm px-5 py-2.5" id="settings-save-ship">
+                      {saving ? <RefreshCw size={15} className="animate-spin" /> : <Save size={15} />}
+                      {saving ? 'Saving...' : 'Save Free Shipping Threshold'}
+                    </button>
+                    {saved && <span className="text-green-600 text-sm font-semibold flex items-center gap-1"><Check size={14} /> Free shipping threshold updated!</span>}
                   </div>
                 </>
               )}
@@ -174,6 +270,21 @@ const SettingsAdminPage = () => {
                 </div>
               ) : (
                 <>
+                  <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2 mb-4">
+                    <label className="flex items-center gap-2.5 text-sm font-semibold text-neutral-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(shippingSettings.codEnabled)}
+                        onChange={e => setShippingSettings(s => ({ ...s, codEnabled: e.target.checked }))}
+                        className="w-4 h-4 accent-[#C9A24B] rounded cursor-pointer"
+                        id="shipping-cod-toggle"
+                      />
+                      <span>Enable Cash on Delivery (COD)</span>
+                    </label>
+                    <p className="text-xs text-neutral-600 pl-6">
+                      When enabled, customers will see the Cash on Delivery (COD) payment option at checkout.
+                    </p>
+                  </div>
                   {/* Highlighted COD-Only Toggle Box */}
                   <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-xl space-y-2">
                     <label className="flex items-center gap-2.5 text-sm font-semibold text-neutral-900 cursor-pointer">
@@ -232,9 +343,14 @@ const SettingsAdminPage = () => {
                       label="Order Value Threshold (₹)"
                       id="otp-inr-threshold"
                       type="number"
+                      min="0"
                       value={otpSettings.inrThreshold}
                       disabled={otpSettings.codOnly}
-                      onChange={e => setOtpSettings(s => ({ ...s, inrThreshold: e.target.value }))}
+                      onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || Number(val) >= 0) setOtpSettings(s => ({ ...s, inrThreshold: val }));
+                      }}
                       helpText={otpSettings.codOnly ? "Bypassed because 'Require OTP ONLY for Cash on Delivery' is active." : "Orders exceeding this total will trigger a mandatory 6-digit email OTP verification before placement."}
                     />
 

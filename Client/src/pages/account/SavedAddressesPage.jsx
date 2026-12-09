@@ -46,14 +46,14 @@ export default function SavedAddressesPage() {
     perform(() => editing ? api.put(`/customers/addresses/${editing}`, form) : api.post('/customers/addresses', form), editing ? 'Address updated.' : 'Address saved.');
   };
   const isExistingDefault = addresses.some(row => row.id === editing && row.isDefault);
-  return <section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm md:p-6">
+  return <section className="rounded-lg border border-neutral-200 bg-white p-3 sm:p-5 shadow-sm md:p-6">
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div><h1 className="font-playfair text-xl font-semibold text-brand-text">Saved Addresses</h1><p className="mt-1 text-sm text-brand-grey">Keep your delivery details ready for a faster checkout.</p></div>
       {!form && <button type="button" onClick={() => open()} disabled={busy} className="btn-primary flex items-center gap-2 px-4 py-2 text-xs"><Plus size={15} /> Add address</button>}
     </div>
     {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error} <button type="button" onClick={load} disabled={busy} className="underline">Reload</button></p>}
     {message && <p role="status" className="mb-4 flex items-center gap-2 text-sm text-green-700"><Check size={16} />{message}</p>}
-    {form && <form onSubmit={save} className="mb-6 rounded-lg border border-brand-gold/40 bg-brand-light/30 p-4 md:p-5">
+    {form && <form onSubmit={save} className="mb-6 rounded-lg border border-brand-gold/40 bg-brand-light/30 p-3 sm:p-4 md:p-5">
       <h2 className="mb-4 font-playfair text-lg font-semibold">{editing ? 'Edit address' : 'New address'}</h2>
       <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
         <label className="block text-xs font-medium text-brand-text">Label<input ref={firstInput} value={form.label} required maxLength={40} onChange={e => setForm({ ...form, label: e.target.value })} placeholder="Home or Work" className="mt-1.5 w-full rounded border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:border-brand-gold focus:outline-none" /></label>

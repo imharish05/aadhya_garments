@@ -154,12 +154,6 @@ const getMyDeliveredItems = async (req, res) => {
         {
           model: OrderItem,
           as: 'items',
-          where: {
-            [Op.or]: [
-              { returnStatus: null },
-              { returnStatus: 'NONE' }
-            ]
-          },
           required: false,
           include: [{ model: Product, as: 'product', attributes: ['id', 'name', 'slug', 'defaultProductImage', 'images'] }],
         },
@@ -383,6 +377,7 @@ const updateReview = async (req, res) => {
 
     if (title !== undefined) review.title = title;
     if (body) review.body = body;
+    review.isApproved = false;
 
     await review.save();
 
@@ -390,7 +385,7 @@ const updateReview = async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Review updated successfully!',
+      message: 'Review updated and sent for admin approval!',
       review,
       productStats: updatedStats,
     });

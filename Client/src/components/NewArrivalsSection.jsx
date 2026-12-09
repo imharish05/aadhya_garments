@@ -116,7 +116,7 @@ export const NewArrivalsSection = () => {
               <button
                 type="button"
                 onClick={() => scrollSlider('left')}
-                className="hidden sm:flex absolute -left-4 lg:-left-5 top-1/2 -translate-y-1/2 z-10 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border border-neutral-200 hover:bg-brand-gold hover:border-brand-gold text-neutral-800 hover:text-black items-center justify-center active:scale-95 transition-all shadow-md cursor-pointer"
+                className="flex absolute left-1 sm:-left-4 lg:-left-5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-full bg-white/95 border border-neutral-200 hover:bg-brand-gold hover:border-brand-gold text-neutral-800 hover:text-black items-center justify-center active:scale-95 transition-all shadow-md cursor-pointer"
                 aria-label="Previous products"
               >
                 <ChevronLeft size={18} />
@@ -141,7 +141,7 @@ export const NewArrivalsSection = () => {
               <button
                 type="button"
                 onClick={() => scrollSlider('right')}
-                className="hidden sm:flex absolute -right-4 lg:-right-5 top-1/2 -translate-y-1/2 z-10 w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white border border-neutral-200 hover:bg-brand-gold hover:border-brand-gold text-neutral-800 hover:text-black items-center justify-center active:scale-95 transition-all shadow-md cursor-pointer"
+                className="flex absolute right-1 sm:-right-4 lg:-right-5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10 rounded-full bg-white/95 border border-neutral-200 hover:bg-brand-gold hover:border-brand-gold text-neutral-800 hover:text-black items-center justify-center active:scale-95 transition-all shadow-md cursor-pointer"
                 aria-label="Next products"
               >
                 <ChevronRight size={18} />

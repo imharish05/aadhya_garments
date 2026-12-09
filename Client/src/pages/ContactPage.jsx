@@ -80,35 +80,108 @@ const labelCls = 'mb-2 block font-inter text-[11px] font-semibold uppercase trac
 
 const ContactPage = () => {
   const [formData, setFormData] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
+  const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [officeInfo, setOfficeInfo] = useState(null);
 
   useEffect(() => {
     document.title = 'Contact Us — Twin A Apparels';
     window.scrollTo(0, 0);
+    api.get('/site-settings/about')
+      .then((res) => {
+        if (res.data?.success && res.data?.data) {
+          const d = res.data.data;
+          if (d?.office) setOfficeInfo(d.office);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const contactCards = [
+    {
+      icon: MapPin,
+      title: 'Visit us',
+      lines: Array.isArray(officeInfo?.address) && officeInfo.address.length > 0
+        ? officeInfo.address
+        : (typeof officeInfo?.address === 'string' && officeInfo.address.trim()
+            ? officeInfo.address.split('\n').filter(Boolean)
+            : CONTACT.cards[0].lines),
+      mapsUrl: officeInfo?.mapsUrl || null,
+      theme: 'white',
+    },
+    {
+      icon: Phone,
+      title: 'Call us',
+      lines: officeInfo?.phone
+        ? [{ text: officeInfo.phone, href: `tel:${officeInfo.phone.replace(/\s+/g, '')}` }]
+        : CONTACT.cards[1].lines,
+      theme: 'white',
+    },
+    {
+      icon: Mail,
+      title: 'Email us',
+      lines: officeInfo?.email
+        ? [{ text: officeInfo.email, href: `mailto:${officeInfo.email}` }]
+        : CONTACT.cards[2].lines,
+      theme: 'white',
+    },
+  ];
+
+  const validateForm = (data = formData) => {
+    const nextErrors = {};
+    const name = (data.name || '').trim();
+    const email = (data.email || '').trim();
+    const phone = (data.phone || '').trim();
+    const message = (data.message || '').trim();
+
+    if (!name) nextErrors.name = 'Full name is required.';
+    else if (name.length < 2) nextErrors.name = 'Name must be at least 2 characters.';
+
+    if (!email) nextErrors.email = 'Email address is required.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      nextErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (!phone || !validatePhoneNumber(phone)) {
+      nextErrors.phone = 'Please enter a valid 10-digit mobile number.';
+    }
+
+    if (!message) nextErrors.message = 'Please enter your message.';
+    else if (message.length < 10) nextErrors.message = 'Message must be at least 10 characters.';
+
+    return nextErrors;
+  };
 
   const handleChange = e => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: '' }));
+    }
   };
 
   const handleSubmit = async e => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.phone || !formData.message) {
-      toast.error('Please complete all required fields.');
-      return;
-    }
-    if (!validatePhoneNumber(formData.phone)) {
-      toast.error('Please enter a valid phone number with country code.');
+    const nextErrors = validateForm(formData);
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0]);
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await api.post('/contact', { ...formData, subject: formData.subject.trim() || 'General Inquiry' });
+      const res = await api.post('/contact-enquiries', {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        subject: formData.subject.trim() || 'General Inquiry',
+        message: formData.message.trim(),
+      });
       if (res.data && res.data.success) {
         toast.success(res.data.message || 'Your enquiry has been received. We will contact you shortly.');
         setFormData({ name: '', email: '', phone: '', subject: '', message: '' });
+        setErrors({});
       } else {
         toast.error(res.data?.message || 'Unable to submit your message. Please try again.');
       }
@@ -188,7 +261,7 @@ const ContactPage = () => {
 
             {/* Cards share the remaining height equally */}
             <ul className="mt-8 flex flex-1 flex-col gap-4" aria-label="Contact details">
-              {CONTACT.cards.map((c, i) => {
+              {contactCards.map((c, i) => {
                 const t = THEMES[c.theme];
                 const Icon = c.icon;
   return (
@@ -205,7 +278,15 @@ const ContactPage = () => {
                           <div className="mt-2 space-y-0.5 text-[14px] leading-relaxed">
                             {c.lines.map(line =>
                               typeof line === 'string' ? (
-                                <p key={line} className={t.body}>{line}</p>
+                                c.mapsUrl ? (
+                                  <p key={line} className={t.body}>
+                                    <a href={c.mapsUrl} target="_blank" rel="noreferrer" className={`break-words transition-colors ${t.link}`}>
+                                      {line}
+                                    </a>
+                                  </p>
+                                ) : (
+                                  <p key={line} className={t.body}>{line}</p>
+                                )
                               ) : (
                                 <p key={line.text} className={t.body}>
                                   <a href={line.href} className={`break-words transition-colors ${t.link}`}>
@@ -228,16 +309,19 @@ const ContactPage = () => {
           <FadeUp delay={0.1} className="h-full">
             <form
               onSubmit={handleSubmit}
+              noValidate
               className="flex h-full flex-col gap-6 rounded-[1.75rem] md:rounded-[2.5rem] bg-white p-6 sm:p-8 md:p-12 shadow-[0_14px_40px_rgba(0,0,0,0.08)]"
             >
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
                   <label className={labelCls} htmlFor="name">Full name <span className="text-[#BEA266]">*</span></label>
-                  <input id="name" name="name" type="text" required value={formData.name} onChange={handleChange} placeholder="Your name" className={inputCls} />
+                  <input id="name" name="name" type="text" required value={formData.name} onChange={handleChange} placeholder="Your name" className={`${inputCls} ${errors.name ? 'border-red-500 focus:border-red-600' : ''}`} />
+                  {errors.name && <p className="mt-1.5 text-xs text-red-600">{errors.name}</p>}
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="email">Email <span className="text-[#BEA266]">*</span></label>
-                  <input id="email" name="email" type="email" required value={formData.email} onChange={handleChange} placeholder="you@example.com" className={inputCls} />
+                  <input id="email" name="email" type="email" required value={formData.email} onChange={handleChange} placeholder="you@example.com" className={`${inputCls} ${errors.email ? 'border-red-500 focus:border-red-600' : ''}`} />
+                  {errors.email && <p className="mt-1.5 text-xs text-red-600">{errors.email}</p>}
                 </div>
               </div>
 
@@ -251,10 +335,14 @@ const ContactPage = () => {
                     value={formData.phone}
                     allowedCountries={['IN']}
                     defaultCountry="IN"
-                    onChange={val => setFormData(prev => ({ ...prev, phone: val }))}
+                    onChange={val => {
+                      setFormData(prev => ({ ...prev, phone: val }));
+                      if (errors.phone) setErrors(prev => ({ ...prev, phone: '' }));
+                    }}
                     className="w-full"
                     inputClassName="py-3.5 text-sm px-4 bg-transparent"
                   />
+                  {errors.phone && <p className="mt-1.5 text-xs text-red-600">{errors.phone}</p>}
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="subject">Enquiry subject</label>
@@ -281,8 +369,9 @@ const ContactPage = () => {
                   value={formData.message}
                   onChange={handleChange}
                   placeholder="How can we help you?"
-                  className={`${inputCls} min-h-[9rem] flex-1 resize-none`}
+                  className={`${inputCls} min-h-[9rem] flex-1 resize-none ${errors.message ? 'border-red-500 focus:border-red-600' : ''}`}
                 />
+                {errors.message && <p className="mt-1.5 text-xs text-red-600">{errors.message}</p>}
               </div>
 
               <button
@@ -329,7 +418,21 @@ const ContactPage = () => {
                   {item.logoUrl ? (
                     <img src={getImageUrl(item.logoUrl)} alt="" className="h-7 w-7 shrink-0 object-contain" />
                   ) : (
-                    <Icon size={15} />
+                    <span
+                      className={`h-7 w-7 shrink-0 rounded-full flex items-center justify-center text-white ${
+                        item.platform === 'instagram'
+                          ? 'bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888]'
+                          : item.platform === 'whatsapp'
+                          ? 'bg-[#25D366]'
+                          : item.platform === 'facebook'
+                          ? 'bg-[#1877F2]'
+                          : item.platform === 'youtube'
+                          ? 'bg-[#FF0000]'
+                          : 'bg-[#BEA266]'
+                      }`}
+                    >
+                      <Icon size={14} />
+                    </span>
                   )}
                   <span>{label}</span>
                 </a>

@@ -19,9 +19,10 @@ import { closeCart, removeLocal, addLocal, clearLocal } from '../redux/slices/ca
 import { formatPrice } from '../utils/currency';
 import { getImageUrl } from '../utils/imageUrl';
 import { formatVariantName } from '../utils/variantFormatter';
+import api from '../services/api';
 import { toast } from 'react-hot-toast';
 
-const FREE_SHIPPING_THRESHOLD = 1499;
+const DEFAULT_FREE_SHIPPING_THRESHOLD = 1499;
 const FALLBACK_CART_IMAGE = 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=240';
 
 const CartItemImage = ({ src, alt, onClick, isSyncing }) => {
@@ -81,10 +82,23 @@ const CartDrawer = () => {
   const navigate = useNavigate();
   const { isOpen, items = [], subtotal = 0, syncing = false } = useSelector(s => s.cart);
   const { code: currencyCode, rate: currencyRate } = useSelector(s => s.currency);
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(DEFAULT_FREE_SHIPPING_THRESHOLD);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    api.get('/site-settings/shipping')
+      .then((res) => {
+        const val = res.data?.data?.freeShippingThreshold;
+        if (val !== undefined && !isNaN(Number(val))) {
+          setFreeShippingThreshold(Math.max(0, Number(val)));
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
 
   const totalItemCount = items.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
-  const progressPct = Math.min((subtotal / FREE_SHIPPING_THRESHOLD) * 100, 100);
-  const remainingForFreeShipping = Math.max(FREE_SHIPPING_THRESHOLD - subtotal, 0);
+  const progressPct = freeShippingThreshold <= 0 ? 100 : Math.min((subtotal / freeShippingThreshold) * 100, 100);
+  const remainingForFreeShipping = Math.max(freeShippingThreshold - subtotal, 0);
 
   const fmt = (v) => formatPrice(v, currencyCode, currencyRate);
 
@@ -466,9 +480,30 @@ const CartDrawer = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        if (window.confirm('Are you sure you want to clear all items from your bag?')) {
-                          dispatch(clearLocal());
-                        }
+                        toast((t) => (
+                          <div className="flex flex-col items-center text-center gap-3 px-2 py-1">
+                            <p className="text-sm sm:text-base font-semibold text-neutral-900">Clear all items from your bag?</p>
+                            <div className="flex items-center justify-center gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => toast.dismiss(t.id)}
+                                className="px-4 py-1.5 text-xs sm:text-sm rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 font-medium cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  toast.dismiss(t.id);
+                                  dispatch(clearLocal());
+                                }}
+                                className="px-4 py-1.5 text-xs sm:text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold cursor-pointer"
+                              >
+                                Clear Bag
+                              </button>
+                            </div>
+                          </div>
+                        ), { duration: 6000 });
                       }}
                       className="text-neutral-400 hover:text-rose-500 font-medium transition-colors"
                     >

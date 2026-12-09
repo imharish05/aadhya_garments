@@ -255,14 +255,19 @@ const ReportsAdminPage = () => {
   const summaryMetrics = useMemo(() => {
     if (reportType === 'sales') {
       const sourceData = filteredData;
-      const totalRevINR = sourceData.reduce((sum, r) => sum + (r.net || r.totalAmount || 0), 0);
-      const totalOrd = sourceData.length;
+      const isRefunded = (r) => r.status === 'REFUNDED' || r.paymentStatus === 'REFUNDED' || r.paymentStatus === 'PARTIALLY_REFUNDED';
+      const activeOrders = sourceData.filter(r => r.status !== 'CANCELLED' && !isRefunded(r));
+      const refundedOrders = sourceData.filter(isRefunded);
+      const totalRevINR = activeOrders.reduce((sum, r) => sum + (r.net || r.totalAmount || 0), 0);
+      const totalRefundedINR = refundedOrders.reduce((sum, r) => sum + (r.net || r.totalAmount || 0), 0);
+      const totalOrd = activeOrders.length;
       const avgOrderVal = totalOrd > 0 ? Math.round(totalRevINR / totalOrd) : 0;
 
       return [
         { label: 'Total Sales', value: fmtINR(totalRevINR), icon: TrendingUp },
         { label: 'Total Orders', value: totalOrd.toLocaleString('en-IN'), icon: ShoppingBag },
         { label: 'Average Order Value (AOV)', value: fmtINR(avgOrderVal), icon: CreditCard },
+        { label: 'Total Refunded', value: fmtINR(totalRefundedINR), icon: AlertCircle },
       ];
     } 
     

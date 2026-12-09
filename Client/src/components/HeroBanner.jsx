@@ -122,7 +122,7 @@ const HeroBanner = () => {
                 <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/80 via-black/40 to-transparent">
                   <div
                     key={`hero-caption-${s.id}-${current}`}
-                    className="max-w-xl px-5 pb-12 text-center text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.5)] sm:max-w-2xl sm:px-10 sm:pb-14 lg:pb-16"
+                    className="max-w-xl px-12 pb-12 text-center text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.5)] sm:max-w-2xl sm:px-14 md:px-16 sm:pb-14 lg:pb-16"
                   >
                     {s.title && (
                       <StaggeredText

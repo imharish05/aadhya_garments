@@ -83,7 +83,7 @@ const ProductDetailsPage = () => {
   const { items: cartItems } = useSelector(s => s.cart);
   const { code: currencyCode, rate: currencyRate } = useSelector(s => s.currency);
 
-  const fmt = (v) => formatPrice(v);
+  const fmt = (v) => formatPrice(v, currencyCode, currencyRate);
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
@@ -189,7 +189,7 @@ const ProductDetailsPage = () => {
           productId: product.id,
         }));
         if (updateReview.fulfilled.match(res)) {
-          toast.success('Your review has been updated!');
+          toast.success('Your review has been updated and sent for admin approval!');
           setReviewModalOpen(false);
           if (product?.slug) dispatch(fetchProduct(product.slug));
         } else {
@@ -204,7 +204,7 @@ const ProductDetailsPage = () => {
           body: reviewBody,
         }));
         if (createReview.fulfilled.match(res)) {
-          toast.success('Thank you! Your review has been published.');
+          toast.success('Thank you! Your review has been submitted for admin approval.');
           setReviewModalOpen(false);
           if (product?.slug) dispatch(fetchProduct(product.slug));
         } else {
@@ -1450,9 +1450,30 @@ const ProductDetailsPage = () => {
                               <button
                                 type="button"
                                 onClick={() => {
-                                  if (window.confirm('Are you sure you want to delete your review?')) {
-                                    handleDeleteReview(review.id);
-                                  }
+                                  toast((t) => (
+                                    <div className="flex flex-col items-center text-center gap-3 px-2 py-1">
+                                      <p className="text-sm sm:text-base font-semibold text-neutral-900">Delete your review?</p>
+                                      <div className="flex items-center justify-center gap-2.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => toast.dismiss(t.id)}
+                                          className="px-4 py-1.5 text-xs sm:text-sm rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 font-medium cursor-pointer"
+                                        >
+                                          Cancel
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            toast.dismiss(t.id);
+                                            handleDeleteReview(review.id);
+                                          }}
+                                          className="px-4 py-1.5 text-xs sm:text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold cursor-pointer"
+                                        >
+                                          Delete
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ), { duration: 6000 });
                                 }}
                                 className="text-xs font-sans text-red-600 hover:text-red-800 flex items-center gap-1 px-2.5 py-1 rounded border border-red-200 hover:border-red-400 cursor-pointer transition-colors"
                               >
@@ -1497,12 +1518,12 @@ const ProductDetailsPage = () => {
         {/* Luxury Review Modal Form */}
         <AnimatePresence>
           {reviewModalOpen && (
-            <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => setReviewModalOpen(false)}>
+            <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-[150] flex items-center justify-center p-4 sm:p-6 overflow-y-auto" onClick={() => setReviewModalOpen(false)}>
               <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 16 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 16 }}
-                className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative border border-[#EFECE6] my-8"
+                className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative border border-[#EFECE6]"
                 onClick={e => e.stopPropagation()}
               >
                 <button
@@ -1577,60 +1598,13 @@ const ProductDetailsPage = () => {
                       Detailed Review Comments *
                     </label>
                     <textarea
-                      rows={4}
+                      rows={5}
                       value={reviewBody}
                       onChange={e => setReviewBody(e.target.value)}
                       placeholder="Share your experience regarding the fabric feel, drape, sizing, stitching, or packaging..."
                       className="w-full px-4 py-3 border border-neutral-200 rounded-xl text-sm focus:border-[#BEA266] focus:ring-1 focus:ring-[#BEA266] focus:outline-none resize-none font-montserrat leading-relaxed"
                       required
                     />
-                  </div>
-
-                  {/* Photo Upload (Optional) */}
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-700 mb-1.5 uppercase tracking-wider font-montserrat">
-                      Attach Photo <span className="font-normal text-neutral-400 normal-case">(Optional · Max 5MB)</span>
-                    </label>
-                    {reviewImagePreview ? (
-                      <div className="relative inline-block">
-                        <img
-                          src={reviewImagePreview}
-                          alt="Review preview"
-                          className="w-24 h-24 object-cover rounded-xl border border-neutral-200 shadow-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReviewImage(null);
-                            setReviewImagePreview(null);
-                            if (reviewImageRef.current) reviewImageRef.current.value = '';
-                          }}
-                          className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors shadow-xs cursor-pointer"
-                          aria-label="Remove image"
-                        >
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex items-center gap-3 cursor-pointer w-full border border-dashed border-neutral-300 hover:border-[#BEA266] rounded-xl px-4 py-3 transition-colors bg-[#FAF8F5] hover:bg-amber-50/30 group">
-                        <span className="text-2xl text-neutral-400 group-hover:text-[#BEA266] transition-colors">📷</span>
-                        <div>
-                          <p className="text-xs font-semibold text-neutral-700 group-hover:text-[#BEA266] transition-colors font-montserrat">
-                            Upload a picture of your garment
-                          </p>
-                          <p className="text-[10px] text-neutral-400 mt-0.5 font-montserrat">
-                            JPG, PNG, WEBP up to 5MB
-                          </p>
-                        </div>
-                        <input
-                          ref={reviewImageRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handleReviewImageChange}
-                        />
-                      </label>
-                    )}
                   </div>
 
                   <div className="flex justify-end gap-3 pt-3">

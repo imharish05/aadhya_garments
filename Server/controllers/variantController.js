@@ -135,11 +135,11 @@ const add = async (req, res) => {
     let galleryPaths = [];
     if (req.files && Array.isArray(req.files)) {
       for (const file of req.files) {
-        const p = await buildImagePath(file);
+        const p = await getUploadedUrl(file, 'products');
         if (p) galleryPaths.push(p);
       }
     } else if (req.file) {
-      const p = await buildImagePath(req.file);
+      const p = await getUploadedUrl(req.file, 'products');
       if (p) galleryPaths.push(p);
     }
 
@@ -273,12 +273,12 @@ const update = async (req, res) => {
 
     let galleryPaths = [];
     if (req.files && Array.isArray(req.files)) {
-      req.files.forEach(file => {
-        const p = buildImagePath(file);
+      for (const file of req.files) {
+        const p = await getUploadedUrl(file, 'products');
         if (p) galleryPaths.push(p);
-      });
+      }
     } else if (req.file) {
-      const p = buildImagePath(req.file);
+      const p = await getUploadedUrl(req.file, 'products');
       if (p) galleryPaths.push(p);
     }
 

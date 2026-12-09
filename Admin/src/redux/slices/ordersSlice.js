@@ -31,6 +31,10 @@ const ordersSlice = createSlice({
         state.page = action.payload.page || 1;
         state.totalPages = action.payload.totalPages || 1;
       })
+      .addCase(fetchAdminOrders.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
       .addCase(updateOrderStatus.fulfilled, (state, action) => { const idx = state.items.findIndex(o => o.id === action.payload.id); if (idx > -1) state.items[idx] = action.payload; });
   },
 });

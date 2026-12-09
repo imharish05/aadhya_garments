@@ -47,7 +47,7 @@ export default function CategoryGridExpand({ categories = [], allHref = "/produc
     el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
   };
 
-  const showArrows = categories.length > 3;
+  const showArrows = categories.length > 4;
 
   const arrowBtn =
     "hidden md:grid absolute top-1/2 -translate-y-1/2 z-20 h-9 w-9 place-items-center rounded-full border border-neutral-300 bg-white text-neutral-900 shadow-sm hover:bg-brand-gold hover:text-black hover:border-brand-gold transition-colors active:scale-95";
@@ -97,7 +97,7 @@ export default function CategoryGridExpand({ categories = [], allHref = "/produc
 
           <div
             ref={trackRef}
-            className={`relative flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth px-1 -mx-1 py-1 ${categories.length <= 3 ? "md:justify-center" : ""}`}
+            className={`relative flex gap-2.5 sm:gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth px-1 -mx-1 py-1 ${categories.length <= 4 ? "md:justify-center" : ""}`}
             style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
           >
             {categories.map((cat, idx) => (
@@ -110,7 +110,7 @@ export default function CategoryGridExpand({ categories = [], allHref = "/produc
                   delay: reduceMotion ? 0 : Math.min(idx, 5) * 0.06,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className="w-[36vw] min-w-[125px] max-w-[155px] sm:w-[32vw] md:w-[calc((100%-24px)/3)] md:max-w-none shrink-0 snap-start"
+                className="w-[36vw] min-w-[125px] max-w-[155px] sm:w-[32vw] md:w-[calc((100%-36px)/4)] md:max-w-none shrink-0 snap-start"
               >
                   <Link
                     to={cat.href}
@@ -133,7 +133,7 @@ export default function CategoryGridExpand({ categories = [], allHref = "/produc
                     <div
                       className="absolute bottom-2 left-2 sm:bottom-2.5 sm:left-2.5 flex items-center gap-1.5 sm:gap-2 rounded-full bg-white/95 py-1 pl-2.5 pr-1 sm:py-[5px] sm:pl-3 sm:pr-[5px] text-[11px] sm:text-[13px] font-medium text-neutral-900 shadow-sm max-w-[calc(100%-16px)]"
                     >
-                      <span className="truncate max-w-[80px] sm:max-w-none">
+                      <span className="whitespace-nowrap">
                         {cat.name}
                       </span>
                       <span className="grid h-5 w-5 sm:h-6 sm:w-6 shrink-0 place-items-center rounded-full bg-neutral-900 text-white transition-all duration-300 group-hover:bg-brand-gold group-hover:text-black group-hover:rotate-45">

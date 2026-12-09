@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Instagram, Facebook, Youtube, Twitter, Mail, Phone, Globe, MessageCircle } from 'lucide-react';
+import { Mail, Phone } from 'lucide-react';
 import Logo from './Logo';
 import api from '../services/api';
 import { getImageUrl } from '../utils/imageUrl';
+import { getSocialPlatformConfig } from '../utils/socialMedia';
 import { StaggeredText } from './animations';
 
 const Footer = () => {
@@ -69,22 +70,23 @@ const Footer = () => {
                   { platform: 'twitter', label: 'Twitter', url: socialMedia?.twitter },
                 ].filter((l) => Boolean(l.url))
             ).map((item, i) => {
-              const IconMap = { whatsapp: MessageCircle, instagram: Instagram, facebook: Facebook, youtube: Youtube, twitter: Twitter };
-              const Icon = IconMap[item.platform] || Globe;
+              const { Icon, bgClass } = getSocialPlatformConfig(item.platform);
               return (
                 <a
                   key={item.id || i}
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-9 h-9 border border-white/40 text-white rounded-lg flex items-center justify-center overflow-hidden hover:border-brand-gold hover:text-brand-gold transition-all duration-200 focus-visible:outline-white"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center overflow-hidden hover:scale-110 active:scale-95 transition-transform duration-200 focus-visible:outline-white ${
+                    item.logoUrl ? 'bg-transparent' : bgClass
+                  }`}
                   aria-label={item.label || item.platform}
                   title={item.label || item.platform}
                 >
                   {item.logoUrl ? (
-                    <img src={getImageUrl(item.logoUrl)} alt={item.label || item.platform} className="w-full h-full object-contain p-0.5" />
+                    <img src={getImageUrl(item.logoUrl)} alt={item.label || item.platform} className="w-full h-full object-cover" />
                   ) : (
-                    <Icon size={16} />
+                    <Icon size={17} />
                   )}
                 </a>
               );
@@ -163,7 +165,7 @@ const Footer = () => {
 
       {/* Bottom Bar */}
       <div className="border-t border-white/10">
-        <div className="max-w-site mx-auto px-4 sm:px-6 md:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-white/90 text-xs text-center sm:text-left">
+        <div className="max-w-site mx-auto pl-4 sm:pl-6 md:pl-8 pr-16 sm:pr-20 pt-5 pb-8 sm:pb-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-white/90 text-xs text-center sm:text-left">
           <p>© {new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
           <p>
             Developed by{' '}

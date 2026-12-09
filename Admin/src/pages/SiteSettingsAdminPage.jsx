@@ -18,13 +18,42 @@ import {
   Globe,
   Pencil,
   XCircle,
+  Instagram,
+  Facebook,
+  Youtube,
+  Linkedin,
 } from 'lucide-react';
+
+const WhatsAppLogo = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.531.078-1.203.109-1.938-.125-.453-.141-1.031-.328-1.766-.641-3.094-1.328-5.109-4.453-5.266-4.656-.156-.203-1.266-1.688-1.266-3.219 0-1.531.797-2.281 1.078-2.594.281-.313.609-.391.813-.391.203 0 .406 0 .578.016.188.016.438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.297.5-.156.172-.313.391-.453.516-.156.141-.313.297-.141.594.172.297.781 1.281 1.672 2.078 1.156 1.016 2.125 1.328 2.422 1.484.297.156.469.125.641-.078.172-.203.75-.875.953-1.172.203-.297.406-.25.672-.156.266.094 1.719.813 2.016.953.297.156.5.219.578.344.078.125.078.734-.172 1.438z" />
+  </svg>
+);
+
+const XLogo = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+  </svg>
+);
 import AdminLayout from '../components/AdminLayout';
 import CtaLinkInput from '../components/CtaLinkInput';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { validateImageFile } from '../utils/fileValidation';
 import { getImageUrl } from '../utils/imageUrl';
+
+const SOCIAL_PLATFORM_CONFIG = {
+  whatsapp: { Icon: WhatsAppLogo, bgClass: 'bg-[#25D366] text-white' },
+  instagram: { Icon: Instagram, bgClass: 'bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white' },
+  facebook: { Icon: Facebook, bgClass: 'bg-[#1877F2] text-white' },
+  youtube: { Icon: Youtube, bgClass: 'bg-[#FF0000] text-white' },
+  twitter: { Icon: XLogo, bgClass: 'bg-neutral-900 text-white' },
+  linkedin: { Icon: Linkedin, bgClass: 'bg-[#0A66C2] text-white' },
+  custom: { Icon: Globe, bgClass: 'bg-neutral-800 text-white' },
+};
+
+const getSocialPlatformConfig = (platform) =>
+  SOCIAL_PLATFORM_CONFIG[platform?.toLowerCase()] || SOCIAL_PLATFORM_CONFIG.custom;
 
 const TABS = [
   { id: 'hero', label: 'Hero & Hang Tags', icon: Sparkles },
@@ -221,7 +250,7 @@ const SiteSettingsAdminPage = () => {
   }, []);
 
   // Generic image picker handler
-  const processImagePicker = (eOrFile, setFile, setPreview, ref) => {
+  const processImagePicker = (eOrFile, setFile, setPreview, ref, options = {}) => {
     const file = eOrFile instanceof File ? eOrFile : eOrFile.target?.files?.[0];
     if (file) {
       const val = validateImageFile(file, { maxSizeMB: 5 });
@@ -230,9 +259,30 @@ const SiteSettingsAdminPage = () => {
         if (ref?.current) ref.current.value = '';
         return;
       }
-      setFile(file);
       const reader = new FileReader();
-      reader.onloadend = () => setPreview(reader.result);
+      reader.onloadend = () => {
+        if (options.requireSquare) {
+          const img = new Image();
+          img.onload = () => {
+            const ratio = img.width / img.height;
+            if (Math.abs(ratio - 1) > 0.05) {
+              toast.error(`Image must have a 1:1 square aspect ratio (uploaded: ${img.width}×${img.height}px).`);
+              if (ref?.current) ref.current.value = '';
+              return;
+            }
+            setFile(file);
+            setPreview(reader.result);
+          };
+          img.onerror = () => {
+            toast.error('Unable to read image dimensions.');
+            if (ref?.current) ref.current.value = '';
+          };
+          img.src = reader.result;
+        } else {
+          setFile(file);
+          setPreview(reader.result);
+        }
+      };
       reader.readAsDataURL(file);
     }
   };
@@ -1123,9 +1173,14 @@ const SiteSettingsAdminPage = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Main Craftsmanship Image */}
                     <div className="border border-brand-light rounded-xl p-4 bg-neutral-50/50 space-y-3">
-                      <span className="text-xs font-bold text-brand-text block">
-                        Main Collage Photo (Large)
-                      </span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-brand-text">
+                          Main Collage Photo (Large)
+                        </span>
+                        <span className="text-[10px] font-semibold text-brand-gold bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full">
+                          1:1 Square
+                        </span>
+                      </div>
                       <div
                         onClick={() => missionMainRef.current?.click()}
                         onDragEnter={(e) => { e.preventDefault(); setMissionMainDragging(true); }}
@@ -1135,10 +1190,10 @@ const SiteSettingsAdminPage = () => {
                           e.preventDefault();
                           setMissionMainDragging(false);
                           if (e.dataTransfer.files?.[0]) {
-                            processImagePicker(e.dataTransfer.files[0], setMissionMainFile, setMissionMainPreview, missionMainRef);
+                            processImagePicker(e.dataTransfer.files[0], setMissionMainFile, setMissionMainPreview, missionMainRef, { requireSquare: true });
                           }
                         }}
-                        className={`border-2 border-dashed rounded-xl h-36 flex flex-col items-center justify-center cursor-pointer transition-all ${
+                        className={`border-2 border-dashed rounded-xl w-48 aspect-square mx-auto flex flex-col items-center justify-center cursor-pointer transition-all ${
                           missionMainDragging
                             ? 'border-brand-gold bg-amber-50/20'
                             : 'border-brand-light hover:border-brand-gold'
@@ -1172,13 +1227,13 @@ const SiteSettingsAdminPage = () => {
                           <div className="text-center p-2">
                             <Upload className="mx-auto text-brand-grey mb-1" size={20} />
                             <span className="text-[11px] font-medium text-brand-text block">Click or Drop Main Photo</span>
-                            <span className="text-[9px] text-brand-grey">Falls back to Loopknit photo</span>
+                            <span className="text-[9px] text-brand-grey">1:1 square required • Falls back to Loopknit</span>
                           </div>
                         )}
                         <input
                           type="file"
                           ref={missionMainRef}
-                          onChange={(e) => processImagePicker(e, setMissionMainFile, setMissionMainPreview, missionMainRef)}
+                          onChange={(e) => processImagePicker(e, setMissionMainFile, setMissionMainPreview, missionMainRef, { requireSquare: true })}
                           accept="image/*"
                           className="hidden"
                         />
@@ -1187,9 +1242,14 @@ const SiteSettingsAdminPage = () => {
 
                     {/* Accent Detail Image */}
                     <div className="border border-brand-light rounded-xl p-4 bg-neutral-50/50 space-y-3">
-                      <span className="text-xs font-bold text-brand-text block">
-                        Accent Detail Photo (Overlapping)
-                      </span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-brand-text">
+                          Accent Detail Photo (Overlapping)
+                        </span>
+                        <span className="text-[10px] font-semibold text-brand-gold bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full">
+                          1:1 Square
+                        </span>
+                      </div>
                       <div
                         onClick={() => missionAccentRef.current?.click()}
                         onDragEnter={(e) => { e.preventDefault(); setMissionAccentDragging(true); }}
@@ -1199,10 +1259,10 @@ const SiteSettingsAdminPage = () => {
                           e.preventDefault();
                           setMissionAccentDragging(false);
                           if (e.dataTransfer.files?.[0]) {
-                            processImagePicker(e.dataTransfer.files[0], setMissionAccentFile, setMissionAccentPreview, missionAccentRef);
+                            processImagePicker(e.dataTransfer.files[0], setMissionAccentFile, setMissionAccentPreview, missionAccentRef, { requireSquare: true });
                           }
                         }}
-                        className={`border-2 border-dashed rounded-xl h-36 flex flex-col items-center justify-center cursor-pointer transition-all ${
+                        className={`border-2 border-dashed rounded-xl w-48 aspect-square mx-auto flex flex-col items-center justify-center cursor-pointer transition-all ${
                           missionAccentDragging
                             ? 'border-brand-gold bg-amber-50/20'
                             : 'border-brand-light hover:border-brand-gold'
@@ -1236,13 +1296,13 @@ const SiteSettingsAdminPage = () => {
                           <div className="text-center p-2">
                             <Upload className="mx-auto text-brand-grey mb-1" size={20} />
                             <span className="text-[11px] font-medium text-brand-text block">Click or Drop Accent Photo</span>
-                            <span className="text-[9px] text-brand-grey">Falls back to Pure Cotton photo</span>
+                            <span className="text-[9px] text-brand-grey">1:1 square required • Falls back to Pure Cotton</span>
                           </div>
                         )}
                         <input
                           type="file"
                           ref={missionAccentRef}
-                          onChange={(e) => processImagePicker(e, setMissionAccentFile, setMissionAccentPreview, missionAccentRef)}
+                          onChange={(e) => processImagePicker(e, setMissionAccentFile, setMissionAccentPreview, missionAccentRef, { requireSquare: true })}
                           accept="image/*"
                           className="hidden"
                         />
@@ -1575,17 +1635,22 @@ const SiteSettingsAdminPage = () => {
                       (settings.socialMedia?.links || []).map((item, idx) => {
                         const logoSrc = socialLogoPreviews[idx] || (item.logoUrl ? getImageUrl(item.logoUrl) : '');
                         const isActive = item.isActive !== false;
+                        const { Icon: PlatformIcon, bgClass } = getSocialPlatformConfig(item.platform);
                         return (
                           <div
                             key={item.id || idx}
                             className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-brand-light bg-neutral-50/50 hover:bg-white transition-colors"
                           >
                             <div className="flex items-center gap-3.5 min-w-0">
-                              <div className="h-10 w-10 rounded-xl border border-brand-light bg-white flex items-center justify-center overflow-hidden shrink-0">
+                              <div
+                                className={`h-10 w-10 rounded-full flex items-center justify-center overflow-hidden shrink-0 ${
+                                  logoSrc ? 'bg-white border border-brand-light' : bgClass
+                                }`}
+                              >
                                 {logoSrc ? (
                                   <img src={logoSrc} alt={item.label || item.platform} className="h-full w-full object-cover" />
                                 ) : (
-                                  <Globe size={18} className="text-brand-gold" />
+                                  <PlatformIcon size={18} />
                                 )}
                               </div>
                               <div className="min-w-0">
@@ -1764,11 +1829,20 @@ const SiteSettingsAdminPage = () => {
                             Custom Icon Image (Optional)
                           </label>
                           <label className="flex items-center gap-3 border border-dashed border-brand-light rounded-xl p-3 cursor-pointer hover:border-brand-gold transition-colors">
-                            <div className="h-11 w-11 rounded-lg bg-neutral-100 border border-brand-light flex items-center justify-center overflow-hidden shrink-0">
+                            <div
+                              className={`h-11 w-11 rounded-full flex items-center justify-center overflow-hidden shrink-0 ${
+                                socialForm.preview
+                                  ? 'bg-neutral-100 border border-brand-light'
+                                  : getSocialPlatformConfig(socialForm.platform).bgClass
+                              }`}
+                            >
                               {socialForm.preview ? (
                                 <img src={socialForm.preview} alt="Preview" className="h-full w-full object-cover" />
                               ) : (
-                                <Upload size={16} className="text-brand-gold" />
+                                (() => {
+                                  const PreviewIcon = getSocialPlatformConfig(socialForm.platform).Icon;
+                                  return <PreviewIcon size={18} />;
+                                })()
                               )}
                             </div>
                             <div className="text-xs">

@@ -88,13 +88,13 @@ const WishlistPage = () => {
       {loading && items.length === 0 ? (
         <ProductGridSkeleton count={4} className="grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6" />
       ) : items.length === 0 ? (
-        <div className="bg-white p-16 text-center rounded-lg">
+        <div className="bg-white px-6 py-12 sm:p-16 text-center rounded-lg">
           <Heart size={48} className="text-brand-gold/40 mx-auto mb-4 animate-pulse" strokeWidth={1} />
           <StaggeredText as="p" text="Your Wishlist is Empty" segmentBy="chars" startDelay={0.1} className="font-playfair text-xl text-brand-text mb-2" />
           <StaggeredText as="p" text="Explore your collections here." segmentBy="words" blur={false} duration={0.4} startDelay={0.25} className="text-brand-grey text-xs md:text-sm mb-6 max-w-sm mx-auto">
 
           </StaggeredText>
-          <Link to="/products" className="btn-primary inline-block" id="wishlist-empty-shop">Explore Products</Link>
+          <Link to="/products" className="btn-primary inline-flex items-center justify-center whitespace-nowrap px-6 py-3 text-xs" id="wishlist-empty-shop">Explore Products</Link>
         </div>
       ) : (
         /* Grid structured identical to Product Listing Page (4-columns on desktop) */

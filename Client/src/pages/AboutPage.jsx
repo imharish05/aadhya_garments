@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import Footer from '../components/Footer';
 import { FadeUp, EyebrowReveal, StaggeredText } from '../components/animations';
 import api from '../services/api';
@@ -117,7 +117,7 @@ const HangTagItem = ({ tag, i, reduce }) => {
         dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
         dragElastic={{ top: 0.08, bottom: 0.65, left: 0.35, right: 0.35 }}
         dragTransition={{ bounceStiffness: 260, bounceDamping: 9 }}
-        whileDrag={{ scale: 1.05, zIndex: 50 }}
+        whileDrag={{ scale: 1.05, zIndex: 20 }}
         className="relative cursor-grab active:cursor-grabbing select-none"
       >
         <motion.div
@@ -126,12 +126,12 @@ const HangTagItem = ({ tag, i, reduce }) => {
           transition={reduce ? undefined : { duration: 3.4 + i * 0.5, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
           className="relative flow-root"
         >
-          <div className={`relative mt-7 sm:mt-11 rounded-[1.5rem] sm:rounded-[1.75rem] px-5 pb-5 pt-8 sm:px-4 sm:pb-5 sm:pt-9 md:px-6 md:pb-6 md:pt-10 text-center shadow-[0_18px_40px_rgba(0,0,0,0.35)] ${TAG_THEMES[i % TAG_THEMES.length]}`}>
+          <div className={`relative mt-11 rounded-[1.5rem] sm:rounded-[1.75rem] px-5 pb-5 pt-8 sm:px-4 sm:pb-5 sm:pt-9 md:px-6 md:pb-6 md:pt-10 text-center shadow-[0_18px_40px_rgba(0,0,0,0.35)] ${TAG_THEMES[i % TAG_THEMES.length]}`}>
             <span className="absolute left-1/2 top-3 h-3 w-3 md:h-3.5 md:w-3.5 -translate-x-1/2 rounded-full bg-black" aria-hidden="true" />
             <p className={`font-inter text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.2em] ${isGold ? 'text-white' : 'text-black/55'}`}>{tag.kicker}</p>
             <h3 className="font-playfair mt-2 text-xl sm:text-lg md:text-2xl lg:text-3xl font-medium leading-tight">{tag.title}</h3>
             <div className={`my-3 md:my-4 border-t border-dashed ${isGold ? 'border-white/40' : 'border-black/30'}`} />
-            <p className="font-inter text-[11px] sm:text-[10px] md:text-xs font-semibold uppercase tracking-[0.14em]">{tag.foot}</p>
+            <p className={`font-inter text-[11px] sm:text-[10px] md:text-xs font-semibold uppercase tracking-[0.14em] ${isGold ? 'text-white' : ''}`}>{tag.foot}</p>
           </div>
         </motion.div>
       </motion.div>
@@ -144,14 +144,14 @@ const HangTags = ({ tags = [], reduce }) => {
   const isSlider = displayTags.length > 3;
   return (
     <div className="relative mx-auto mt-14 md:mt-20 max-w-7xl px-2 sm:px-6">
-      <div className="absolute left-0 right-0 top-0 hidden items-center sm:flex" aria-hidden="true">
+      <div className="absolute left-2 right-2 sm:left-0 sm:right-0 top-0 flex items-center" aria-hidden="true">
         <span className="h-3 w-3 rounded-full bg-[#DFC481]" />
         <span className="h-[3px] flex-1 rounded-full bg-[#DFC481]" />
         <span className="h-3 w-3 rounded-full bg-[#DFC481]" />
       </div>
 
       <ul
-        className={`flex flex-nowrap items-stretch gap-4 sm:gap-6 md:gap-8 overflow-x-auto pb-32 -mb-28 px-2 sm:px-6 sm:pt-1.5 md:px-10 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+        className={`flex flex-nowrap items-stretch gap-4 sm:gap-6 md:gap-8 overflow-x-auto pb-32 -mb-28 px-4 sm:px-6 pt-1.5 md:px-10 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
           isSlider ? 'justify-start' : 'sm:justify-center'
         }`}
       >
@@ -181,81 +181,75 @@ const Who = ({ who = {} }) => {
             backgroundSize: '28px 28px',
           }}
         />
-        <span className="hidden md:block absolute left-12 top-12 h-16 w-16 rotate-45 rounded-xl border border-[#BEA266]/25" />
-        <span className="hidden md:block absolute right-14 bottom-12 h-20 w-20 rotate-45 rounded-2xl border border-[#BEA266]/25" />
-        <span className="hidden md:block absolute left-1/4 bottom-10 h-3 w-3 rounded-full bg-[#BEA266]/35" />
-        <span className="hidden md:block absolute right-1/4 top-10 h-3 w-3 rounded-full bg-black/15" />
+        <span className="hidden md:block absolute left-1/4 bottom-10 h-2.5 w-2.5 rounded-full bg-[#BEA266]/30" />
+        <span className="hidden md:block absolute right-1/4 top-10 h-2.5 w-2.5 rounded-full bg-black/10" />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-5xl">
+      <div className="relative z-10 mx-auto max-w-6xl">
         {photo ? (
-          <div className="flex flex-col lg:flex-row items-center justify-center gap-16 lg:gap-0 py-10 lg:py-14">
-            {/* Left Diamond Card: Image */}
-            <FadeUp className="relative flex items-center justify-center shrink-0">
-              {/* Left chevron bracket */}
-              <div
-                className="pointer-events-none absolute -left-3.5 h-44 w-44 sm:h-52 sm:w-52 rotate-45 rounded-bl-[2rem] border-b-[10px] border-l-[10px] border-[#BEA266]"
-                aria-hidden="true"
-              />
-              {/* Right horizontal pill tab + eyelet (desktop) */}
-              <div
-                className="hidden lg:flex items-center justify-end pr-2.5 absolute -right-12 top-1/2 -translate-y-1/2 h-10 w-20 rounded-r-full bg-[#BEA266] shadow-sm z-10"
-                aria-hidden="true"
-              >
-                <span className="h-4 w-4 rounded-full bg-white flex items-center justify-center">
-                  <span className="h-2 w-2 rounded-full bg-[#5A4D38]" />
-                </span>
-              </div>
-
-              <div className="relative h-64 w-64 sm:h-72 sm:w-72 rotate-45 rounded-[2rem] border-2 border-dotted border-[#BEA266]/80 bg-white p-3 shadow-[0_18px_45px_rgba(0,0,0,0.08)] z-10">
-                <div className="h-full w-full overflow-hidden rounded-[1.4rem]">
-                  <img
-                    src={photo}
-                    alt={who.title || 'Twin A Apparels'}
-                    className="h-full w-full -rotate-45 scale-[1.42] object-cover"
-                    loading="lazy"
-                  />
+          <div className="grid items-center gap-12 md:gap-16 md:grid-cols-12">
+            {/* Left: Offset Luxury Gold Frame */}
+            <FadeUp className="md:col-span-5">
+              <div className="relative mx-auto max-w-md">
+                {/* Offset gold backing frame */}
+                <div
+                  className="pointer-events-none absolute -bottom-3 -right-3 inset-0 translate-x-2 translate-y-2 rounded-2xl border border-[#BEA266]/60 bg-[#FBF7EE]"
+                  aria-hidden="true"
+                />
+                {/* Main image card */}
+                <div className="relative overflow-hidden rounded-2xl border border-[#BEA266]/45 bg-white p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.08)]">
+                  <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-neutral-100">
+                    <img
+                      src={photo}
+                      alt={who.title || 'Twin A Apparels'}
+                      className="h-full w-full object-cover transition-transform duration-700 hover:scale-105"
+                      loading="lazy"
+                    />
+                  </div>
+                </div>
+                {/* Corner signature badge */}
+                <div className="absolute -bottom-4 left-6 inline-flex items-center gap-2 rounded-full border border-[#BEA266]/50 bg-[#121212] px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#DFC481] shadow-md">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#BEA266]" />
+                  Coimbatore · India
                 </div>
               </div>
             </FadeUp>
 
-            {/* Center connecting thread (desktop) */}
-            <div className="hidden lg:flex items-center w-36 shrink-0 z-20" aria-hidden="true">
-              <span className="h-[2px] w-full bg-[#5A4D38]" />
-            </div>
-
-            {/* Right Diamond Card: Who We Are / Mission */}
-            <FadeUp delay={0.1} className="relative flex items-center justify-center shrink-0">
-              {/* Right chevron bracket */}
-              <div
-                className="pointer-events-none absolute -right-3.5 h-44 w-44 sm:h-52 sm:w-52 rotate-45 rounded-tr-[2rem] border-t-[10px] border-r-[10px] border-black"
-                aria-hidden="true"
-              />
-              {/* Left horizontal pill tab + eyelet (desktop) */}
-              <div
-                className="hidden lg:flex items-center justify-start pl-2.5 absolute -left-12 top-1/2 -translate-y-1/2 h-10 w-20 rounded-l-full bg-black shadow-sm z-10"
-                aria-hidden="true"
-              >
-                <span className="h-4 w-4 rounded-full bg-white flex items-center justify-center">
-                  <span className="h-2 w-2 rounded-full bg-black" />
+            {/* Right: Editorial Content + Highlights */}
+            <FadeUp delay={0.1} className="md:col-span-7 space-y-6 pt-2 md:pt-0">
+              <div>
+                <span className="mb-3 inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-[#7A5F28]">
+                  <span className="h-px w-8 bg-[#BEA266]" />
+                  {who.eyebrow || DEFAULT_ABOUT.who.eyebrow}
                 </span>
+                <h2 className="font-playfair text-2xl font-medium leading-snug text-black sm:text-3xl lg:text-[2.35rem]">
+                  {who.title || DEFAULT_ABOUT.who.title}
+                </h2>
               </div>
 
-              <div className="relative h-64 w-64 sm:h-72 sm:w-72 rotate-45 rounded-[2rem] border-2 border-dotted border-black/30 bg-white p-4 shadow-[0_18px_45px_rgba(0,0,0,0.08)] flex items-center justify-center z-10">
-                <div className="-rotate-45 text-center px-3 max-w-[220px] sm:max-w-[245px]">
-                  <span className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#7A5F28]">
-                    <span className="h-px w-4 bg-[#BEA266]" />
-                    {who.eyebrow || DEFAULT_ABOUT.who.eyebrow}
-                    <span className="h-px w-4 bg-[#BEA266]" />
-                  </span>
-                  <h2 className="font-playfair text-lg sm:text-xl font-medium leading-snug text-black">
-                    {who.title || DEFAULT_ABOUT.who.title}
-                  </h2>
-                  <div className="my-2.5 mx-auto w-12 border-t border-dashed border-[#BEA266]/60" />
-                  <p className="text-xs sm:text-[13px] leading-relaxed text-black/75 line-clamp-5">
-                    {who.text || DEFAULT_ABOUT.who.text}
-                  </p>
-                </div>
+              <p className="border-l-2 border-[#BEA266] pl-5 text-base leading-[1.85] text-black/75 md:pl-7 md:text-lg md:leading-[1.85]">
+                {who.text || DEFAULT_ABOUT.who.text}
+              </p>
+
+              {/* Minimal Luxury Pillars */}
+              <div className="grid grid-cols-3 gap-3 pt-2">
+                {[
+                  { label: 'Craft', value: 'In-House' },
+                  { label: 'Supply', value: 'Wholesale & Retail' },
+                  { label: 'Standard', value: 'Export Quality' },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-xl border border-[#BEA266]/35 bg-white/85 px-3.5 py-3 shadow-2xs"
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7A5F28]">
+                      {item.label}
+                    </p>
+                    <p className="mt-1 font-playfair text-sm font-medium text-neutral-900">
+                      {item.value}
+                    </p>
+                  </div>
+                ))}
               </div>
             </FadeUp>
           </div>
@@ -309,6 +303,15 @@ const WEAVES = [
 
 const Fabrics = ({ fabrics = {} }) => {
   const fabricList = fabrics.list?.length ? fabrics.list : DEFAULT_ABOUT.fabrics.list;
+  const trackRef = useRef(null);
+  const showArrows = fabricList.length > 5;
+
+  const scrollByCards = (dir) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.75, behavior: 'smooth' });
+  };
+
   return (
     <section className="bg-[#FBF7EE] px-6 py-16 md:px-12 md:py-24" aria-label="Our fabrics">
       <div className="mx-auto max-w-site">
@@ -327,18 +330,46 @@ const Fabrics = ({ fabrics = {} }) => {
         </FadeUp>
 
         <FadeUp delay={0.1}>
-          <ul className="mt-14 flex flex-wrap justify-center gap-5 md:mt-20 md:gap-6">
-            {fabricList.map((name, i) => {
-              const customSrc = fabrics.images?.[name] ? getImageUrl(fabrics.images[name]) : null;
-              const src = customSrc || FABRIC_IMAGES[name];
-              const staggered = i % 2 === 1;
-              return (
-                <li
-                  key={name}
-                  className={`group w-[calc(50%-0.65rem)] md:w-[calc(33.333%-1rem)] lg:w-[calc(20%-1.2rem)] ${
-                    staggered ? 'lg:translate-y-5' : ''
-                  }`}
+          <div className={`relative mt-14 md:mt-20 ${showArrows ? 'md:px-12' : ''}`}>
+            {showArrows && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => scrollByCards(-1)}
+                  aria-label="Previous fabrics"
+                  className="hidden md:grid absolute left-0 top-1/2 -translate-y-1/2 z-20 h-10 w-10 place-items-center rounded-full border border-[#BEA266]/60 bg-white text-neutral-900 shadow-sm hover:bg-[#BEA266] hover:text-black transition-colors cursor-pointer"
                 >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollByCards(1)}
+                  aria-label="Next fabrics"
+                  className="hidden md:grid absolute right-0 top-1/2 -translate-y-1/2 z-20 h-10 w-10 place-items-center rounded-full border border-[#BEA266]/60 bg-white text-neutral-900 shadow-sm hover:bg-[#BEA266] hover:text-black transition-colors cursor-pointer"
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </>
+            )}
+
+            <ul
+              ref={trackRef}
+              className={`flex gap-5 md:gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-8 ${
+                !showArrows ? 'lg:justify-center' : ''
+              }`}
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
+              {fabricList.map((name, i) => {
+                const customSrc = fabrics.images?.[name] ? getImageUrl(fabrics.images[name]) : null;
+                const src = customSrc || FABRIC_IMAGES[name];
+                const staggered = i % 2 === 1;
+                return (
+                  <li
+                    key={`${name}-${i}`}
+                    className={`group w-[62vw] max-w-[230px] sm:w-[40vw] md:w-[calc((100%-48px)/3)] lg:w-[calc((100%-96px)/5)] lg:max-w-none shrink-0 snap-start ${
+                      staggered ? 'lg:translate-y-5' : ''
+                    }`}
+                  >
                   <div
                     className="relative aspect-[3/4] overflow-hidden border-2 border-dashed border-[#BEA266]/70 bg-white p-1.5 transition-colors duration-300 group-hover:border-[#BEA266]"
                     style={{ borderRadius: '9999px 9999px 1.25rem 1.25rem' }}
@@ -368,7 +399,8 @@ const Fabrics = ({ fabrics = {} }) => {
                 </li>
               );
             })}
-          </ul>
+            </ul>
+          </div>
         </FadeUp>
       </div>
     </section>

@@ -27,7 +27,7 @@ const SupportPage = () => {
 
     try {
       setSubmitting(true);
-      await api.post('/contact', {
+      await api.post('/contact-enquiries', {
         name: customer?.name || 'Registered Customer',
         email: customer?.email || '',
         phone: customer?.phone || '',

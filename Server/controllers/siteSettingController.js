@@ -87,6 +87,10 @@ const defaultTaxSettings = {
   taxRate: 5,
 };
 
+const defaultShippingSettings = {
+  freeShippingThreshold: 1499,
+};
+
 /**
  * Validates and sanitizes the about page site settings.
  * Removes all legacy/unused fields so only valid website data is stored in DB.
@@ -272,6 +276,9 @@ const getSetting = async (req, res) => {
       if (key === 'tax' || key === 'gst') {
         return res.json({ success: true, key, data: defaultTaxSettings });
       }
+      if (key === 'shipping' || key === 'shipping_settings') {
+        return res.json({ success: true, key, data: defaultShippingSettings });
+      }
       return res.json({ success: true, key, data: {} });
     }
 
@@ -304,6 +311,9 @@ const getSetting = async (req, res) => {
     }
     if (key === 'tax' || key === 'gst') {
       return res.json({ success: true, key, data: { ...defaultTaxSettings, ...parsed } });
+    }
+    if (key === 'shipping' || key === 'shipping_settings') {
+      return res.json({ success: true, key, data: { ...defaultShippingSettings, ...parsed } });
     }
     return res.json({ success: true, key, data: parsed });
   } catch (err) {
@@ -364,9 +374,11 @@ const updateSetting = async (req, res) => {
             }
           }
         });
-      } else if (req.file) {
-        // Fallback for single file upload
-        toSave.who.imageUrl = `/uploads/settings/${req.file.filename}`;
+      } else {
+        const singleFile = req.file || (Array.isArray(req.files) ? req.files[0] : null);
+        if (singleFile) {
+          toSave.who.imageUrl = `/uploads/settings/${singleFile.filename}`;
+        }
       }
     }
 

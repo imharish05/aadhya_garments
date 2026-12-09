@@ -308,7 +308,7 @@ const RolesPermissionsAdminPage = () => {
             {canManageRoles && (
               <button
                 onClick={handleOpenAddForm}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition-colors flex items-center gap-1.5 self-start sm:self-auto"
+                className="bg-brand-gold hover:bg-yellow-500 text-neutral-950 font-bold text-xs px-4 py-2.5 rounded-xl shadow transition-colors flex items-center gap-1.5 self-start sm:self-auto"
               >
                 <Plus size={15} /> Add Role
               </button>

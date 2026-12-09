@@ -4,6 +4,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Lock background scroll whenever any modal/dialog overlay is open */
+html:has(body .fixed.inset-0:not(.pointer-events-none)),
+body:has(.fixed.inset-0:not(.pointer-events-none)),
+body:has(.fixed.inset-0:not(.pointer-events-none)) main {
+  overflow: hidden !important;
+}
+
 :root {
   --font-body: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-heading: var(--font-body);

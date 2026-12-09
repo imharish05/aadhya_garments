@@ -46,7 +46,7 @@ const OrdersPage = () => {
 
   const validOrders = orders.filter(order => {
     const isCod = order.paymentMethod === 'COD' || (order.paymentMethod || '').includes('Cash on Delivery');
-    const isPaid = order.paymentStatus === 'PAID' || ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'REFUNDED'].includes(order.status);
+    const isPaid = ['PAID', 'REFUNDED', 'REFUND_PENDING'].includes(order.paymentStatus) || ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'REFUNDED', 'CANCELLED'].includes(order.status);
     return isPaid || isCod;
   });
 

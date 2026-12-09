@@ -1078,7 +1078,11 @@ const ProductFormAdminPage = () => {
                       min="0.01"
                       required
                       value={form.shippingWeight}
-                      onChange={e => set('shippingWeight', e.target.value)}
+                      onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || Number(val) >= 0) set('shippingWeight', val);
+                      }}
                       placeholder="e.g. 0.5"
                       className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                     />
@@ -1093,7 +1097,11 @@ const ProductFormAdminPage = () => {
                       min="0.1"
                       required
                       value={form.shippingLength}
-                      onChange={e => set('shippingLength', e.target.value)}
+                      onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || Number(val) >= 0) set('shippingLength', val);
+                      }}
                       placeholder="e.g. 60"
                       className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                     />
@@ -1108,7 +1116,11 @@ const ProductFormAdminPage = () => {
                       min="0.1"
                       required
                       value={form.shippingWidth}
-                      onChange={e => set('shippingWidth', e.target.value)}
+                      onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || Number(val) >= 0) set('shippingWidth', val);
+                      }}
                       placeholder="e.g. 40"
                       className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                     />
@@ -1123,7 +1135,11 @@ const ProductFormAdminPage = () => {
                       min="0.1"
                       required
                       value={form.shippingBreadth}
-                      onChange={e => set('shippingBreadth', e.target.value)}
+                      onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || Number(val) >= 0) set('shippingBreadth', val);
+                      }}
                       placeholder="e.g. 5"
                       className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                     />
@@ -1392,8 +1408,13 @@ const ProductFormAdminPage = () => {
                                 <label className="block text-[10px] font-semibold text-neutral-600 mb-1">Price (₹) *</label>
                                 <input
                                   type="number"
+                                  min="0"
                                   value={v.price}
-                                  onChange={e => updateVariant(v.id, 'price', e.target.value)}
+                                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                                  onChange={e => {
+                                    const val = e.target.value;
+                                    if (val === '' || Number(val) >= 0) updateVariant(v.id, 'price', val);
+                                  }}
                                   placeholder="e.g. 1499"
                                   className="w-full border border-neutral-300 px-2.5 py-1.5 rounded text-xs bg-white"
                                 />
@@ -1402,8 +1423,13 @@ const ProductFormAdminPage = () => {
                                 <label className="block text-[10px] font-semibold text-neutral-600 mb-1">MRP (₹)</label>
                                 <input
                                   type="number"
+                                  min="0"
                                   value={v.mrp}
-                                  onChange={e => updateVariant(v.id, 'mrp', e.target.value)}
+                                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                                  onChange={e => {
+                                    const val = e.target.value;
+                                    if (val === '' || Number(val) >= 0) updateVariant(v.id, 'mrp', val);
+                                  }}
                                   placeholder="e.g. 2499"
                                   className="w-full border border-neutral-300 px-2.5 py-1.5 rounded text-xs bg-white"
                                 />

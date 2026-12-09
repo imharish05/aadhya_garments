@@ -99,7 +99,7 @@ const ReviewsAdminPage = () => {
               toast.dismiss(t.id);
               setUpdatingId(reviewId);
               try {
-                const res = await api.delete(`/reviews/${reviewId}`);
+                const res = await api.delete(`/reviews/admin/${reviewId}`);
                 if (res.data?.success) {
                   toast.success('Review deleted successfully.');
                   fetchReviews();

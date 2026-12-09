@@ -320,6 +320,10 @@ const adminRegister = async (req, res) => {
       return res.status(400).json({ success: false, message: passwordValidation.message });
     }
 
+    if (!req.admin?.role?.permissions?.all) {
+      return res.status(403).json({ success: false, message: 'Only Super Admin can register admin accounts' });
+    }
+
     let [role] = await Role.findOrCreate({
       where: { name: 'ADMIN' },
       defaults: { permissions: { all: true } }
@@ -331,11 +335,9 @@ const adminRegister = async (req, res) => {
 
     let admin = await AdminUser.findOne({ where: { email: cleanEmail } });
     if (admin) {
-      await admin.update({ password: hashed, isActive: true, roleId: role.id });
-      return res.status(200).json({
-        success: true,
-        message: 'Admin account updated successfully with new password',
-        admin: { id: admin.id, name: admin.name, email: admin.email }
+      return res.status(409).json({
+        success: false,
+        message: 'An admin account with this email already exists'
       });
     }
 

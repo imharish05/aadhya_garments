@@ -641,10 +641,15 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
                     <input
                       id="var-price"
                       type="number"
+                      min="0"
                       step="1"
                       required
                       value={price}
-                      onChange={e => setPrice(e.target.value)}
+                      onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || Number(val) >= 0) setPrice(val);
+                      }}
                       placeholder="0.00"
                       className="w-full pl-8 pr-3 py-2.5 text-sm font-semibold text-neutral-900 bg-white border border-neutral-300 rounded-lg focus:outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/15 transition-all"
                     />
@@ -667,9 +672,14 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
                     <input
                       id="var-mrp"
                       type="number"
+                      min="0"
                       step="1"
                       value={mrp}
-                      onChange={e => setMrp(e.target.value)}
+                      onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || Number(val) >= 0) setMrp(val);
+                      }}
                       placeholder="0.00"
                       className="w-full pl-8 pr-3 py-2.5 text-sm font-semibold text-neutral-900 bg-white border border-neutral-300 rounded-lg focus:outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/15 transition-all"
                     />

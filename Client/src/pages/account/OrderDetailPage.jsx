@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Check, Circle, MapPin, Truck, CreditCard, FileText, Phone, MessageSquare, XCircle, Star, X, Copy, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Circle, MapPin, Truck, CreditCard, FileText, Phone, MessageSquare, XCircle, Star, X, Copy, ExternalLink } from 'lucide-react';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchOrderById } from '../../redux/slices/ordersSlice';
 import { fetchProfile } from '../../redux/slices/authSlice';
@@ -67,6 +67,26 @@ const OrderDetailPage = () => {
 
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [liveTracking, setLiveTracking] = useState(null);
+  const [trackingLoading, setTrackingLoading] = useState(false);
+  const [reviewedProductIds, setReviewedProductIds] = useState(new Set());
+
+  const handleLiveTrack = async () => {
+    if (!order) return;
+    setTrackingLoading(true);
+    try {
+      const res = await api.get(`/orders/my/${order.id}/shiprocket-track`);
+      if (res.data?.success) {
+        setLiveTracking(res.data);
+      } else {
+        toast.error(res.data?.message || 'Unable to fetch live tracking');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Unable to fetch live tracking');
+    } finally {
+      setTrackingLoading(false);
+    }
+  };
 
   const orderCreatedAt = order?.createdAt ? new Date(order.createdAt).getTime() : 0;
   const isWithin24Hours = (Date.now() - orderCreatedAt) <= (24 * 60 * 60 * 1000);
@@ -104,6 +124,7 @@ const OrderDetailPage = () => {
     e.preventDefault();
     if (!reviewBody.trim() || !targetItem) return;
     const resolvedProductId = targetItem.productId || targetItem.product?.id || targetItem.Product?.id || targetItem.id;
+    setIsSubmittingReview(true);
     try {
       const res = await dispatch(createReview({
         productId: resolvedProductId,
@@ -131,6 +152,30 @@ const OrderDetailPage = () => {
       dispatch(fetchOrderById(id));
     }
   }, [id, dispatch]);
+
+  useEffect(() => {
+    if (!order || order.status !== 'DELIVERED' || !Array.isArray(order.items)) return;
+    const missingCheckIds = [...new Set(
+      order.items
+        .filter(it => it.hasReviewed === undefined)
+        .map(it => it.productId || it.product?.id)
+        .filter(Boolean)
+    )];
+    if (missingCheckIds.length === 0) return;
+
+    Promise.all(
+      missingCheckIds.map(pid =>
+        api.get(`/reviews/product/${pid}`)
+          .then(res => (res.data?.userReview ? Number(pid) : null))
+          .catch(() => null)
+      )
+    ).then(results => {
+      const found = results.filter(Boolean);
+      if (found.length > 0) {
+        setReviewedProductIds(prev => new Set([...prev, ...found]));
+      }
+    });
+  }, [order]);
 
   const handleDownloadInvoice = () => {
     if (order) {
@@ -547,15 +592,51 @@ const OrderDetailPage = () => {
               </div>
             </div>
 
-            <a
-              href={order.trackingUrl || `https://shiprocket.co/tracking/${order.awbCode || order.trackingNumber}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0e623a] bg-emerald-100 hover:bg-emerald-200 rounded-md transition-colors shrink-0"
-            >
-              <span>Track on Shiprocket</span>
-              <ExternalLink size={12} />
-            </a>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleLiveTrack}
+                disabled={trackingLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-neutral-800 bg-white border border-neutral-300 hover:border-neutral-400 rounded-md transition-colors disabled:opacity-50"
+              >
+                <span>{trackingLoading ? 'Loading...' : 'Live Track'}</span>
+              </button>
+              <a
+                href={order.trackingUrl || `https://shiprocket.co/tracking/${order.awbCode || order.trackingNumber}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0e623a] bg-emerald-100 hover:bg-emerald-200 rounded-md transition-colors shrink-0"
+              >
+                <span>Track on Shiprocket</span>
+                <ExternalLink size={12} />
+              </a>
+            </div>
+          </div>
+        )}
+
+        {liveTracking && (
+          <div className="mt-3 p-3.5 bg-neutral-50 border border-neutral-200 rounded-lg text-xs space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-neutral-900">
+                Current Status: {liveTracking.currentStatus || 'In Transit'}
+              </span>
+              {liveTracking.etd && (
+                <span className="text-neutral-500">Est. Delivery: {liveTracking.etd}</span>
+              )}
+            </div>
+            {Array.isArray(liveTracking.activities) && liveTracking.activities.length > 0 ? (
+              <ul className="space-y-1.5 border-l-2 border-emerald-500 pl-3 mt-2">
+                {liveTracking.activities.slice(0, 6).map((act, idx) => (
+                  <li key={idx} className="text-neutral-700">
+                    <span className="font-semibold">{act.activity || act['sr-status-label'] || 'Update'}</span>
+                    {act.location ? ` — ${act.location}` : ''}
+                    {act.date ? <span className="block text-[10px] text-neutral-400">{act.date}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-neutral-500">No scan events recorded yet.</p>
+            )}
           </div>
         )}
       </div>
@@ -686,7 +767,7 @@ const OrderDetailPage = () => {
 
             
             return (
-              <div key={item.id || idx} className="flex items-center gap-4 py-3 border-b border-neutral-100 last:border-0 flex-wrap sm:flex-nowrap">
+              <div key={item.id || idx} className="flex items-start sm:items-center gap-3 sm:gap-4 py-3 border-b border-neutral-100 last:border-0 flex-wrap sm:flex-nowrap">
                 <img
                   src={getImageUrl(item.displayImage || item.variantImage || item.variant?.image || item.image || item.productImage || item.product?.defaultProductImage) || getPlaceholderSvg(item.productName || item.name || 'Product')}
                   alt={item.productName || item.name || 'Product'}
@@ -694,7 +775,7 @@ const OrderDetailPage = () => {
                   onError={(e) => { e.target.onerror = null; e.target.src = getPlaceholderSvg(item.productName || item.name || 'Product'); }}
                 />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-neutral-900 truncate">{item.productName || item.name}</p>
+                  <p className="text-sm font-semibold text-neutral-900 line-clamp-2 sm:truncate">{item.productName || item.name}</p>
                   {variantInfo && (
                     <p className="text-xs text-brand-grey mt-0.5">{variantInfo}</p>
                   )}
@@ -702,19 +783,28 @@ const OrderDetailPage = () => {
                     Qty: {item.quantity} × {formatOrderAmount(item.unitPrice || item.price, currency)}
                   </p>
                 </div>
-                <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                <div className="w-full sm:w-auto flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 flex-shrink-0 pl-[76px] sm:pl-0">
                   <span className="text-sm font-bold text-brand-gold">
                     {formatOrderAmount(item.totalPrice || (item.quantity * (item.unitPrice || item.price)), currency)}
                   </span>
                   {order.status === 'DELIVERED' && (
                     <div className="flex items-center gap-2 flex-wrap justify-end mt-1">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenReviewModal(item)}
-                        className="px-3 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <Star size={12} /> Write Review
-                      </button>
+                      {(item.hasReviewed || reviewedProductIds.has(Number(item.productId || item.product?.id))) ? (
+                        <Link
+                          to={item.product?.slug ? `/products/${item.product.slug}#reviews` : '#'}
+                          className="px-3 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1"
+                        >
+                          <CheckCircle2 size={12} /> Reviewed
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReviewModal(item)}
+                          className="px-3 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                        >
+                          <Star size={12} /> Write Review
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

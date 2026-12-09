@@ -152,6 +152,7 @@ const NAV_SECTIONS = [
   {
     heading: 'SETTINGS',
     items: [
+      { to: '/settings', label: 'Store Settings', icon: Settings },
       { to: '/site-settings', label: 'Site Settings', icon: Globe },
       { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck },
       { to: '/admin-users', label: 'Admin Users', icon: Users },

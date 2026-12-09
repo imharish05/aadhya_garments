@@ -80,7 +80,12 @@ const App = () => {
           duration: 2500,
           success: { duration: 2000 },
           error: { duration: 3500 },
-          style: { zIndex: 999999 },
+          style: {
+            zIndex: 999999,
+            fontSize: '15px',
+            padding: '14px 20px',
+            borderRadius: '14px',
+          },
         }}
       />
       <Suspense fallback={null}>

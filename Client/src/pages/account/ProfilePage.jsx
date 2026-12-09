@@ -386,7 +386,7 @@ const ProfilePage = () => {
               setShowChangePw(!showChangePw);
               if (showChangePw) resetPasswordForm();
             }}
-            className="w-full sm:w-auto justify-center px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[#8B6E22] bg-[#FAF5E8] hover:bg-[#F3E7C6] rounded-xl border border-[#E9D8A6]/60 transition-colors flex items-center gap-1.5 shrink-0"
+            className="inline-flex items-center justify-center gap-2 self-start sm:self-auto px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F3E7C6] bg-[#17130B] hover:bg-black rounded-full shadow-sm transition-all active:scale-[0.98] shrink-0"
             id="profile-change-password-trigger"
           >
             <Key size={13} /> {showChangePw ? 'Close' : 'Change Password'}

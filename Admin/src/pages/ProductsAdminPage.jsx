@@ -1410,7 +1410,11 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                   min="0.01"
                   required
                   value={form.shippingWeight}
-                  onChange={e => set('shippingWeight', e.target.value)}
+                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || Number(val) >= 0) set('shippingWeight', val);
+                  }}
                   placeholder="e.g. 0.5"
                   className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                 />
@@ -1425,7 +1429,11 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                   min="0.1"
                   required
                   value={form.shippingLength}
-                  onChange={e => set('shippingLength', e.target.value)}
+                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || Number(val) >= 0) set('shippingLength', val);
+                  }}
                   placeholder="e.g. 60"
                   className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                 />
@@ -1440,7 +1448,11 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                   min="0.1"
                   required
                   value={form.shippingWidth}
-                  onChange={e => set('shippingWidth', e.target.value)}
+                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || Number(val) >= 0) set('shippingWidth', val);
+                  }}
                   placeholder="e.g. 40"
                   className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                 />
@@ -1455,7 +1467,11 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                   min="0.1"
                   required
                   value={form.shippingBreadth}
-                  onChange={e => set('shippingBreadth', e.target.value)}
+                  onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || Number(val) >= 0) set('shippingBreadth', val);
+                  }}
                   placeholder="e.g. 5"
                   className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold rounded-sm bg-white"
                 />
@@ -1670,8 +1686,13 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                           <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">STOCK QTY</label>
                           <input
                             type="number"
+                            min="0"
                             value={v.stock !== undefined ? v.stock : ''}
-                            onChange={e => updateVariantRow(v.id, 'stock', e.target.value)}
+                            onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                            onChange={e => {
+                              const val = e.target.value;
+                              if (val === '' || Number(val) >= 0) updateVariantRow(v.id, 'stock', val);
+                            }}
                             placeholder="0"
                             className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-sans font-medium text-neutral-800 focus:outline-none focus:border-brand-gold bg-white"
                           />
@@ -1681,8 +1702,13 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                           <label className="block text-[10px] font-bold uppercase tracking-wider text-neutral-600 mb-1">LOW STOCK THRESHOLD</label>
                           <input
                             type="number"
+                            min="0"
                             value={v.lowStockThreshold || '10'}
-                            onChange={e => updateVariantRow(v.id, 'lowStockThreshold', e.target.value)}
+                            onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                            onChange={e => {
+                              const val = e.target.value;
+                              if (val === '' || Number(val) >= 0) updateVariantRow(v.id, 'lowStockThreshold', val);
+                            }}
                             placeholder="10"
                             className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-sans font-medium text-neutral-800 focus:outline-none focus:border-brand-gold bg-white"
                           />
@@ -1710,9 +1736,14 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                               </div>
                               <input
                                 type="number"
+                                min="0"
                                 step="1"
                                 value={v.price !== undefined ? v.price : ''}
-                                onChange={e => handleVariantPriceChange(v.id, e.target.value)}
+                                onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                                onChange={e => {
+                                  const val = e.target.value;
+                                  if (val === '' || Number(val) >= 0) handleVariantPriceChange(v.id, val);
+                                }}
                                 placeholder="0.00"
                                 className="w-full pl-7 pr-3 py-2 text-xs font-sans font-semibold text-neutral-900 bg-white border border-neutral-300 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold rounded-lg outline-none transition-all"
                               />
@@ -1730,9 +1761,14 @@ const ProductModal = ({ product, onClose, onSave, saving = false, uploadProgress
                               </div>
                               <input
                                 type="number"
+                                min="0"
                                 step="1"
                                 value={v.mrp !== undefined ? v.mrp : ''}
-                                onChange={e => handleVariantMrpChange(v.id, e.target.value)}
+                                onKeyDown={e => { if (['-', 'e', 'E', '+'].includes(e.key)) e.preventDefault(); }}
+                                onChange={e => {
+                                  const val = e.target.value;
+                                  if (val === '' || Number(val) >= 0) handleVariantMrpChange(v.id, val);
+                                }}
                                 placeholder="0.00"
                                 className="w-full pl-7 pr-3 py-2 text-xs font-sans font-semibold text-neutral-900 bg-white border border-neutral-300 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold rounded-lg outline-none transition-all"
                               />

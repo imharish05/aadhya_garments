@@ -47,6 +47,7 @@ const productsSlice = createSlice({
       .addCase(fetchProducts.rejected, (state, action) => { state.loading = false; state.error = action.payload; })
       .addCase(fetchProduct.pending, (state) => { state.loading = true; state.current = null; })
       .addCase(fetchProduct.fulfilled, (state, action) => { state.loading = false; state.current = action.payload; })
+      .addCase(fetchProduct.rejected, (state, action) => { state.loading = false; state.error = action.payload; })
       .addCase(fetchFeatured.fulfilled, (state, action) => { state.featured = action.payload; })
       .addCase(fetchNewArrivals.fulfilled, (state, action) => { state.newArrivals = action.payload || []; state.newArrivalsLoaded = true; })
       .addCase(fetchNewArrivals.rejected, (state) => { state.newArrivalsLoaded = true; })

@@ -388,7 +388,7 @@ const Navbar = () => {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-50 will-change-transform transition-transform duration-300 font-inter ${
+        className={`fixed top-0 left-0 right-0 z-[100] will-change-transform transition-transform duration-300 font-inter ${
           headerVisible ? 'translate-y-0' : '-translate-y-full'
         } ${scrolled ? 'shadow-[0_8px_30px_rgba(0,0,0,0.5)]' : ''}`}
         role="banner"
@@ -468,7 +468,7 @@ const Navbar = () => {
               {/* auto margins on first/last li = centered when fits, scrollable from start when overflow */}
               <ul
                 ref={stripRef}
-                className="flex h-full items-center overflow-x-auto scroll-smooth scrollbar-hide [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto"
+                className={`flex h-full items-center overflow-x-auto scroll-smooth scrollbar-hide [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto ${(canLeft || canRight) ? 'px-8' : ''}`}
               >
                 {catItems.map(cat => (
                   <li
@@ -531,7 +531,7 @@ const Navbar = () => {
 
               {isAuthenticated ? (
                 <div className="relative group hidden sm:block">
-                  <button type="button" className={iconBtn} aria-label="Account menu" title="Account">
+                  <button type="button" onClick={() => navigate('/account')} className={iconBtn} aria-label="Account menu" title="Account">
                     <User size={21} strokeWidth={1.65} />
                   </button>
                   <div className="absolute right-0 top-full pt-2 w-56 opacity-0 group-hover:opacity-100 invisible group-hover:visible transition-all duration-200 z-50">
@@ -670,7 +670,7 @@ const Navbar = () => {
                   <Search size={18} strokeWidth={1.75} className="absolute left-4 text-[#A89A78] pointer-events-none" />
                   {localQuery === '' && (
                     <span
-                      className="absolute left-11 right-28 flex items-center truncate pointer-events-none text-[16px] lg:text-[13.5px] text-[#9A8B70]"
+                      className="absolute left-10 sm:left-11 right-[118px] sm:right-36 flex items-center truncate pointer-events-none text-sm lg:text-[13.5px] text-[#9A8B70]"
                       aria-hidden="true"
                     >
                       <TypedPlaceholder phrases={searchPhrases} />
@@ -685,7 +685,7 @@ const Navbar = () => {
                     onKeyDown={handleKeyDown}
                     aria-label="Search products"
                     autoComplete="off"
-                    className="h-full w-full rounded-full bg-[#17130B] border border-[#2B2416] pl-11 pr-[148px] text-[16px] lg:text-[13.5px] text-[#F3E7C6] placeholder-[#9A8B70] transition-all focus:outline-none focus:bg-black focus:border-[#BEA266] focus:shadow-[0_0_0_4px_rgba(190,162,102,0.18)]"
+                    className="h-full w-full rounded-full bg-[#17130B] border border-[#2B2416] pl-10 sm:pl-11 pr-[122px] sm:pr-[148px] text-sm lg:text-[13.5px] text-[#F3E7C6] placeholder-[#9A8B70] transition-all focus:outline-none focus:bg-black focus:border-[#BEA266] focus:shadow-[0_0_0_4px_rgba(190,162,102,0.18)]"
                   />
                   <div className="absolute right-1.5 flex items-center gap-1">
                     {searchLoadingState && <div className="w-3.5 h-3.5 border-2 border-[#BEA266] border-t-transparent rounded-full animate-spin mr-1" />}
@@ -701,7 +701,7 @@ const Navbar = () => {
                     )}
                     <button
                       type="submit"
-                      className="h-8 lg:h-9 rounded-full bg-[#BEA266] px-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-black hover:bg-[#DFC481] transition-colors"
+                      className="h-8 lg:h-9 rounded-full bg-[#BEA266] px-3 sm:px-4 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.14em] text-black hover:bg-[#DFC481] transition-colors"
                     >
                       Search
                     </button>
@@ -790,7 +790,7 @@ const Navbar = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="hidden lg:block fixed inset-0 z-40 bg-black/50 pointer-events-none"
+            className="hidden lg:block fixed inset-0 z-[90] bg-black/50 pointer-events-none"
             aria-hidden="true"
           />
         )}
