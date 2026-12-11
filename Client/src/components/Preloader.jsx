@@ -7,20 +7,24 @@ import { motion } from 'framer-motion';
  * Progress holds at 96% until the browser's real `load` event.
  * Props unchanged: onFinish, minimumDuration, autoHide.
  */
-const CURTAIN_MS = 800;
+const CURTAIN_MS = 400;
 
-const Preloader = ({ onFinish, minimumDuration = 1800, autoHide = true }) => {
+const Preloader = ({ onFinish, minimumDuration = 450, autoHide = true }) => {
   const [progress, setProgress] = useState(0);
   const [closing, setClosing] = useState(false);
   const [pageLoaded, setPageLoaded] = useState(
-    typeof document === 'undefined' || document.readyState === 'complete'
+    typeof document === 'undefined' || document.readyState !== 'loading'
   );
 
   useEffect(() => {
     if (pageLoaded) return undefined;
     const done = () => setPageLoaded(true);
+    window.addEventListener('DOMContentLoaded', done);
     window.addEventListener('load', done);
-    return () => window.removeEventListener('load', done);
+    return () => {
+      window.removeEventListener('DOMContentLoaded', done);
+      window.removeEventListener('load', done);
+    };
   }, [pageLoaded]);
 
   useEffect(() => {
@@ -48,8 +52,8 @@ const Preloader = ({ onFinish, minimumDuration = 1800, autoHide = true }) => {
       setClosing(true);
       window.__preloaderActive = false;
       window.dispatchEvent(new CustomEvent('app:preloader-done'));
-    }, 250);
-    const finish = setTimeout(() => onFinish && onFinish(), 250 + CURTAIN_MS);
+    }, 80);
+    const finish = setTimeout(() => onFinish && onFinish(), 80 + CURTAIN_MS);
     return () => { clearTimeout(open); clearTimeout(finish); };
   }, [progress, autoHide, onFinish]);
 

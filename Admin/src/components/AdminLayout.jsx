@@ -131,7 +131,13 @@ const NAV_SECTIONS = [
       { to: '/products', label: 'Products', icon: Package },
       { to: '/variants', label: 'Variants', icon: Package },
       { to: '/stock', label: 'Stock', icon: Warehouse },
-      { to: '/reviews', label: 'Product Reviews', icon: Star },
+      {
+        to: '/reviews',
+        label: 'Product Reviews',
+        icon: Star,
+        badgeKey: 'PENDING_REVIEWS',
+        badgeClass: 'bg-rose-100 text-rose-900 font-semibold px-2 py-0.5 rounded-full text-[11px]',
+      },
       { label: 'Orders', icon: ShoppingBag, isAccordion: true },
     ],
   },
@@ -139,7 +145,13 @@ const NAV_SECTIONS = [
     heading: 'Customers',
     items: [
       { to: '/customers', label: 'Customers', icon: Users },
-      { to: '/contact-enquiries', label: 'Contact Enquiries', icon: Mail },
+      {
+        to: '/contact-enquiries',
+        label: 'Contact Enquiries',
+        icon: Mail,
+        badgeKey: 'PENDING_ENQUIRIES',
+        badgeClass: 'bg-rose-100 text-rose-900 font-semibold px-2 py-0.5 rounded-full text-[11px]',
+      },
     ],
   },
   {
@@ -329,14 +341,15 @@ const Sidebar = ({
               );
             }
 
-            const { to, label, icon: Icon } = item;
+            const { to, label, icon: Icon, badgeKey, badgeClass } = item;
+            const itemBadgeCount = badgeKey ? orderCounts[badgeKey] : 0;
             return (
               <NavLink
                 key={to}
                 to={to}
                 title={collapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `flex items-center ${collapsed ? 'justify-center px-2' : 'gap-3 px-3.5'} py-2.5 rounded-2xl text-sm font-medium mb-1 transition-all duration-200 ${
+                  `flex items-center ${collapsed ? 'justify-center px-2' : 'justify-between px-3.5'} py-2.5 rounded-2xl text-sm font-medium mb-1 transition-all duration-200 ${
                     isActive
                       ? 'bg-gradient-to-r from-brand-gold to-[#d89b48] text-white font-semibold shadow-md shadow-brand-gold/25'
                       : 'text-brand-grey hover:bg-brand-light/70 hover:text-brand-text'
@@ -345,8 +358,15 @@ const Sidebar = ({
                 id={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                 onClick={() => setSidebarOpen(false)}
               >
-                <Icon size={18} strokeWidth={1.7} className="flex-shrink-0" />
-                {!collapsed && <span className="truncate">{label}</span>}
+                <div className="flex items-center gap-3 min-w-0">
+                  <Icon size={18} strokeWidth={1.7} className="flex-shrink-0" />
+                  {!collapsed && <span className="truncate">{label}</span>}
+                </div>
+                {!collapsed && itemBadgeCount > 0 && (
+                  <span className={`text-[11px] min-w-[20px] text-center flex-shrink-0 ${badgeClass}`}>
+                    {itemBadgeCount}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -508,15 +528,43 @@ const AdminLayout = ({ children, title = '' }) => {
   };
 
   const loadOrderCounts = useCallback(async () => {
-    if (!checkPermission(admin, 'view_orders')) return;
-    try {
-      const res = await api.get('/orders/status-counts');
-      if (res.data.success) {
-        setOrderCounts(res.data.counts || {});
-      }
-    } catch (err) {
-      console.error('Failed to load order status counts:', err);
+    const nextCounts = {};
+    const tasks = [];
+
+    if (checkPermission(admin, 'view_orders')) {
+      tasks.push(
+        api.get('/orders/status-counts')
+          .then((res) => {
+            if (res.data?.success && res.data.counts) {
+              Object.assign(nextCounts, res.data.counts);
+            }
+          })
+          .catch((err) => console.error('Failed to load order status counts:', err))
+      );
     }
+
+    tasks.push(
+      api.get('/reviews/admin/all?status=pending&limit=1')
+        .then((res) => {
+          if (res.data?.success) {
+            nextCounts.PENDING_REVIEWS = Number(res.data.total || 0);
+          }
+        })
+        .catch(() => {})
+    );
+
+    tasks.push(
+      api.get('/contact-enquiries?limit=1')
+        .then((res) => {
+          if (res.data?.success) {
+            nextCounts.PENDING_ENQUIRIES = Number(res.data.counts?.pendingCount || 0);
+          }
+        })
+        .catch(() => {})
+    );
+
+    await Promise.all(tasks);
+    setOrderCounts((prev) => ({ ...prev, ...nextCounts }));
   }, [admin]);
 
   const checkNewOrders = useCallback(async () => {

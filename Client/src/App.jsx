@@ -9,9 +9,10 @@ import Navbar from './components/Navbar';
 import CartDrawer from './components/CartDrawer';
 import QuickViewModal from './components/QuickViewModal';
 import HomePage from './pages/HomePage';
-import ProductListingPage from './pages/ProductListingPage';
-import NotFoundPage from './pages/NotFoundPage';
-import LoaderPreviewPage from './pages/LoaderPreviewPage';
+
+const ProductListingPage = lazy(() => import('./pages/ProductListingPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const LoaderPreviewPage = lazy(() => import('./pages/LoaderPreviewPage'));
 
 const ProductDetailsPage = lazy(() => import('./pages/ProductDetailsPage'));
 const CartPage = lazy(() => import('./pages/CartPage'));
@@ -42,7 +43,13 @@ const App = () => {
   const location = useLocation();
   const dispatch = useDispatch();
   const { isAuthenticated } = useSelector(s => s.auth);
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(() => {
+    try {
+      return !sessionStorage.getItem('ta_preloader_shown');
+    } catch {
+      return true;
+    }
+  });
 
   // ── Bootstrap: fetch profile whenever a token exists ────────────────────────
   // Runs once on mount. If a token is in localStorage, call /getme to load
@@ -65,8 +72,11 @@ const App = () => {
     <>
       {initialLoading && (
         <Preloader
-          minimumDuration={1600}
-          onFinish={() => setInitialLoading(false)}
+          minimumDuration={450}
+          onFinish={() => {
+            try { sessionStorage.setItem('ta_preloader_shown', '1'); } catch {}
+            setInitialLoading(false);
+          }}
         />
       )}
       <ScrollToTop />

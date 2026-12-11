@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import thankyouAbstractBg from '../assets/thankyou-abstract-bg.jpg';
 import { 
   CheckCircle2, 
   Package, 
@@ -85,7 +86,7 @@ const getVariantString = (rawVariant) => {
 
 /* Helper to calculate dynamic tracking steps based on order.status & paymentStatus */
 const calculateTrackingSteps = (currentStatus, currentPaymentStatus) => {
-  const status = (currentStatus || 'CONFIRMED').toUpperCase();
+  const status = (currentStatus || 'PENDING').toUpperCase();
   const isPaid = (currentPaymentStatus || '').toUpperCase() === 'PAID' || status === 'PAID' || status === 'CONFIRMED';
 
   if (status === 'RETURNED' || status === 'REFUNDED') {
@@ -184,7 +185,7 @@ const OrderConfirmationPage = () => {
   const fmt = (v) => formatOrderAmount(v, order?.currency || currencyCode);
 
   const isSuccessParam = searchParams.get('status') === 'success';
-  const displayStatus = (order?.status === 'PENDING_PAYMENT' && isSuccessParam) ? 'CONFIRMED' : (order?.status || 'CONFIRMED');
+  const displayStatus = (order?.status === 'PENDING_PAYMENT' && isSuccessParam) ? 'PENDING' : (order?.status || 'PENDING');
   const displayPaymentStatus = (order?.paymentStatus === 'UNPAID' && (isSuccessParam || order?.status === 'CONFIRMED' || order?.status === 'PAID')) ? 'PAID' : (order?.paymentStatus || 'PAID');
 
   const trackingSteps = calculateTrackingSteps(displayStatus, displayPaymentStatus);
@@ -242,20 +243,119 @@ const OrderConfirmationPage = () => {
     <main id="main-content" className="bg-[#FAF9F5]/60 min-h-screen text-neutral-800">
       {/* ── LUXURY CELEBRATION HERO SECTION ── */}
       <section className="relative overflow-hidden bg-gradient-to-b from-white via-[#FCFAF6] to-[#FAF9F5] pt-10 pb-12 sm:pt-14 sm:pb-16 border-b border-neutral-200/70">
+        {/* Abstract Silk & Gold Wave Background Image */}
+        <img
+          src={thankyouAbstractBg}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-75 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/40 via-transparent to-[#FAF9F5]/85 pointer-events-none" />
         {/* Soft background accents */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[250px] bg-gradient-to-b from-[#BEA266]/10 to-transparent blur-3xl pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[250px] bg-gradient-to-b from-[#BEA266]/15 to-transparent blur-3xl pointer-events-none" />
+
+        {/* Falling Golden Floral Petals & Sparkles */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none select-none" aria-hidden="true">
+          {[
+            { left: '8%', delay: 0, dur: 6.5, size: 16, rot: 35, kind: 'petal' },
+            { left: '16%', delay: 0.9, dur: 7.2, size: 12, rot: -20, kind: 'flower' },
+            { left: '25%', delay: 0.4, dur: 6.8, size: 14, rot: 60, kind: 'petal' },
+            { left: '34%', delay: 1.5, dur: 7.8, size: 10, rot: 15, kind: 'spark' },
+            { left: '43%', delay: 0.7, dur: 6.2, size: 15, rot: -45, kind: 'petal' },
+            { left: '57%', delay: 0.2, dur: 6.9, size: 14, rot: 25, kind: 'flower' },
+            { left: '66%', delay: 1.2, dur: 7.4, size: 16, rot: -35, kind: 'petal' },
+            { left: '75%', delay: 0.6, dur: 6.4, size: 11, rot: 45, kind: 'spark' },
+            { left: '84%', delay: 1.7, dur: 7.1, size: 15, rot: -15, kind: 'petal' },
+            { left: '92%', delay: 0.5, dur: 6.6, size: 13, rot: 50, kind: 'flower' },
+          ].map((p, idx) => (
+            <motion.div
+              key={idx}
+              initial={{ y: -30, x: 0, opacity: 0, rotate: p.rot }}
+              animate={{
+                y: ['-10%', '115%'],
+                x: [0, idx % 2 === 0 ? 18 : -18, idx % 2 === 0 ? -10 : 10],
+                opacity: [0, 0.85, 0.75, 0],
+                rotate: [p.rot, p.rot + (idx % 2 === 0 ? 140 : -140)],
+              }}
+              transition={{
+                duration: p.dur,
+                delay: p.delay,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+              style={{ left: p.left, top: '-24px' }}
+              className="absolute"
+            >
+              {p.kind === 'petal' ? (
+                <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 2C15.5 6 18 10 18 14C18 18.4 15.3 22 12 22C8.7 22 6 18.4 6 14C6 10 8.5 6 12 2Z"
+                    fill="#D4B572"
+                    fillOpacity="0.65"
+                  />
+                </svg>
+              ) : p.kind === 'flower' ? (
+                <svg width={p.size + 4} height={p.size + 4} viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="6.5" r="3" fill="#BEA266" fillOpacity="0.55" />
+                  <circle cx="17.2" cy="10.3" r="3" fill="#DFC481" fillOpacity="0.55" />
+                  <circle cx="15.2" cy="16.5" r="3" fill="#BEA266" fillOpacity="0.55" />
+                  <circle cx="8.8" cy="16.5" r="3" fill="#DFC481" fillOpacity="0.55" />
+                  <circle cx="6.8" cy="10.3" r="3" fill="#BEA266" fillOpacity="0.55" />
+                  <circle cx="12" cy="12" r="2.2" fill="#996822" fillOpacity="0.7" />
+                </svg>
+              ) : (
+                <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z"
+                    fill="#C9A24B"
+                    fillOpacity="0.7"
+                  />
+                </svg>
+              )}
+            </motion.div>
+          ))}
+        </div>
 
         <div className="relative max-w-4xl mx-auto px-4 sm:px-6 text-center">
-          {/* Animated Gold Checkmark Crest */}
+          {/* Animated Gold Checkmark Crest with Floral Wreath & Celebration Burst */}
           <motion.div
             initial={{ scale: 0.7, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-            className="relative mx-auto w-20 h-20 sm:w-22 sm:h-22 mb-6 flex items-center justify-center"
+            className="relative mx-auto w-24 h-24 sm:w-28 sm:h-28 mb-5 flex items-center justify-center"
           >
-            <div className="absolute inset-0 rounded-full bg-[#BEA266]/20 animate-ping opacity-25" />
-            <div className="relative w-full h-full rounded-full bg-gradient-to-tr from-[#17130B] via-[#2B2317] to-[#17130B] flex items-center justify-center shadow-xl border-2 border-[#BEA266]/40">
-              <CheckCircle2 size={42} className="text-[#F3E7C6]" strokeWidth={1.75} />
+            {/* Subtle radial burst dots */}
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+              <motion.span
+                key={deg}
+                initial={{ scale: 0, opacity: 0.9, x: 0, y: 0 }}
+                animate={{
+                  scale: [0, 1.2, 0],
+                  opacity: [0, 0.9, 0],
+                  x: Math.cos((deg * Math.PI) / 180) * 52,
+                  y: Math.sin((deg * Math.PI) / 180) * 52,
+                }}
+                transition={{ duration: 1.1, delay: 0.15, ease: 'easeOut' }}
+                className="absolute w-1.5 h-1.5 rounded-full bg-[#C9A24B]"
+              />
+            ))}
+
+            {/* Delicate Gold Botanical Ring */}
+            <svg
+              className="absolute inset-0 w-full h-full text-[#BEA266]/60 animate-[spin_24s_linear_infinite]"
+              viewBox="0 0 120 120"
+              fill="none"
+            >
+              <circle cx="60" cy="60" r="54" stroke="currentColor" strokeWidth="1" strokeDasharray="4 5" />
+              <circle cx="60" cy="6" r="2.5" fill="#C9A24B" />
+              <circle cx="114" cy="60" r="2.5" fill="#C9A24B" />
+              <circle cx="60" cy="114" r="2.5" fill="#C9A24B" />
+              <circle cx="6" cy="60" r="2.5" fill="#C9A24B" />
+            </svg>
+
+            <div className="absolute inset-2 rounded-full bg-[#BEA266]/20 animate-ping opacity-25" />
+            <div className="relative w-20 h-20 rounded-full bg-gradient-to-tr from-[#17130B] via-[#2B2317] to-[#17130B] flex items-center justify-center shadow-xl border-2 border-[#BEA266]/50">
+              <CheckCircle2 size={40} className="text-[#F3E7C6]" strokeWidth={1.75} />
             </div>
           </motion.div>
 

@@ -481,7 +481,7 @@ const placeOrder = async (req, res) => {
 
     let shippingAmount = subtotal >= freeShippingThreshold ? 0 : 99;
     if (req.body.shippingAmount !== undefined && !isNaN(Number(req.body.shippingAmount)) && Number(req.body.shippingAmount) >= 0) {
-      shippingAmount = Number(req.body.shippingAmount);
+      shippingAmount = Math.round(Number(req.body.shippingAmount));
     }
     if (couponId && couponFreeShipping) shippingAmount = 0;
     const totalDiscount = discountAmount;
@@ -509,6 +509,8 @@ const placeOrder = async (req, res) => {
     const taxRate = subtotal > 0 ? Math.round((weightedTaxSum / subtotal) * 10) / 10 : 0;
     const totalAmount = Math.round(taxableSubtotal + shippingAmount);
     const resolvedPaymentMethod = isCod ? 'Cash on Delivery (COD)' : 'Razorpay Secure Online';
+    const needsOnlineShippingPayment = isCod && shippingAmount > 0;
+    const immediateConfirmCod = isCod && !needsOnlineShippingPayment;
 
     // 7. Create Order record (INR only)
     const order = await Order.create({
@@ -516,7 +518,7 @@ const placeOrder = async (req, res) => {
       customerId: req.customer ? req.customer.id : null,
       sessionId: req.customer ? null : (cart ? cart.sessionId : (req.cookies?.sessionId || req.headers['x-session-id'])),
       couponId,
-      status: isCod ? 'CONFIRMED' : 'PENDING_PAYMENT',
+      status: immediateConfirmCod ? 'PENDING' : 'PENDING_PAYMENT',
       paymentStatus: 'UNPAID',
       paymentMethod: resolvedPaymentMethod,
       subtotal,
@@ -530,12 +532,12 @@ const placeOrder = async (req, res) => {
       shippingAddress,
       billingAddress: billingAddress || shippingAddress,
       notes: (isBuyNow ? '[BUY_NOW] ' : '') + (req.body.notes || ''),
-      inventoryProcessed: isCod,
+      inventoryProcessed: immediateConfirmCod,
       courierCompanyId: req.body.courierCompanyId || null,
       courierName: req.body.courierName || null,
       shippingDetails: req.body.shippingDetails || null,
-      statusTimeline: isCod
-        ? { PENDING: new Date().toISOString(), CONFIRMED: new Date().toISOString() }
+      statusTimeline: immediateConfirmCod
+        ? { PENDING: new Date().toISOString() }
         : { PENDING_PAYMENT: new Date().toISOString(), PENDING: new Date().toISOString() }
     }, { transaction });
 
@@ -570,9 +572,9 @@ const placeOrder = async (req, res) => {
       await OrderItem.create(snapItem, { transaction });
     }
 
-    // 9. Process stock deduction immediately upon order placement ONLY for COD orders.
-    // Online orders (Razorpay) process stock deduction upon payment confirmation in paymentController.
-    if (isCod) {
+    // 9. Process stock deduction immediately upon order placement ONLY for immediate COD orders (0 shipping).
+    // Online orders and COD-with-online-shipping orders deduct stock upon payment confirmation in paymentController.
+    if (immediateConfirmCod) {
       for (const item of itemsToLock) {
         if (item.variantId) {
           const varObj = lockedStock[`v_${item.variantId}`];
@@ -617,8 +619,8 @@ const placeOrder = async (req, res) => {
 
 
 
-    // Send email notification for new order (only for COD orders; online payment orders receive confirmation email after payment completes)
-    if (isCod) {
+    // Send email notification for new order (only for immediate COD orders; orders paying online receive confirmation email after payment completes)
+    if (immediateConfirmCod) {
       Order.findByPk(order.id, {
         include: [
           { model: OrderItem, as: 'items' },
@@ -626,7 +628,7 @@ const placeOrder = async (req, res) => {
         ]
       }).then(fullOrder => {
         if (fullOrder) {
-          sendOrderStatusNotification(fullOrder, 'CONFIRMED').catch(err => console.error('[orderController] Error sending placeOrder notification email:', err.message));
+          sendOrderStatusNotification(fullOrder, 'PENDING').catch(err => console.error('[orderController] Error sending placeOrder notification email:', err.message));
         }
       }).catch(err => console.error('[orderController] Error fetching full order for email notification:', err.message));
       // Auto-push COD order to Shiprocket
@@ -738,13 +740,16 @@ const updateStatus = async (req, res) => {
     }
 
     const isCancelOrRefund = status === 'REFUNDED' || status === 'CANCELLED';
-    const isPaidOnline = order.paymentStatus === 'PAID';
+    const isCodOrder = String(order.paymentMethod || '').toUpperCase().includes('COD');
+    const hasOnlinePayment = order.paymentStatus === 'PAID' || order.paymentStatus === 'PARTIAL';
     const paymentId = order.razorpay_payment_id || order.razorpay_order_id || order.paymentGatewayRef;
-    const refundAmount = parseFloat(order.totalAmount || 0);
+    const refundAmount = isCodOrder
+      ? (order.razorpay_payment_id ? parseFloat(order.shippingAmount || 0) : 0)
+      : parseFloat(order.totalAmount || 0);
 
     let resolvedPaymentStatus = paymentStatus || order.paymentStatus;
 
-    if (isCancelOrRefund && isPaidOnline && paymentId && refundAmount > 0 && order.paymentStatus !== 'REFUNDED') {
+    if (isCancelOrRefund && hasOnlinePayment && paymentId && refundAmount > 0 && order.paymentStatus !== 'REFUNDED') {
       try {
         const gatewayResolver = require('../services/paymentGatewayResolver');
         const gateway = gatewayResolver.getGateway(order.currency || 'INR');
@@ -842,8 +847,9 @@ const getDashboardStats = async (req, res) => {
     const validOrderWhere = {
       status: { [Op.notIn]: ['CANCELLED', 'REFUNDED'] },
       [Op.or]: [
-        { paymentStatus: 'PAID' },
-        { paymentMethod: 'COD' }
+        { paymentStatus: { [Op.in]: ['PAID', 'PARTIAL'] } },
+        { paymentMethod: { [Op.in]: ['COD', 'Cash on Delivery', 'Cash on Delivery (COD)'] } },
+        { paymentMethod: { [Op.like]: '%COD%' } }
       ]
     };
 
@@ -858,15 +864,29 @@ const getDashboardStats = async (req, res) => {
 
     const revenueData = await Order.findAll({
       where: {
-        paymentStatus: 'PAID',
         status: { [Op.notIn]: ['CANCELLED', 'REFUNDED'] },
+        [Op.or]: [
+          { paymentStatus: { [Op.in]: ['PAID', 'PARTIAL'] } },
+          { paymentMethod: { [Op.like]: '%COD%' } }
+        ]
       },
-      attributes: ['totalAmount'],
+      attributes: ['totalAmount', 'shippingAmount', 'paymentStatus'],
     });
     
     let totalRevenueINR = 0;
+    let pendingAmountINR = 0;
     revenueData.forEach(o => {
-      totalRevenueINR += (parseFloat(o.totalAmount) || 0);
+      const total = parseFloat(o.totalAmount) || 0;
+      const shipping = parseFloat(o.shippingAmount) || 0;
+      if (o.paymentStatus === 'PAID') {
+        totalRevenueINR += total;
+      } else if (o.paymentStatus === 'PARTIAL') {
+        const paid = Math.min(total, shipping);
+        totalRevenueINR += paid;
+        pendingAmountINR += Math.max(0, total - paid);
+      } else if (o.paymentStatus === 'UNPAID') {
+        pendingAmountINR += total;
+      }
     });
 
     // Build real 7-day revenue & orders chart
@@ -874,7 +894,7 @@ const getDashboardStats = async (req, res) => {
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
     const recentOrders = await Order.findAll({
       where: { ...validOrderWhere, createdAt: { [Op.gte]: sevenDaysAgo } },
-      attributes: ['totalAmount', 'paymentStatus', 'createdAt'],
+      attributes: ['totalAmount', 'shippingAmount', 'paymentStatus', 'createdAt'],
     });
 
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -893,6 +913,8 @@ const getDashboardStats = async (req, res) => {
         bucket.orders += 1;
         if (o.paymentStatus === 'PAID') {
           bucket.revenue += Math.round(parseFloat(o.totalAmount) || 0);
+        } else if (o.paymentStatus === 'PARTIAL') {
+          bucket.revenue += Math.round(parseFloat(o.shippingAmount) || 0);
         }
       }
     });
@@ -908,7 +930,8 @@ const getDashboardStats = async (req, res) => {
         totalCustomers, 
         pendingOrders, 
         deliveredOrders, 
-        totalRevenue: Math.round(totalRevenueINR)
+        totalRevenue: Math.round(totalRevenueINR),
+        pendingAmount: Math.round(pendingAmountINR)
       },
       revenueChart,
     });
@@ -1036,13 +1059,16 @@ const cancelOrder = async (req, res) => {
       }
     }
 
-    // Full refund if paid online
+    // Refund online payment via Razorpay (full total for online orders; shipping charge only for COD partial orders)
     let resolvedPaymentStatus = order.paymentStatus;
-    const isPaidOnline = order.paymentStatus === 'PAID';
+    const isCodOrder = String(order.paymentMethod || '').toUpperCase().includes('COD');
+    const hasOnlinePayment = order.paymentStatus === 'PAID' || order.paymentStatus === 'PARTIAL';
     const paymentId = order.razorpay_payment_id || order.razorpay_order_id || order.paymentGatewayRef;
-    const refundAmount = parseFloat(order.totalAmount || 0);
+    const refundAmount = isCodOrder
+      ? (order.razorpay_payment_id ? parseFloat(order.shippingAmount || 0) : 0)
+      : parseFloat(order.totalAmount || 0);
 
-    if (isPaidOnline && paymentId && refundAmount > 0) {
+    if (hasOnlinePayment && paymentId && refundAmount > 0) {
       try {
         const gatewayResolver = require('../services/paymentGatewayResolver');
         const gateway = gatewayResolver.getGateway(order.currency || 'INR');
@@ -1416,6 +1442,41 @@ const handleShiprocketWebhook = async (req, res) => {
   }
 };
 
+const confirmPayment = async (req, res) => {
+  try {
+    const order = await Order.findByPk(req.params.id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
+    if (order.paymentStatus === 'PAID') {
+      return res.json({ success: true, order, message: 'Order is already fully paid' });
+    }
+    if (order.paymentStatus === 'REFUNDED' || order.status === 'CANCELLED') {
+      return res.status(400).json({ success: false, message: `Cannot confirm payment for ${order.status} / ${order.paymentStatus} order` });
+    }
+
+    let timeline = order.statusTimeline || {};
+    if (typeof timeline === 'string') {
+      try { timeline = JSON.parse(timeline); } catch (e) { timeline = {}; }
+    }
+    const nowIso = new Date().toISOString();
+    await order.update({
+      paymentStatus: 'PAID',
+      statusTimeline: {
+        ...timeline,
+        PAID: timeline.PAID || nowIso,
+        paymentConfirmedAt: nowIso,
+        paymentConfirmedBy: req.admin?.email || req.admin?.id || 'admin'
+      }
+    });
+
+    res.json({ success: true, order, message: 'Payment confirmed as Fully Paid' });
+  } catch (err) {
+    console.error('[confirmPayment] Error:', err.message);
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = {
   getAll,
   getOne,
@@ -1424,6 +1485,7 @@ module.exports = {
   trackOrder,
   placeOrder,
   updateStatus,
+  confirmPayment,
   getDashboardStats,
   getStatusCounts,
   cancelOrder,

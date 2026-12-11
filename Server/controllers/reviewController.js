@@ -171,22 +171,51 @@ const getMyDeliveredItems = async (req, res) => {
       reviewMap.set(`p-${rev.productId}`, rev);
     });
 
-    const deliveredItems = [];
+    // Batch-resolve any missing productIds on old order items by matching productName
+    const missingNames = [];
     deliveredOrders.forEach((order) => {
       (order.items || []).forEach((item) => {
-        const existingReview = reviewMap.get(`${order.id}-${item.productId}`) || reviewMap.get(`p-${item.productId}`) || null;
-        deliveredItems.push({
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          deliveredAt: order.updatedAt || order.createdAt,
-          productId: item.productId,
-          productName: item.productName || item.product?.name || 'Product',
-          productSlug: item.product?.slug || '',
-          productImage: toAbsoluteUrl(item.productImage || item.product?.defaultProductImage || item.product?.images?.[0] || '', req),
-          existingReview,
-        });
+        if (!item.productId && item.productName) {
+          missingNames.push(item.productName);
+        }
       });
     });
+    const matchedProductsByName = new Map();
+    if (missingNames.length > 0) {
+      const matched = await Product.findAll({
+        where: { name: { [Op.in]: [...new Set(missingNames)] } },
+        attributes: ['id', 'name', 'slug', 'defaultProductImage', 'images'],
+      });
+      matched.forEach((p) => matchedProductsByName.set(p.name, p));
+    }
+
+    const itemsByProduct = new Map();
+    deliveredOrders.forEach((order) => {
+      (order.items || []).forEach((item) => {
+        const fallbackProd = !item.productId && item.productName ? matchedProductsByName.get(item.productName) : null;
+        const resolvedProductId = item.productId || fallbackProd?.id || null;
+        const resolvedProduct = item.product || fallbackProd || null;
+
+        const key = resolvedProductId || item.productName || `${order.id}-${item.id}`;
+        const existingReview = reviewMap.get(`p-${resolvedProductId}`) || reviewMap.get(`${order.id}-${resolvedProductId}`) || null;
+        const isReviewedOrder = Boolean(existingReview && existingReview.orderId === order.id);
+
+        if (!itemsByProduct.has(key) || isReviewedOrder) {
+          itemsByProduct.set(key, {
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            deliveredAt: order.updatedAt || order.createdAt,
+            productId: resolvedProductId,
+            productName: item.productName || resolvedProduct?.name || 'Product',
+            productSlug: resolvedProduct?.slug || '',
+            productImage: toAbsoluteUrl(item.productImage || resolvedProduct?.defaultProductImage || resolvedProduct?.images?.[0] || '', req),
+            existingReview,
+          });
+        }
+      });
+    });
+
+    const deliveredItems = Array.from(itemsByProduct.values());
 
     return res.json({
       success: true,
@@ -227,13 +256,24 @@ const createReview = async (req, res) => {
                 break;
               }
             }
+            if (!productId && item.productName) {
+              const matchedProd = await Product.findOne({ where: { name: item.productName }, attributes: ['id'] });
+              if (matchedProd) {
+                productId = matchedProd.id;
+                await item.update({ productId: matchedProd.id });
+                break;
+              }
+            }
           }
         }
       }
     }
 
-    if (!productId || !rating || !body) {
-      return res.status(400).json({ success: false, message: 'Product ID, rating (1-5), and review text are required.' });
+    if (!rating || !body) {
+      return res.status(400).json({ success: false, message: 'Rating (1-5) and review text are required.' });
+    }
+    if (!productId || isNaN(parseInt(productId, 10))) {
+      return res.status(400).json({ success: false, message: 'This product is no longer available in the catalog and cannot be reviewed.' });
     }
 
     const numericProductId = parseInt(productId, 10);
@@ -302,9 +342,9 @@ const createReview = async (req, res) => {
       }
     }
 
-    // Check if user already reviewed this order item
+    // One review per customer per product (Amazon/Flipkart style)
     const existing = await Review.findOne({
-      where: { customerId, productId: numericProductId, orderId: validOrderId },
+      where: { customerId, productId: numericProductId },
     });
 
     if (existing) {

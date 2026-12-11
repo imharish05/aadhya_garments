@@ -199,16 +199,20 @@ const createShiprocketOrder = async (order) => {
   items.forEach((it) => {
     const qty = Number(it.quantity) || 1;
     const p = it.product || {};
-    const w = Number(it.weight || p.weight || 0.5);
-    const l = Number(it.length || p.length || 10);
-    const b = Number(it.breadth || it.width || p.breadth || p.width || 10);
-    const h = Number(it.height || p.height || 5);
+    const w = Number(it.weight || p.shippingWeight || p.weight || 0.5);
+    const l = Number(it.length || p.shippingLength || p.length || 10);
+    const b = Number(it.width || it.breadth || p.shippingWidth || p.width || p.shippingBreadth || p.breadth || 10);
+    const h = Number(it.height || p.height || p.shippingBreadth || p.breadth || 5);
 
     totalWeight += w * qty;
     if (l > maxLength) maxLength = l;
     if (b > maxBreadth) maxBreadth = b;
     totalHeight += h * qty;
   });
+
+  // If COD order already had shipping paid online (PARTIAL / razorpay_payment_id),
+  // send shipping_charges: 0 to Shiprocket so only the product amount is collected on delivery.
+  const isShippingPrepaidForCod = isCod && (order.paymentStatus === 'PARTIAL' || order.paymentStatus === 'PAID' || Boolean(order.razorpay_payment_id));
 
   const payload = {
     order_id: String(order.orderNumber || order.id),
@@ -227,7 +231,7 @@ const createShiprocketOrder = async (order) => {
     shipping_is_billing: true,
     order_items: orderItems,
     payment_method: isCod ? 'COD' : 'Prepaid',
-    shipping_charges: Number(order.shippingAmount) || 0,
+    shipping_charges: isShippingPrepaidForCod ? 0 : (Number(order.shippingAmount) || 0),
     giftwrap_charges: 0,
     transaction_charges: 0,
     total_discount: Number(order.discountAmount || order.couponDiscount) || 0,

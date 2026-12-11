@@ -8,6 +8,7 @@ const {
   trackOrder,
   placeOrder,
   updateStatus,
+  confirmPayment,
   getDashboardStats,
   getStatusCounts,
   cancelOrder,
@@ -41,6 +42,7 @@ router.get('/', verifyAdmin, hasPermission('view_orders'), getAll);
 router.get('/:id', verifyAdmin, hasPermission('view_orders'), getOne);
 router.patch('/:id/status', verifyAdmin, hasPermission('update_orders'), updateStatus);
 router.put('/:id/status', verifyAdmin, hasPermission('update_orders'), updateStatus);
+router.post('/:id/confirm-payment', verifyAdmin, hasPermission('update_orders'), confirmPayment);
 
 // Shiprocket Admin Actions
 router.get('/:id/courier-serviceability', verifyAdmin, hasPermission('view_orders'), getCourierServiceability);

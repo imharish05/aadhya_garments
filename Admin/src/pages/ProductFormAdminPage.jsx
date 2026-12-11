@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Plus, X, Upload, ChevronDown, Check, Eye, RefreshCw, Box, Tag, Camera,
+  Plus, X, Upload, ChevronDown, ChevronLeft, ChevronRight, Check, Eye, RefreshCw, Box, Tag, Camera,
   Palette, Ruler, ArrowLeft, Trash2, AlertTriangle, ShieldCheck
 } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
@@ -287,12 +287,13 @@ const ProductFormAdminPage = () => {
               setDefaultProductImagePreview(p.defaultProductImage || p.images[0]);
             }
 
-            // Populate option rows across all variants so multi-variant edits preserve all options
+            // On Edit Product, load only the default (first) variant; additional variants are managed in the Variants page
             if (Array.isArray(p.variants) && p.variants.length > 0) {
+              const defaultOnly = p.variants.slice(0, 1);
               const attrValueMap = new Map();
               let firstColorHex = null;
 
-              p.variants.forEach(v => {
+              defaultOnly.forEach(v => {
                 const rawAttrs = typeof v.attributes === 'string'
                   ? (JSON.parse(v.attributes) || {})
                   : (v.attributes || {});
@@ -312,18 +313,19 @@ const ProductFormAdminPage = () => {
               if (attrValueMap.size > 0) {
                 setOptionRows(Array.from(attrValueMap.entries()).map(([keyStr, valSet], i) => {
                   const valStr = Array.from(valSet).join(', ');
+                  const isSingleColor = keyStr.toLowerCase() === 'color' && valSet.size === 1;
                   return {
                     id: Date.now() + i,
                     optionName: keyStr,
                     optionValue: valStr,
-                    colorHex: firstColorHex || (valStr.startsWith('#') ? valStr : '#8B0000'),
-                    savedColorHex: keyStr.toLowerCase() === 'color' ? (firstColorHex || null) : null,
+                    colorHex: isSingleColor ? (firstColorHex || '#8B0000') : (valStr.startsWith('#') ? valStr : '#8B0000'),
+                    savedColorHex: isSingleColor ? (firstColorHex || null) : null,
                   };
                 }));
               }
 
-              // Map variants (merge main v.image and gallery v.images)
-              setProductVariants(p.variants.map((v, i) => {
+              // Map only the default (first) variant
+              setProductVariants(defaultOnly.map((v, i) => {
                 const attrs = typeof v.attributes === 'string' ? JSON.parse(v.attributes) : (v.attributes || {});
                 const galleryArr = Array.isArray(v.images) ? v.images : [];
                 const mergedExisting = [
@@ -455,16 +457,18 @@ const ProductFormAdminPage = () => {
             .split(',')
             .map(v => v.trim())
             .filter(Boolean);
+      const isColorRow = String(r.optionName).trim().toLowerCase() === 'color';
       return {
         name: String(r.optionName).trim(),
         values: vals.length > 0 ? vals : ['Default'],
-        colorHex: r.savedColorHex || r.colorHex || '#8B0000',
+        colorHex: isColorRow && vals.length === 1 ? (r.savedColorHex || null) : null,
+        hasExplicitSingleHex: Boolean(isColorRow && vals.length === 1 && r.savedColorHex),
       };
     });
 
     const cartesian = (arrays) => {
       return arrays.reduce((acc, curr) => {
-        return acc.flatMap(c => curr.values.map(val => [...c, { name: curr.name, value: val, colorHex: curr.colorHex }]));
+        return acc.flatMap(c => curr.values.map(val => [...c, { name: curr.name, value: val, colorHex: curr.colorHex, hasExplicitSingleHex: curr.hasExplicitSingleHex }]));
       }, [[]]);
     };
 
@@ -473,11 +477,13 @@ const ProductFormAdminPage = () => {
     setProductVariants(prevVariants => {
       return combinations.map((combo, idx) => {
         const attributes = {};
-        let activeColorHex = '#8B0000';
+        let resolvedComboColorHex = null;
+        let hasExplicitHex = false;
         combo.forEach(c => {
           attributes[c.name] = c.value;
           if (c.name.toLowerCase() === 'color') {
-            activeColorHex = c.colorHex || resolveColor(c.value);
+            hasExplicitHex = Boolean(c.hasExplicitSingleHex);
+            resolvedComboColorHex = c.colorHex || resolveColor(c.value);
           }
         });
 
@@ -490,7 +496,7 @@ const ProductFormAdminPage = () => {
         if (existing) {
           return {
             ...existing,
-            colorHex: activeColorHex || existing.colorHex,
+            colorHex: hasExplicitHex ? resolvedComboColorHex : (existing.colorHex || resolvedComboColorHex || '#8B0000'),
           };
         }
 
@@ -504,7 +510,7 @@ const ProductFormAdminPage = () => {
           price: form.price || '',
           mrp: form.comparePrice || '',
           stock: form.stock || '0',
-          colorHex: activeColorHex,
+          colorHex: resolvedComboColorHex || '#8B0000',
           lowStockThreshold: 5,
           attributes,
           existingImage: null,
@@ -588,6 +594,28 @@ const ProductFormAdminPage = () => {
       await processVariantGalleryFiles(variantId, files);
     }
     e.target.value = '';
+  };
+
+  const [draggedVariantImg, setDraggedVariantImg] = useState(null);
+
+  const moveVariantRowImage = (variantId, isNewFile, fromIndex, toIndex) => {
+    if (fromIndex === toIndex || toIndex < 0) return;
+    setProductVariants(prev => prev.map(v => {
+      if (v.id !== variantId) return v;
+      if (isNewFile) {
+        const next = [...(v.newFiles || [])];
+        if (toIndex >= next.length) return v;
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        return { ...v, newFiles: next };
+      } else {
+        const next = [...(v.existingImages || [])];
+        if (toIndex >= next.length) return v;
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        return { ...v, existingImages: next };
+      }
+    }));
   };
 
   const removeVariantRowImage = (variantId, isNewFile, index) => {
@@ -769,7 +797,7 @@ const ProductFormAdminPage = () => {
     });
 
     fd.append('variants', JSON.stringify(serializedVariants));
-    fd.append('isSingleVariantEdit', productVariants.length <= 1 ? 'true' : 'false');
+    fd.append('isSingleVariantEdit', !isNew ? 'true' : (productVariants.length <= 1 ? 'true' : 'false'));
 
     productVariants.forEach((v, vIdx) => {
       const validExisting = (v.existingImages || []).filter(img => img && !isLocalPreviewUrl(img));
@@ -1455,34 +1483,129 @@ const ProductFormAdminPage = () => {
                               <div className="flex items-center justify-between mb-2">
                                 <span className="text-[11px] font-semibold text-neutral-700">
                                   Variant Gallery Images * ({galleryCount}/5)
+                                  <span className="ml-2 font-normal text-neutral-400">Drag or use arrows to set #1 Main</span>
                                 </span>
                               </div>
-                              <div className="flex flex-wrap gap-2 items-center">
-                                {v.existingImages?.map((url, iIdx) => (
-                                  <div key={`exist-${iIdx}`} className="relative w-14 h-14 border border-neutral-300 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-900">
-                                    <img src={getImageUrl(url)} alt={`Gallery ${iIdx + 1}`} className="w-full h-full object-cover" />
-                                    <button
-                                      type="button"
-                                      onClick={() => removeVariantRowImage(v.id, false, iIdx)}
-                                      className="absolute top-0.5 right-0.5 bg-red-600 text-white p-0.5 rounded-full opacity-90 hover:opacity-100 shadow"
-                                    >
-                                      <X size={10} />
-                                    </button>
-                                  </div>
-                                ))}
-                                {v.newFiles?.map((file, iIdx) => {
-                                  const globalPos = (v.existingImages?.length || 0) + iIdx + 1;
+                              <div className="flex flex-wrap gap-3 items-center">
+                                {v.existingImages?.map((url, iIdx) => {
+                                  const isMain = iIdx === 0;
+                                  const totalExist = v.existingImages?.length || 0;
                                   return (
-                                    <div key={`new-${iIdx}`} className="relative w-14 h-14 border-2 border-brand-gold/60 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-100">
-                                      <img src={file.preview} alt={`Upload ${globalPos}`} className="w-full h-full object-cover" />
-                                      <span className="absolute top-0.5 left-0.5 bg-brand-gold text-white text-[8px] font-bold px-1 rounded">#{globalPos}</span>
+                                    <div
+                                      key={`exist-${iIdx}`}
+                                      draggable
+                                      onDragStart={() => setDraggedVariantImg({ variantId: v.id, isNewFile: false, index: iIdx })}
+                                      onDragOver={(e) => e.preventDefault()}
+                                      onDrop={(e) => {
+                                        e.preventDefault();
+                                        if (draggedVariantImg && draggedVariantImg.variantId === v.id && !draggedVariantImg.isNewFile) {
+                                          moveVariantRowImage(v.id, false, draggedVariantImg.index, iIdx);
+                                        }
+                                        setDraggedVariantImg(null);
+                                      }}
+                                      onDragEnd={() => setDraggedVariantImg(null)}
+                                      className={`group relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden flex-shrink-0 bg-neutral-900 cursor-grab active:cursor-grabbing ${
+                                        isMain ? 'border-2 border-brand-gold shadow-sm' : 'border border-neutral-300'
+                                      }`}
+                                    >
+                                      <img src={getImageUrl(url)} alt={`Gallery ${iIdx + 1}`} className="w-full h-full object-cover pointer-events-none" />
+                                      <span className={`absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded shadow ${
+                                        isMain ? 'bg-brand-gold text-white' : 'bg-black/70 text-white'
+                                      }`}>
+                                        {isMain ? '#1 Main' : `#${iIdx + 1}`}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeVariantRowImage(v.id, false, iIdx)}
+                                        className="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full opacity-90 hover:opacity-100 shadow"
+                                        title="Remove image"
+                                      >
+                                        <X size={11} />
+                                      </button>
+                                      {totalExist > 1 && (
+                                        <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
+                                          <button
+                                            type="button"
+                                            disabled={iIdx === 0}
+                                            onClick={() => moveVariantRowImage(v.id, false, iIdx, iIdx - 1)}
+                                            className="p-1 rounded bg-black/75 text-white hover:bg-brand-gold disabled:opacity-30"
+                                            title="Move left"
+                                          >
+                                            <ChevronLeft size={12} />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={iIdx === totalExist - 1}
+                                            onClick={() => moveVariantRowImage(v.id, false, iIdx, iIdx + 1)}
+                                            className="p-1 rounded bg-black/75 text-white hover:bg-brand-gold disabled:opacity-30"
+                                            title="Move right"
+                                          >
+                                            <ChevronRight size={12} />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                {v.newFiles?.map((file, iIdx) => {
+                                  const existCount = v.existingImages?.length || 0;
+                                  const globalPos = existCount + iIdx + 1;
+                                  const isMain = globalPos === 1;
+                                  const totalNew = v.newFiles?.length || 0;
+                                  return (
+                                    <div
+                                      key={`new-${iIdx}`}
+                                      draggable
+                                      onDragStart={() => setDraggedVariantImg({ variantId: v.id, isNewFile: true, index: iIdx })}
+                                      onDragOver={(e) => e.preventDefault()}
+                                      onDrop={(e) => {
+                                        e.preventDefault();
+                                        if (draggedVariantImg && draggedVariantImg.variantId === v.id && draggedVariantImg.isNewFile) {
+                                          moveVariantRowImage(v.id, true, draggedVariantImg.index, iIdx);
+                                        }
+                                        setDraggedVariantImg(null);
+                                      }}
+                                      onDragEnd={() => setDraggedVariantImg(null)}
+                                      className={`group relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden flex-shrink-0 bg-neutral-100 cursor-grab active:cursor-grabbing ${
+                                        isMain ? 'border-2 border-brand-gold shadow-sm' : 'border-2 border-brand-gold/50'
+                                      }`}
+                                    >
+                                      <img src={file.preview} alt={`Upload ${globalPos}`} className="w-full h-full object-cover pointer-events-none" />
+                                      <span className={`absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded shadow ${
+                                        isMain ? 'bg-brand-gold text-white' : 'bg-black/70 text-white'
+                                      }`}>
+                                        {isMain ? '#1 Main' : `#${globalPos}`}
+                                      </span>
                                       <button
                                         type="button"
                                         onClick={() => removeVariantRowImage(v.id, true, iIdx)}
-                                        className="absolute top-0.5 right-0.5 bg-red-600 text-white p-0.5 rounded-full opacity-90 hover:opacity-100 shadow"
+                                        className="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full opacity-90 hover:opacity-100 shadow"
+                                        title="Remove image"
                                       >
-                                        <X size={10} />
+                                        <X size={11} />
                                       </button>
+                                      {totalNew > 1 && (
+                                        <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
+                                          <button
+                                            type="button"
+                                            disabled={iIdx === 0}
+                                            onClick={() => moveVariantRowImage(v.id, true, iIdx, iIdx - 1)}
+                                            className="p-1 rounded bg-black/75 text-white hover:bg-brand-gold disabled:opacity-30"
+                                            title="Move left"
+                                          >
+                                            <ChevronLeft size={12} />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={iIdx === totalNew - 1}
+                                            onClick={() => moveVariantRowImage(v.id, true, iIdx, iIdx + 1)}
+                                            className="p-1 rounded bg-black/75 text-white hover:bg-brand-gold disabled:opacity-30"
+                                            title="Move right"
+                                          >
+                                            <ChevronRight size={12} />
+                                          </button>
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 })}
@@ -1498,11 +1621,11 @@ const ProductFormAdminPage = () => {
                                         await processVariantGalleryFiles(v.id, files);
                                       }
                                     }}
-                                    className="w-14 h-14 border-2 border-dashed border-neutral-300 hover:border-brand-gold flex flex-col items-center justify-center text-neutral-400 hover:text-brand-gold cursor-pointer rounded-lg bg-white transition-colors"
+                                    className="w-24 h-24 sm:w-28 sm:h-28 border-2 border-dashed border-neutral-300 hover:border-brand-gold flex flex-col items-center justify-center text-neutral-400 hover:text-brand-gold cursor-pointer rounded-xl bg-white transition-colors gap-1"
                                     title="Click to browse or drop images here"
                                   >
-                                    <Plus size={16} />
-                                    <span className="text-[9px] font-semibold">Image</span>
+                                    <Plus size={20} />
+                                    <span className="text-[11px] font-semibold">Add Image</span>
                                     <input
                                       type="file"
                                       multiple

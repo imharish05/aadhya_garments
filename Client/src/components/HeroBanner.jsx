@@ -122,7 +122,7 @@ const HeroBanner = () => {
                 <div className="absolute inset-0 flex items-end justify-center bg-gradient-to-t from-black/80 via-black/40 to-transparent">
                   <div
                     key={`hero-caption-${s.id}-${current}`}
-                    className="max-w-xl px-12 pb-12 text-center text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.5)] sm:max-w-2xl sm:px-14 md:px-16 sm:pb-14 lg:pb-16"
+                    className="max-w-xl px-5 pb-8 text-center text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.5)] sm:max-w-2xl sm:px-14 md:px-16 sm:pb-14 lg:pb-16"
                   >
                     {s.title && (
                       <StaggeredText
@@ -130,7 +130,7 @@ const HeroBanner = () => {
                         text={s.title}
                         segmentBy="chars"
                         startDelay={0.1}
-                        className="font-playfair text-2xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white"
+                        className="font-playfair text-base sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white leading-tight"
                       />
                     )}
                     {s.subtitle && (
@@ -141,14 +141,14 @@ const HeroBanner = () => {
                         blur={false}
                         duration={0.4}
                         startDelay={0.25}
-                        className="font-montserrat mt-2 text-sm text-white/90 sm:text-base leading-relaxed"
+                        className="font-montserrat mt-1 sm:mt-2 text-[11px] text-white/90 sm:text-base leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none"
                       />
                     )}
                     {s.ctaText && (
                       <Link
                         to={s.ctaLink}
                         tabIndex={active ? 0 : -1}
-                        className="font-montserrat mt-4 inline-block rounded-full bg-neutral-950 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-gold hover:text-black transition-all shadow-md border border-neutral-900 hover:border-brand-gold"
+                        className="font-montserrat mt-2 sm:mt-4 inline-block rounded-full bg-neutral-950 px-3.5 py-1.5 sm:px-6 sm:py-2.5 text-[11px] sm:text-sm font-semibold text-white hover:bg-brand-gold hover:text-black transition-all shadow-md border border-neutral-900 hover:border-brand-gold"
                       >
                         {s.ctaText}
                       </Link>
@@ -178,13 +178,13 @@ const HeroBanner = () => {
             <ChevronRight size={20} />
           </button>
 
-          <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 gap-2">
+          <div className="absolute bottom-2.5 sm:bottom-4 left-1/2 z-20 flex -translate-x-1/2 gap-1.5 sm:gap-2">
             {slides.map((s, i) => (
               <button
                 key={s.id}
                 onClick={() => setCurrent(i)}
                 aria-label={`Go to slide ${i + 1}`}
-                className={`h-2 rounded-full transition-all duration-300 ${current === i ? 'w-6 bg-white' : 'w-2 bg-white/60'}`}
+                className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 ${current === i ? 'w-5 sm:w-6 bg-white' : 'w-1.5 sm:w-2 bg-white/60'}`}
               />
             ))}
           </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { MapPin, Plus, Pencil, Trash2, Check } from 'lucide-react';
+import toast from 'react-hot-toast';
 import api from '../../services/api';
 import PhoneInput from '../../components/PhoneInput';
 import { SavedAddressSkeleton } from '../../components/skeletons';
@@ -19,7 +20,6 @@ export default function SavedAddressesPage() {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(null);
   const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const firstInput = useRef(null);
@@ -32,14 +32,43 @@ export default function SavedAddressesPage() {
   useEffect(() => { setAddresses([]); setForm(null); setError(''); load(); }, [load]);
   useEffect(() => { if (form) firstInput.current?.focus(); }, [!!form, editing]);
   const open = row => {
-    setEditing(row?.id || null); setDeleting(null); setError(''); setMessage('');
+    setEditing(row?.id || null); setError(''); setMessage('');
     setForm(row ? Object.fromEntries(Object.keys(blank).map(key => [key, row[key] ?? blank[key]])) : { ...blank, name: customer?.name || '', phone: customer?.phone || '', email: customer?.email || '' });
   };
   const perform = async (work, text) => {
     setBusy(true); setError(''); setMessage('');
-    try { await work(); setForm(null); setDeleting(null); setMessage(text); window.dispatchEvent(new Event('saved-addresses-changed')); await load(); }
-    catch (err) { setError(err.response?.data?.message || 'Unable to update this address. Please retry.'); }
+    try { await work(); setForm(null); setMessage(text); toast.success(text); window.dispatchEvent(new Event('saved-addresses-changed')); await load(); }
+    catch (err) { const msg = err.response?.data?.message || 'Unable to update this address. Please retry.'; setError(msg); toast.error(msg); }
     finally { setBusy(false); }
+  };
+  const confirmDelete = (row) => {
+    toast((t) => (
+      <div className="flex flex-col items-center text-center gap-2 p-1">
+        <p className="text-sm font-semibold text-neutral-800">Confirm Deletion</p>
+        <p className="text-xs text-neutral-600 max-w-xs">
+          Delete this saved address? Past orders will keep their address details.
+        </p>
+        <div className="flex justify-center items-center gap-3 mt-2 w-full">
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              perform(() => api.delete(`/customers/addresses/${row.id}`), 'Address deleted.');
+            }}
+            className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold uppercase tracking-wider transition-colors rounded shadow-sm"
+          >
+            Yes, Delete
+          </button>
+          <button
+            type="button"
+            onClick={() => toast.dismiss(t.id)}
+            className="px-3.5 py-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold uppercase tracking-wider transition-colors rounded border border-neutral-200"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    ), { id: `delete-addr-${row.id}`, duration: 6000, position: 'top-center', style: { minWidth: '350px' } });
   };
   const save = event => {
     event.preventDefault();
@@ -69,11 +98,11 @@ export default function SavedAddressesPage() {
       {addresses.map(row => <article key={row.id} className={`rounded-lg border p-4 ${row.isDefault ? 'border-brand-gold bg-brand-light/20' : 'border-neutral-200'}`}>
         <div className="mb-2 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold"><MapPin size={15} className="text-brand-gold" />{row.label}</h2>{row.isDefault && <span className="rounded bg-brand-gold/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand-gold">Default</span>}</div>
         <p className="text-sm font-medium">{row.name}</p><p className="mt-1 break-words text-sm leading-6 text-brand-grey">{[row.address, row.addressLine2, row.landmark, row.city, row.state, row.pincode, row.country].filter(Boolean).join(', ')}</p><p className="mt-2 text-xs text-brand-grey">{row.phone}</p>
-        {deleting === row.id ? <div className="mt-4 border-t border-neutral-200 pt-3"><p className="mb-3 text-xs text-brand-grey">Delete this saved address? Past orders will keep their address details.</p><div className="flex gap-4"><button type="button" disabled={busy} onClick={() => perform(() => api.delete(`/customers/addresses/${row.id}`), 'Address deleted.')} className="text-xs font-semibold text-red-600">Confirm delete</button><button type="button" disabled={busy} onClick={() => setDeleting(null)} className="text-xs text-brand-grey">Cancel</button></div></div> : <div className="mt-4 flex flex-wrap gap-4 border-t border-neutral-200 pt-3">
+        <div className="mt-4 flex flex-wrap gap-4 border-t border-neutral-200 pt-3">
           <button type="button" disabled={busy} onClick={() => open(row)} className="flex items-center gap-1 text-xs font-medium text-brand-text"><Pencil size={13} /> Edit</button>
-          <button type="button" disabled={busy} onClick={() => setDeleting(row.id)} className="flex items-center gap-1 text-xs text-red-600"><Trash2 size={13} /> Delete</button>
+          <button type="button" disabled={busy} onClick={() => confirmDelete(row)} className="flex items-center gap-1 text-xs text-red-600"><Trash2 size={13} /> Delete</button>
           {!row.isDefault && <button type="button" disabled={busy} onClick={() => perform(() => api.put(`/customers/addresses/${row.id}/default`), 'Default address updated.')} className="ml-auto text-xs font-semibold text-brand-gold">Set as default</button>}
-        </div>}
+        </div>
       </article>)}
     </div>}
   </section>;

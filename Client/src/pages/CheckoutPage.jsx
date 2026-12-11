@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -380,6 +380,15 @@ const CheckoutPage = () => {
   const [loadingCouriers, setLoadingCouriers] = useState(false);
   const lastCheckedPincodeRef = useRef('');
   const activePincode = (deliverySameAsBilling ? billingAddress.pincode : address.pincode || '').toString().trim();
+  const isCodSelected = paymentMethod === 'Cash on Delivery (COD)';
+  const totalCheckoutWeight = useMemo(() => {
+    const sum = (items || []).reduce((acc, it) => {
+      const qty = Number(it.quantity) || 1;
+      const w = Number(it.product?.shippingWeight ?? it.product?.weight ?? it.shippingWeight ?? it.weight ?? 0.5) || 0.5;
+      return acc + w * qty;
+    }, 0);
+    return sum > 0 ? Number(sum.toFixed(2)) : 0.5;
+  }, [items]);
 
   useEffect(() => {
     if (!activePincode || activePincode.length !== 6) {
@@ -390,16 +399,17 @@ const CheckoutPage = () => {
       return;
     }
 
-    if (lastCheckedPincodeRef.current === activePincode) {
+    const cacheKey = `${activePincode}:${isCodSelected ? 1 : 0}:${totalCheckoutWeight}`;
+    if (lastCheckedPincodeRef.current === cacheKey) {
       return;
     }
 
     const timer = setTimeout(async () => {
       setPincodeZoneData(null);
       setLoadingCouriers(true);
-      lastCheckedPincodeRef.current = activePincode;
+      lastCheckedPincodeRef.current = cacheKey;
       try {
-        const srRes = await api.get(`/orders/courier-serviceability?pincode=${activePincode}&declaredValue=${subtotal || 498}`);
+        const srRes = await api.get(`/orders/courier-serviceability?pincode=${activePincode}&declaredValue=${subtotal || 498}&cod=${isCodSelected ? 1 : 0}&weight=${totalCheckoutWeight}`);
         if (srRes.data && srRes.data.success && Array.isArray(srRes.data.couriers) && srRes.data.couriers.length > 0) {
           setShiprocketCouriers(srRes.data.couriers);
           // Default to the lowest price courier (Less amount!)
@@ -418,7 +428,7 @@ const CheckoutPage = () => {
     }, 600);
 
     return () => clearTimeout(timer);
-  }, [activePincode]);
+  }, [activePincode, isCodSelected, totalCheckoutWeight]);
 
   // Fetch live cart & shipping settings on mount
   useEffect(() => {
@@ -599,7 +609,7 @@ const CheckoutPage = () => {
     if (subtotal >= freeShippingThreshold || (appliedCoupon && appliedCoupon.type === 'FREE_SHIPPING')) {
       shipping = 0;
     } else {
-      shipping = Number(selectedCourier.rate) || 0;
+      shipping = Math.round(Number(selectedCourier.rate) || 0);
     }
   } else if (pincodeZoneData) {
     if (pincodeZoneData.deliverable) {
@@ -607,7 +617,7 @@ const CheckoutPage = () => {
       if (pincodeZoneData.minOrderAmountForFreeDelivery !== null && pincodeZoneData.minOrderAmountForFreeDelivery !== undefined && subtotal >= pincodeZoneData.minOrderAmountForFreeDelivery) {
         shipping = 0;
       } else {
-        shipping = parseFloat(pincodeZoneData.deliveryCharge || 0);
+        shipping = Math.round(parseFloat(pincodeZoneData.deliveryCharge || 0));
       }
     } else {
       shippingStatus = 'NOT_DELIVERABLE';
@@ -814,8 +824,9 @@ const CheckoutPage = () => {
         dispatch(fetchProfile());
       };
 
-      // 3. COD: skip payment gateway entirely, go straight to confirmation
-      if (isCod) {
+      // 3. COD with ₹0 shipping: skip payment gateway, go straight to confirmation
+      //    COD with shipping > 0: collect only shipping charge online via Razorpay
+      if (isCod && (!shipping || Number(shipping) <= 0)) {
         finishOrderClear();
         navigate(`/order-confirmation?gateway=cod&orderId=${order.id}&status=success`, { replace: true });
         return;
@@ -860,7 +871,7 @@ const CheckoutPage = () => {
                 if (customer) {
                   dispatch(fetchProfile());
                 }
-                navigate(`/order-confirmation?gateway=razorpay&orderId=${order.id}&status=success`, { replace: true });
+                navigate(`/order-confirmation?gateway=${isCod ? 'cod' : 'razorpay'}&orderId=${order.id}&status=success`, { replace: true });
               } else {
                 if (customer) dispatch(fetchProfile());
                 toast.error(verifyRes.data?.message || 'Payment verification failed. Please contact support.');
@@ -992,7 +1003,7 @@ const CheckoutPage = () => {
   const labelCls = 'block text-xs font-semibold text-neutral-700 mb-1.5';
 
   return (
-    <main id="main-content" className="bg-[#FAF9F6] min-h-screen">
+    <main id="main-content" className="bg-[#FAF9F6] min-h-screen overflow-x-hidden">
       {/* ── Balanced Clean Checkout Header ── */}
       <div className="bg-white border-b border-neutral-200 sticky top-0 z-30 shadow-xs">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
@@ -1062,11 +1073,11 @@ const CheckoutPage = () => {
           </div>
         )}
 
-        <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-14 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 xl:gap-14 items-start">
           {/* ══════════════════════════════════════════════════
               LEFT COLUMN: Form Area (7 Cols)
           ══════════════════════════════════════════════════ */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 min-w-0 space-y-6">
             {/* Returning Customer Banner for Guests */}
             {!isAuthenticated && step === 1 && (
               <div className="bg-white border border-neutral-200 rounded-xl p-4 shadow-xs">
@@ -1160,7 +1171,7 @@ const CheckoutPage = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.18 }}
-                  className="bg-white border border-neutral-200/90 rounded-2xl p-6 sm:p-8 lg:p-9 shadow-sm space-y-6"
+                  className="bg-white border border-neutral-200/90 rounded-2xl p-4 sm:p-8 lg:p-9 shadow-sm space-y-5 sm:space-y-6"
                 >
                   <div className="border-b border-neutral-100 pb-3">
                     <h2 className="font-playfair text-xl sm:text-2xl font-bold text-neutral-900">
@@ -1769,7 +1780,7 @@ const CheckoutPage = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.18 }}
-                  className="bg-white border border-neutral-200/90 rounded-2xl p-6 sm:p-8 lg:p-9 shadow-sm space-y-6"
+                  className="bg-white border border-neutral-200/90 rounded-2xl p-4 sm:p-8 lg:p-9 shadow-sm space-y-5 sm:space-y-6"
                 >
                   <div className="border-b border-neutral-100 pb-3">
                     <h2 className="font-playfair text-xl sm:text-2xl font-bold text-neutral-900">
@@ -1802,10 +1813,10 @@ const CheckoutPage = () => {
                           <p className="text-xs text-neutral-600 leading-relaxed break-words">
                             {addrStreet}{addrLandmark ? `, ${addrLandmark}` : ''}{addrCity ? `, ${addrCity}` : ''}{addrState ? `, ${addrState}` : ''} {addrPincode}
                           </p>
-                          <p className="text-[11px] text-neutral-400 flex items-center gap-2 pt-0.5">
-                            {addrPhone && <span>{addrPhone}</span>}
+                          <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+                            {addrPhone && <span className="break-all">{addrPhone}</span>}
                             {addrPhone && addrEmail && <span className="text-neutral-300">·</span>}
-                            {addrEmail && <span className="truncate">{addrEmail}</span>}
+                            {addrEmail && <span className="break-all">{addrEmail}</span>}
                           </p>
                         </div>
                         <button
@@ -1827,65 +1838,71 @@ const CheckoutPage = () => {
 
                     <div
                       onClick={() => setPaymentMethod('Razorpay')}
-                      className={`p-3.5 sm:p-4 rounded-xl border-2 cursor-pointer flex items-center justify-between transition-all ${
+                      className={`p-3.5 sm:p-4 rounded-xl border-2 cursor-pointer transition-all ${
                         paymentMethod !== 'Cash on Delivery (COD)'
                           ? 'border-[#BEA266] bg-[#FAF9F5]'
                           : 'border-neutral-200 bg-white hover:border-neutral-300'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-start gap-3">
                         <input
                           type="radio"
                           name="payment"
                           checked={paymentMethod !== 'Cash on Delivery (COD)'}
                           onChange={() => setPaymentMethod('Razorpay')}
-                          className="w-4 h-4 accent-[#BEA266]"
+                          className="mt-0.5 w-4 h-4 accent-[#BEA266] shrink-0"
                         />
-                        <div>
-                          <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
-                            <CreditCard size={14} className="text-[#BEA266]" />
-                            Razorpay Secure Online Payment
-                          </p>
-                          <p className="text-[11px] text-neutral-500 mt-0.5">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                              <CreditCard size={14} className="text-[#BEA266] shrink-0" />
+                              <span>Razorpay Secure Online Payment</span>
+                            </p>
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0 whitespace-nowrap">
+                              100% Secure
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
                             UPI (GPay, PhonePe, Paytm), Cards, NetBanking
                           </p>
                         </div>
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        100% Secure
-                      </span>
                     </div>
 
                     {codEnabled && (
                       <div
                         onClick={() => setPaymentMethod('Cash on Delivery (COD)')}
-                        className={`p-3.5 sm:p-4 rounded-xl border-2 cursor-pointer flex items-center justify-between transition-all ${
+                        className={`p-3.5 sm:p-4 rounded-xl border-2 cursor-pointer transition-all ${
                           paymentMethod === 'Cash on Delivery (COD)'
                             ? 'border-[#BEA266] bg-[#FAF9F5]'
                             : 'border-neutral-200 bg-white hover:border-neutral-300'
                         }`}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-start gap-3">
                           <input
                             type="radio"
                             name="payment"
                             checked={paymentMethod === 'Cash on Delivery (COD)'}
                             onChange={() => setPaymentMethod('Cash on Delivery (COD)')}
-                            className="w-4 h-4 accent-[#BEA266]"
+                            className="mt-0.5 w-4 h-4 accent-[#BEA266] shrink-0"
                           />
-                          <div>
-                            <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
-                              <Truck size={14} className="text-[#BEA266]" />
-                              Cash on Delivery (COD)
-                            </p>
-                            <p className="text-[11px] text-neutral-500 mt-0.5">
-                              Pay {fmt(total)} in cash/UPI upon delivery
+                          <div className="flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                                <Truck size={14} className="text-[#BEA266] shrink-0" />
+                                <span>Cash on Delivery (COD)</span>
+                              </p>
+                              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0 whitespace-nowrap">
+                                Pay on Delivery
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                              {shipping > 0
+                                ? `Pay ${fmt(shipping)} shipping online now & ${fmt(taxableSubtotal)} on delivery`
+                                : `Pay ${fmt(total)} in cash/UPI upon delivery`}
                             </p>
                           </div>
                         </div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                          Pay on Delivery
-                        </span>
                       </div>
                     )}
                   </div>
@@ -1928,13 +1945,17 @@ const CheckoutPage = () => {
                         }
                       }}
                       disabled={placing || otpLoading}
-                      className="flex-1 py-3.5 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.99]"
+                      className="flex-1 py-3.5 px-4 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.1em] sm:tracking-[0.14em] flex items-center justify-center text-center gap-2 transition-all shadow-sm active:scale-[0.99]"
                       id="place-order-btn"
                     >
                       {placing
                         ? 'Processing Payment…'
                         : otpLoading
                         ? 'Sending Code…'
+                        : paymentMethod === 'Cash on Delivery (COD)' && shipping > 0
+                        ? `Pay Shipping (${fmt(shipping)}) & Place COD Order`
+                        : paymentMethod === 'Cash on Delivery (COD)'
+                        ? `Place COD Order — ${fmt(total)}`
                         : `Pay & Complete Order — ${fmt(total)}`}
                     </button>
                   </div>
@@ -1946,8 +1967,8 @@ const CheckoutPage = () => {
           {/* ══════════════════════════════════════════════════
               RIGHT COLUMN: Sticky Order Summary (5 Cols)
           ══════════════════════════════════════════════════ */}
-          <div className="lg:col-span-5 sticky top-28 space-y-4">
-            <div className="bg-white border border-neutral-200/90 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-28 space-y-4">
+            <div className="bg-white border border-neutral-200/90 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
               <h3 className="font-playfair text-base sm:text-lg font-bold text-neutral-900 pb-2.5 border-b border-neutral-100 flex items-center justify-between">
                 <span>Order Summary</span>
                 <span className="text-xs font-normal text-neutral-500 font-sans">

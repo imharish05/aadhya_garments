@@ -9,14 +9,22 @@ const nodemailer = require('nodemailer');
  * EMAIL_USER = stsmail2025@gmail.com
  * EMAIL_PASS = Gmail App Password (16-char)
  */
+let pooledTransporter = null;
+
 const createTransporter = () => {
-  return nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
+  if (!pooledTransporter) {
+    pooledTransporter = nodemailer.createTransport({
+      service: 'gmail',
+      pool: true,
+      maxConnections: 5,
+      maxMessages: 100,
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+  }
+  return pooledTransporter;
 };
 
 const SANS_SERIF_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -24,39 +32,48 @@ const SANS_SERIF_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 
 /**
  * Resolves the Twin A Apparels brand logo file attachment for inline CID rendering.
  */
+let cachedLogoData = undefined;
+
 const getBrandLogoAttachment = () => {
-  const clientLogoPath = path.join(__dirname, '../../Client/public/logo.png');
-  const adminLogoPath = path.join(__dirname, '../../Admin/public/logo.jpg');
-  let chosenLogoPath = null;
-  if (fs.existsSync(clientLogoPath)) {
-    chosenLogoPath = clientLogoPath;
-  } else if (fs.existsSync(adminLogoPath)) {
-    chosenLogoPath = adminLogoPath;
+  if (cachedLogoData === undefined) {
+    const emailLogoPath = path.join(__dirname, '../assets/email-logo.jpg');
+    const clientLogoPath = path.join(__dirname, '../../Client/public/logo.png');
+    const adminLogoPath = path.join(__dirname, '../../Admin/public/logo.jpg');
+    let chosenLogoPath = null;
+    if (fs.existsSync(emailLogoPath)) {
+      chosenLogoPath = emailLogoPath;
+    } else if (fs.existsSync(clientLogoPath)) {
+      chosenLogoPath = clientLogoPath;
+    } else if (fs.existsSync(adminLogoPath)) {
+      chosenLogoPath = adminLogoPath;
+    }
+    cachedLogoData = chosenLogoPath
+      ? {
+          filename: path.basename(chosenLogoPath),
+          content: fs.readFileSync(chosenLogoPath),
+          cid: 'twin-a-apparels-logo-v2'
+        }
+      : null;
   }
-  if (!chosenLogoPath) return null;
-  return {
-    filename: path.basename(chosenLogoPath),
-    path: chosenLogoPath,
-    cid: 'twin-a-apparels-logo'
-  };
+  return cachedLogoData ? { ...cachedLogoData } : null;
 };
 
 /**
  * Renders consistent Black & Gold Header with attached Brand Logo.
  */
-const getBrandHeaderHtml = (subtitle = 'Shopping Concierge') => {
+const getBrandHeaderHtml = (subtitle = 'Twin A Apparels') => {
   const logoAtt = getBrandLogoAttachment();
   return `
     <tr>
-      <td style="background-color:#161616;padding:26px 40px;text-align:center;">
+      <td style="background-color:#000000;padding:24px 40px;text-align:center;">
         ${logoAtt ? `
-          <img src="cid:twin-a-apparels-logo" alt="Twin A Apparels" style="max-height:48px;max-width:180px;height:auto;display:inline-block;vertical-align:middle;" />
+          <img src="cid:twin-a-apparels-logo-v2" alt="Twin A Apparels" style="max-height:68px;max-width:200px;height:auto;display:inline-block;vertical-align:middle;" />
         ` : `
           <p style="margin:0;font-family:${SANS_SERIF_FONT};font-size:22px;font-weight:800;color:#ffffff;letter-spacing:0.12em;">
             TWIN A <span style="color:#C9A24B;">APPARELS</span>
           </p>
         `}
-        <p style="margin:6px 0 0;font-size:10px;color:#A1A1A1;letter-spacing:0.18em;text-transform:uppercase;">
+        <p style="margin:8px 0 0;font-size:10px;color:#A1A1A1;letter-spacing:0.18em;text-transform:uppercase;">
           ${subtitle}
         </p>
       </td>
@@ -164,7 +181,7 @@ const sendOtpEmail = async (toEmail, name, otp) => {
                       Enter this OTP on the password reset screen. Do <strong>not</strong> share it with anyone.
                     </p>
                     <p style="margin:0;font-size:13px;color:#9CA3AF;line-height:1.6;">
-                      If you didn't request a password reset, you can safely ignore this email â€” your account remains secure.
+                      If you didn't request a password reset, you can safely ignore this email &mdash; your account remains secure.
                     </p>
                   </td>
                 </tr>
@@ -175,7 +192,7 @@ const sendOtpEmail = async (toEmail, name, otp) => {
                     <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;line-height:1.6;">
                       &copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.<br/>
-                      This is an automated email â€” please do not reply directly.
+                      This is an automated email &mdash; please do not reply directly.
                     </p>
                   </td>
                 </tr>
@@ -225,7 +242,7 @@ const sendFraudOtpEmail = async (toEmail, name, otp) => {
             <td align="center">
               <table width="540" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #EAEAEA;border-radius:10px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
                 <!-- Header with Logo -->
-                ${getBrandHeaderHtml('Security Concierge')}
+                ${getBrandHeaderHtml('Security Verification')}
 
                 <!-- Body -->
                 <tr>
@@ -263,8 +280,8 @@ const sendFraudOtpEmail = async (toEmail, name, otp) => {
                   <td style="background:#FAF9F6;padding:20px 40px;border-top:1px solid #EAEAEA;text-align:center;">
                     <p style="margin:0 0 4px;color:#C9A24B;font-weight:700;letter-spacing:0.1em;font-size:12px;">Twin A Apparels</p>
                     <p style="margin:0;font-size:11px;color:#9CA3AF;line-height:1.6;">
-                      &copy; ${new Date().getFullYear()} Twin A Apparels Security Concierge. All rights reserved.<br/>
-                      This is an automated security email â€” please do not reply.
+                      &copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.<br/>
+                      This is an automated security email &mdash; please do not reply.
                     </p>
                   </td>
                 </tr>
@@ -455,7 +472,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
         }
 
         const variantText = (parsedVariant && typeof parsedVariant === 'object')
-          ? Object.entries(parsedVariant).map(([k, v]) => `${k}: ${v}`).join(' Â· ')
+          ? Object.entries(parsedVariant).map(([k, v]) => `${k}: ${v}`).join(' &middot; ')
           : '';
 
         const itemUnitPrice = parseFloat(item.unitPrice || item.totalPrice || 0);
@@ -532,7 +549,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
               <table width="580" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.06);border:1px solid #E5E7EB;">
                 
                 <!-- Brand Header (Black & Gold with Logo) -->
-                ${getBrandHeaderHtml('Order Concierge')}
+                ${getBrandHeaderHtml('Order Update')}
 
                 <!-- Hero Section (Title, Message, Pill Badges) -->
                 <tr>
@@ -748,21 +765,10 @@ const sendRestockAlertEmail = async (toEmail, productName, productSlug, image) =
     const attachments = [];
 
     // â”€â”€ 1. Resolve Brand Logo Attachment â”€â”€
-    const clientLogoPath = path.join(__dirname, '../../Client/public/logo.png');
-    const adminLogoPath = path.join(__dirname, '../../Admin/public/logo.jpg');
-    let chosenLogoPath = null;
-    if (fs.existsSync(clientLogoPath)) {
-      chosenLogoPath = clientLogoPath;
-    } else if (fs.existsSync(adminLogoPath)) {
-      chosenLogoPath = adminLogoPath;
-    }
-
-    if (chosenLogoPath) {
-      attachments.push({
-        filename: path.basename(chosenLogoPath),
-        path: chosenLogoPath,
-        cid: 'twin-a-apparels-logo'
-      });
+    const logoAtt = getBrandLogoAttachment();
+    const chosenLogoPath = Boolean(logoAtt);
+    if (logoAtt) {
+      attachments.push(logoAtt);
     }
 
     // â”€â”€ 2. Resolve Product Image Attachment / URL â”€â”€
@@ -826,7 +832,7 @@ const sendRestockAlertEmail = async (toEmail, productName, productSlug, image) =
     }
 
     const mailOptions = {
-      from: `"Twin A Apparels Concierge" <${process.env.EMAIL_USER}>`,
+      from: `"Twin A Apparels" <${process.env.EMAIL_USER}>`,
       to: toEmail,
       subject: `Great News: ${productName || 'Your Item'} is Back in Stock at Twin A Apparels`,
       text: `Hello,\n\nGreat news! The item you were waiting for, "${productName}", is now back in stock at Twin A Apparels.\n\nView and purchase it here:\n${productUrl}\n\nQuantities are limited, so secure yours before it sells out.\n\nWarm regards,\nTwin A Apparels Concierge`,
@@ -848,9 +854,9 @@ const sendRestockAlertEmail = async (toEmail, productName, productSlug, image) =
                   
                   <!-- Top Header with Logo -->
                   <tr>
-                    <td style="background-color:#161616;padding:26px 40px;text-align:center;">
+                    <td style="background-color:#000000;padding:24px 40px;text-align:center;">
                       ${chosenLogoPath ? `
-                        <img src="cid:twin-a-apparels-logo" alt="Twin A Apparels" style="max-height:48px;max-width:180px;height:auto;display:inline-block;vertical-align:middle;" />
+                        <img src="cid:twin-a-apparels-logo-v2" alt="Twin A Apparels" style="max-height:68px;max-width:200px;height:auto;display:inline-block;vertical-align:middle;" />
                       ` : `
                         <p style="margin:0;font-family:${SANS_SERIF_FONT};font-size:22px;font-weight:800;color:#ffffff;letter-spacing:0.12em;">
                           TWIN A <span style="color:#C9A24B;">APPARELS</span>
@@ -977,7 +983,7 @@ const sendContactEnquiryAdminNotification = async (enquiryData) => {
     });
 
     const mailOptions = {
-      from: `"Twin A Apparels Concierge" <${process.env.EMAIL_USER}>`,
+      from: `"Twin A Apparels" <${process.env.EMAIL_USER}>`,
       to: adminEmail,
       ...(email && email.trim().toLowerCase() !== adminEmail.toLowerCase() ? { replyTo: email.trim() } : {}),
       subject: `New Contact Enquiry #${id || ''}: ${subject || 'General Inquiry'} - ${name}`,
@@ -1116,7 +1122,7 @@ const sendContactEnquiryCustomerAcknowledgment = async (enquiryData) => {
     const transporter = createTransporter();
 
     const mailOptions = {
-      from: `"Twin A Apparels Concierge" <${process.env.EMAIL_USER}>`,
+      from: `"Twin A Apparels" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: `We've received your inquiry â€” Twin A Apparels Concierge`,
       text: `Dear ${name},\n\n` +
@@ -1266,22 +1272,11 @@ const sendMarketingAutomationReport = async ({
     const exploreUrl = `${clientUrl}/products`;
 
     // â”€â”€ Resolve Logo Attachment â”€â”€
-    const clientLogoPath = path.join(__dirname, '../../Client/public/logo.png');
-    const adminLogoPath = path.join(__dirname, '../../Admin/public/logo.jpg');
-    let chosenLogoPath = null;
-    if (fs.existsSync(clientLogoPath)) {
-      chosenLogoPath = clientLogoPath;
-    } else if (fs.existsSync(adminLogoPath)) {
-      chosenLogoPath = adminLogoPath;
-    }
-
+    const logoAtt = getBrandLogoAttachment();
+    const chosenLogoPath = Boolean(logoAtt);
     const attachments = [];
-    if (chosenLogoPath) {
-      attachments.push({
-        filename: path.basename(chosenLogoPath),
-        path: chosenLogoPath,
-        cid: 'twin-a-apparels-logo'
-      });
+    if (logoAtt) {
+      attachments.push(logoAtt);
     }
 
     // â”€â”€ Fetch Recent Collection Highlights from DB â”€â”€
@@ -1301,9 +1296,9 @@ const sendMarketingAutomationReport = async ({
     // â”€â”€ Header Logo or Brand HTML Helper â”€â”€
     const getHeaderHtml = (subtitle = 'Customer Services') => `
       <tr>
-        <td style="background-color:#161616;padding:26px 40px;text-align:center;">
+        <td style="background-color:#000000;padding:24px 40px;text-align:center;">
           ${chosenLogoPath ? `
-            <img src="cid:twin-a-apparels-logo" alt="Twin A Apparels" style="max-height:48px;max-width:180px;height:auto;display:inline-block;vertical-align:middle;" />
+            <img src="cid:twin-a-apparels-logo-v2" alt="Twin A Apparels" style="max-height:68px;max-width:200px;height:auto;display:inline-block;vertical-align:middle;" />
           ` : `
             <p style="margin:0;font-size:22px;font-weight:800;color:#ffffff;letter-spacing:0.12em;">
               TWIN A <span style="color:#C9A24B;">APPARELS</span>
@@ -1432,7 +1427,7 @@ const sendMarketingAutomationReport = async ({
               <td align="center">
                 <table width="580" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.06);border:1px solid #E5E7EB;">
                   <!-- Header with Logo -->
-                  ${getHeaderHtml('Customer Concierge')}
+                  ${getHeaderHtml('Customer Support')}
 
                   <!-- Main Content -->
                   <tr>
@@ -1673,7 +1668,7 @@ const sendMarketingAutomationReport = async ({
                       <!-- Sign-off -->
                       <div style="margin-top:20px;padding-top:16px;border-top:1px solid #E5E7EB;font-size:13px;color:#4B5563;line-height:1.6;">
                         <p style="margin:0 0 4px;">Best regards,</p>
-                        <p style="margin:0 0 4px;font-weight:700;color:#111827;">Customer Concierge Team</p>
+                        <p style="margin:0 0 4px;font-weight:700;color:#111827;">Customer Support Team</p>
                         <p style="margin:0;"><a href="mailto:${supportEmail}" style="color:#C9A24B;font-weight:600;text-decoration:underline;">${supportEmail}</a></p>
                       </div>
                     </td>

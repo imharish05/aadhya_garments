@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, Edit2, Trash2, MessageSquare, Sparkles, RefreshCw } from 'lucide-react';
@@ -35,6 +35,16 @@ const SliderMessagesAdminPage = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ message: '', position: 1, isActive: true });
+  const messageInputRef = useRef(null);
+
+  useEffect(() => {
+    if (modalOpen) {
+      const timer = setTimeout(() => {
+        messageInputRef.current?.focus();
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [modalOpen]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -322,7 +332,9 @@ const SliderMessagesAdminPage = () => {
                     Message Text *
                   </label>
                   <textarea
+                    ref={messageInputRef}
                     id="msg-text"
+                    autoFocus
                     value={form.message}
                     onChange={(e) => setForm((p) => ({ ...p, message: e.target.value }))}
                     required

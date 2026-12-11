@@ -87,6 +87,9 @@ app.use('/api/currency',          require('./routes/currencyRoutes'));
 app.use('/api/roles',             require('./routes/roleRoutes'));
 app.use('/api/admin-users',       require('./routes/adminUserRoutes'));
 
+// ── Social / WhatsApp Crawler OG Metadata Route ──────────────────────────────
+app.get('/products/:slug', require('./controllers/productController').getProductOgHtml);
+
 // ── Warm up exchange rate cache on startup (non-blocking) ────────────────────
 require('./services/currencyRateService').warmUp().catch(() => {});
 

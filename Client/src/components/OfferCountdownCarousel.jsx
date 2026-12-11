@@ -61,9 +61,9 @@ const OfferSlide = ({ banner, reduce }) => {
   }, [banner?.countdown, calcTimeLeft]);
 
   return (
-    <div className="relative rounded-3xl overflow-hidden bg-[#FBF6EC] border border-brand-gold/25 shadow-sm flex flex-col-reverse md:flex-row items-stretch md:h-[300px]">
-      {/* Content: tight, vertically centered, no dead space */}
-      <div className="w-full md:w-[58%] px-5 py-6 sm:px-8 md:px-10 flex flex-col justify-center gap-4">
+    <div className="relative rounded-3xl overflow-hidden bg-[#FBF6EC] border border-brand-gold/25 shadow-sm flex flex-col-reverse md:flex-row items-stretch md:min-h-[340px]">
+      {/* Content: balanced vertical padding, never clipped */}
+      <div className="w-full md:w-[58%] px-5 py-7 sm:px-8 sm:py-8 md:px-10 md:py-10 flex flex-col justify-center gap-4">
         <div>
           <motion.p
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }}
@@ -131,7 +131,7 @@ const OfferSlide = ({ banner, reduce }) => {
       </div>
 
       {/* Visual: abstract art + arch-framed photo */}
-      <div className="relative w-full md:w-[42%] h-56 sm:h-64 md:h-full flex-shrink-0 overflow-hidden">
+      <div className="relative w-full md:w-[42%] h-56 sm:h-64 md:h-auto md:min-h-[340px] flex-shrink-0 overflow-hidden">
         <SoftArt />
 
         {banner.image && (

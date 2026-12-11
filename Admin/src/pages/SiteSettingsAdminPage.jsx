@@ -36,6 +36,7 @@ const XLogo = ({ size = 18 }) => (
   </svg>
 );
 import AdminLayout from '../components/AdminLayout';
+import AboutSectionManager from '../components/AboutSectionManager';
 import CtaLinkInput from '../components/CtaLinkInput';
 import api from '../services/api';
 import toast from 'react-hot-toast';
@@ -56,6 +57,7 @@ const getSocialPlatformConfig = (platform) =>
   SOCIAL_PLATFORM_CONFIG[platform?.toLowerCase()] || SOCIAL_PLATFORM_CONFIG.custom;
 
 const TABS = [
+  { id: 'about_section', label: 'Homepage About', icon: ImageIcon },
   { id: 'hero', label: 'Hero & Hang Tags', icon: Sparkles },
   { id: 'who', label: 'Who We Are & Media', icon: Info },
   { id: 'fabrics', label: 'Superior Fabrics', icon: Layers },
@@ -125,7 +127,7 @@ const DEFAULT_SETTINGS = {
 };
 
 const SiteSettingsAdminPage = () => {
-  const [activeTab, setActiveTab] = useState('hero');
+  const [activeTab, setActiveTab] = useState('about_section');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
@@ -546,7 +548,9 @@ const SiteSettingsAdminPage = () => {
           ))}
         </div>
 
-        {/* Content Form */}
+        {activeTab === 'about_section' ? (
+          <AboutSectionManager />
+        ) : (
         <form onSubmit={handleSave} className="space-y-6">
           <AnimatePresence mode="wait">
             {/* ── TAB 1: HERO & HANG TAGS ────────────────────────────────── */}
@@ -1962,6 +1966,7 @@ const SiteSettingsAdminPage = () => {
             </button>
           </div>
         </form>
+        )}
       </div>
     </AdminLayout>
   );

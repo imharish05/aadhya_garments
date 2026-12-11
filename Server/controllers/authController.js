@@ -383,19 +383,13 @@ const sendCheckoutOtp = async (req, res) => {
     // Store in-memory for all checkouts (both guest and registered users)
     checkoutOtpStore.set(targetEmail, { hashedOtp, expiry });
 
-    let emailSent = true;
-    try {
-      await sendFraudOtpEmail(targetEmail, name || req.customer?.name || 'Customer', otp);
-    } catch (emailErr) {
-      emailSent = false;
-      console.warn(`[Checkout OTP] Email delivery failed (${emailErr.message}).`);
-    }
+    // Dispatch OTP email asynchronously so the checkout OTP modal opens immediately
+    sendFraudOtpEmail(targetEmail, name || req.customer?.name || 'Customer', otp)
+      .catch(emailErr => console.warn(`[Checkout OTP] Email delivery failed (${emailErr.message}).`));
 
     return res.json({
       success: true,
-      message: emailSent
-        ? `Verification OTP sent to ${targetEmail}`
-        : `Verification code sent to ${targetEmail}. Please check your spam folder or contact support if not received.`
+      message: `Verification OTP sent to ${targetEmail}`
     });
   } catch (err) {
     console.error('[sendCheckoutOtp] Error:', err.message);

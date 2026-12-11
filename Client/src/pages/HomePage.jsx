@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
@@ -16,9 +16,9 @@ import CategoryGridExpand from '../components/CategoryGridExpand';
 import NewArrivalsSection from '../components/NewArrivalsSection';
 import SectionHeading from '../components/SectionHeading';
 import { SplitTextReveal, FadeUp, EyebrowReveal, StaggeredText, ButtonReveal } from '../components/animations';
-import Footer from '../components/Footer';
-import OurPromise from '../components/OurPromise';
-import AboutTeaser from '../components/AboutTeaser';
+const Footer = lazy(() => import('../components/Footer'));
+const OurPromise = lazy(() => import('../components/OurPromise'));
+const AboutTeaser = lazy(() => import('../components/AboutTeaser'));
 import {
   ProductGridSkeleton,
   CountdownBannerSkeleton,
@@ -329,10 +329,14 @@ const HomePage = () => {
       <NewArrivalsSection />
 
       {/* ── SECTION 4: About Twin A Apparels ─────────────────────────────── */}
-      <AboutTeaser />
+      <Suspense fallback={null}>
+        <AboutTeaser />
+      </Suspense>
 
       {/* ── SECTION 5: OUR PROMISE: The Twin A Apparels Standard ─────────── */}
-      <OurPromise />
+      <Suspense fallback={null}>
+        <OurPromise />
+      </Suspense>
 
       {/* ── SECTION 6: Best Sellers Carousel ───────────────────────────── */}
       {(isCarouselLoading || hasBestSellers) && (
@@ -693,7 +697,9 @@ const HomePage = () => {
         </section>
       ) : null}
 
-      <Footer />
+      <Suspense fallback={null}>
+        <Footer />
+      </Suspense>
     </main>
   );
 };

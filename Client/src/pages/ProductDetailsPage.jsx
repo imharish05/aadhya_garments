@@ -637,9 +637,48 @@ const ProductDetailsPage = () => {
   }, [allProducts.length, dispatch]);
 
   useEffect(() => {
-    if (product) {
-      document.title = `${product.name} — Twin A Apparels`;
+    if (!product) return;
+    const title = `${product.name} — Twin A Apparels`;
+    document.title = title;
+
+    const rawDesc = product.seoDescription || product.shortDescription || product.description || '';
+    const cleanDesc = String(rawDesc).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)
+      || `Shop ${product.name} at Twin A Apparels.`;
+
+    const mainImgRaw = product.defaultProductImage || (Array.isArray(product.images) ? product.images[0] : '') || '';
+    let mainImgUrl = mainImgRaw ? getImageUrl(mainImgRaw) : '';
+    if (mainImgUrl && !/^https?:\/\//i.test(mainImgUrl)) {
+      mainImgUrl = `${window.location.origin}/${mainImgUrl.replace(/^\/+/, '')}`;
     }
+
+    const upsertMeta = (attr, key, content) => {
+      if (!content) return;
+      let el = document.querySelector(`meta[${attr}="${key}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    upsertMeta('name', 'description', cleanDesc);
+    if (Array.isArray(product.tags) && product.tags.length > 0) {
+      upsertMeta('name', 'keywords', product.tags.join(', '));
+    }
+    upsertMeta('property', 'og:type', 'product');
+    upsertMeta('property', 'og:title', product.name);
+    upsertMeta('property', 'og:description', cleanDesc);
+    upsertMeta('property', 'og:url', window.location.href);
+    if (mainImgUrl) {
+      upsertMeta('property', 'og:image', mainImgUrl);
+      upsertMeta('name', 'twitter:image', mainImgUrl);
+    }
+    upsertMeta('property', 'product:price:amount', String(product.price || ''));
+    upsertMeta('property', 'product:price:currency', product.currency || 'INR');
+    upsertMeta('name', 'twitter:card', 'summary_large_image');
+    upsertMeta('name', 'twitter:title', product.name);
+    upsertMeta('name', 'twitter:description', cleanDesc);
   }, [product]);
 
   const handleAddToCart = () => {
@@ -674,6 +713,8 @@ const ProductDetailsPage = () => {
       quantity: finalQty,
       variantId: selectedVariant ? selectedVariant.id : null,
       gstRate: (selectedVariant && selectedVariant.gstRate) || product.gstRate || '0%',
+      shippingWeight: product.shippingWeight,
+      product: product,
       product: product,
       selectedVariant: selectedVariant 
         ? { ...selectedVariant.attributes, gstRate: selectedVariant.gstRate || product.gstRate || '0%' } 
@@ -702,6 +743,8 @@ const ProductDetailsPage = () => {
       quantity: finalQty,
       variantId: selectedVariant ? selectedVariant.id : null,
       gstRate: (selectedVariant && selectedVariant.gstRate) || product.gstRate || '0%',
+      shippingWeight: product.shippingWeight,
+      product: product,
       selectedVariant: selectedVariant 
         ? { ...selectedVariant.attributes, id: selectedVariant.id, price: displayPrice, gstRate: selectedVariant.gstRate || product.gstRate || '0%' } 
         : (selectedSize ? { size: selectedSize } : {})
@@ -1282,15 +1325,7 @@ const ProductDetailsPage = () => {
                   </div>
 
                   <div>
-                    {reviewsState.userReview ? (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditReview(reviewsState.userReview)}
-                        className="group flex h-11 items-center gap-2 rounded-full border border-black bg-black px-6 font-sans text-[12px] font-semibold uppercase tracking-[0.14em] text-[#DFC481] hover:bg-[#2A2014] transition-colors cursor-pointer"
-                      >
-                        <Edit3 size={15} /> Edit My Review
-                      </button>
-                    ) : reviewsState.userCanReview ? (
+                    {!reviewsState.userReview && reviewsState.userCanReview ? (
                       <button
                         type="button"
                         onClick={handleOpenWriteReview}

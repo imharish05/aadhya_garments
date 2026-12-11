@@ -868,11 +868,11 @@ const Navbar = () => {
                   const hasSubs = cat.subs.length > 0;
                   return (
                     <div key={cat.key} className="border-b border-[#2B2416]">
-                      <div className="flex h-14 items-center justify-between">
+                      <div className="flex min-h-[52px] items-center justify-between gap-2 py-2">
                         <Link
                           to={cat.to}
                           onClick={() => dispatch(closeMobileMenu())}
-                          className="flex-1 text-[13px] font-medium uppercase tracking-[0.16em] text-white"
+                          className="min-w-0 flex-1 text-[13px] font-medium uppercase tracking-[0.14em] leading-snug break-words text-white"
                         >
                           {cat.name}
                         </Link>
@@ -902,7 +902,7 @@ const Navbar = () => {
                                 <Link
                                   to={`/category/${cat.key}/${sc.slug}`}
                                   onClick={() => dispatch(closeMobileMenu())}
-                                  className="flex h-12 items-center gap-3 pl-1 text-[14px] text-white/90 hover:text-white"
+                                  className="flex min-h-[44px] items-center gap-3 py-1.5 pl-1 text-[14px] leading-snug break-words text-white/90 hover:text-white"
                                 >
                                   {sc.imageUrl ? (
                                     <img src={sc.imageUrl} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full border border-[#BEA266]/40 object-cover" />

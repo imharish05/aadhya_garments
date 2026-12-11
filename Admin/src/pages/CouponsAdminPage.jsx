@@ -141,6 +141,10 @@ const CouponsAdminPage = () => {
     e.preventDefault();
     setSaving(true);
     try {
+      if (form.type === 'PERCENT' && Number(form.value) > 100) {
+        toast.error('Percentage discount cannot exceed 100%', { id: 'coupon-percent-limit' });
+        return;
+      }
       if (!editingId && form.validFrom && form.validFrom < todayStr) {
         toast.error('Valid From date cannot be in the past');
         return;
@@ -299,14 +303,14 @@ const CouponsAdminPage = () => {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-type">Type</label>
-                      <select id="coup-type" value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value}))} className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold">
+                      <select id="coup-type" value={form.type} onChange={e=>{const nextType=e.target.value;setForm(p=>({...p,type:nextType,value:nextType==='PERCENT'&&Number(p.value)>100?'100':p.value}));}} className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold">
                         <option value="PERCENT">Percentage</option>
                         <option value="FLAT">Flat Amount</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-brand-grey mb-1.5" htmlFor="coup-val">Value *</label>
-                      <input id="coup-val" type="number" min="0" value={form.value} onKeyDown={e=>{if(['-','e','E','+'].includes(e.key))e.preventDefault();}} onChange={e=>{const val=e.target.value;if(val===''||Number(val)>=0)setForm(p=>({...p,value:val}));}} required className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold"/>
+                      <input id="coup-val" type="number" min="0" max={form.type === 'PERCENT' ? 100 : undefined} value={form.value} onKeyDown={e=>{if(['-','e','E','+'].includes(e.key))e.preventDefault();}} onChange={e=>{const val=e.target.value;if(val===''){setForm(p=>({...p,value:val}));return;}const num=Number(val);if(num>=0){if(form.type==='PERCENT'&&num>100){toast.error('Percentage value cannot exceed 100%', { id: 'coupon-percent-limit' });setForm(p=>({...p,value:'100'}));}else{setForm(p=>({...p,value:val}));}}}} required className="w-full border border-brand-light px-3 py-2 text-sm focus:outline-none focus:border-brand-gold"/>
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-3">

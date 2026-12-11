@@ -102,6 +102,9 @@ const getAll = async (req, res) => {
 const create = async (req, res) => {
   try {
     const body = { ...req.body, code: normalizeCode(req.body.code) };
+    if ((body.type || 'PERCENT') === 'PERCENT' && Number(body.value) > 100) {
+      return res.status(400).json({ success: false, message: 'Percentage discount value cannot exceed 100%' });
+    }
     if (body.validTo && !body.validUntil) body.validUntil = body.validTo;
     if (!body.validFrom) body.validFrom = new Date();
     if (!body.validUntil) body.validUntil = new Date(Date.now() + 30 * 86400000);
@@ -133,6 +136,11 @@ const update = async (req, res) => {
     const coupon = await Coupon.findByPk(req.params.id);
     if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
     const body = { ...req.body };
+    const effectiveType = body.type || coupon.type;
+    const effectiveValue = body.value !== undefined ? Number(body.value) : Number(coupon.value);
+    if (effectiveType === 'PERCENT' && effectiveValue > 100) {
+      return res.status(400).json({ success: false, message: 'Percentage discount value cannot exceed 100%' });
+    }
     if (body.code) body.code = normalizeCode(body.code);
     if (body.validTo && !body.validUntil) body.validUntil = body.validTo;
 

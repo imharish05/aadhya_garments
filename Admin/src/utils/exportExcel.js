@@ -31,7 +31,6 @@ export async function exportObjectsToExcel(rows, { sheetName, fileName, minColWi
 
   await writeXlsxFile(
     [headerRow, ...dataRows],
-    { columns, sheet: sheetName },
-    { fileName }
-  );
+    { columns, sheet: sheetName }
+  ).toFile(fileName);
 }

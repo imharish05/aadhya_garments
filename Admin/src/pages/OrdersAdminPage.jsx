@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Eye, Printer } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Eye, Printer } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import AdminOrderDetailsModal from '../components/AdminOrderDetailsModal';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
@@ -44,7 +44,18 @@ const STATUS_COLORS = {
   CANCELLED: 'bg-red-50 text-red-800 font-medium border border-red-200',
   REFUNDED: 'bg-purple-50 text-purple-800 font-medium border border-purple-200',
 };
-const PAY_COLORS = { PAID: 'bg-green-50 text-green-700', UNPAID: 'bg-yellow-50 text-yellow-700', REFUNDED: 'bg-gray-100 text-gray-500' };
+const PAY_COLORS = {
+  PAID: 'bg-green-50 text-green-700 border border-green-200',
+  PARTIAL: 'bg-sky-50 text-sky-700 border border-sky-200',
+  UNPAID: 'bg-yellow-50 text-yellow-700 border border-yellow-200',
+  REFUNDED: 'bg-gray-100 text-gray-500'
+};
+const PAY_LABELS = {
+  PAID: 'Fully Paid',
+  PARTIAL: 'Partially Collected',
+  UNPAID: 'Not Collected',
+  REFUNDED: 'Refunded'
+};
 
 const OrdersAdminPage = () => {
   const dispatch = useDispatch();
@@ -211,8 +222,26 @@ const OrdersAdminPage = () => {
                       ? order.items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0)
                       : 1}
                   </td>
-                  <td className="px-4 py-3 font-semibold">{fmt(order.totalAmount)}</td>
-                  <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${PAY_COLORS[order.paymentStatus] || 'bg-gray-100'}`}>{order.paymentStatus}</span></td>
+                  <td className="px-4 py-3 font-semibold">
+                    <div>{fmt(order.totalAmount)}</div>
+                    {order.paymentStatus === 'PARTIAL' && (
+                      <div className="text-[11px] font-normal text-neutral-500 whitespace-nowrap mt-0.5">
+                        <span className="text-emerald-700 font-medium">Paid: {fmt(order.shippingAmount || 0)}</span>
+                        {' · '}
+                        <span className="text-amber-700 font-medium">Due: {fmt(Math.max(0, Number(order.totalAmount || 0) - Number(order.shippingAmount || 0)))}</span>
+                      </div>
+                    )}
+                    {order.paymentStatus === 'UNPAID' && order.status !== 'CANCELLED' && (
+                      <div className="text-[11px] font-medium text-amber-700 whitespace-nowrap mt-0.5">
+                        Due: {fmt(order.totalAmount)}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${PAY_COLORS[order.paymentStatus] || 'bg-gray-100'}`}>
+                      {PAY_LABELS[order.paymentStatus] || order.paymentStatus}
+                    </span>
+                  </td>
                   {canUpdateOrder && (
                     <td className="px-4 py-3">
                       <select
@@ -231,6 +260,31 @@ const OrdersAdminPage = () => {
                   <td className="px-4 py-3 text-brand-grey text-xs">{new Date(order.createdAt).toLocaleDateString('en-IN')}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
+                      {canUpdateOrder && order.paymentStatus !== 'PAID' && order.paymentStatus !== 'REFUNDED' && order.status !== 'CANCELLED' && (
+                        <button
+                          onClick={async () => {
+                            try {
+                              const res = await api.post(`/orders/${order.id}/confirm-payment`);
+                              if (res.data?.success) {
+                                toast.success('Order marked as Fully Paid!');
+                                dispatch(fetchAdminOrders({
+                                  page,
+                                  limit,
+                                  search: search || undefined,
+                                  status: activeStatus === 'All' ? undefined : activeStatus
+                                }));
+                              }
+                            } catch (err) {
+                              toast.error(err.response?.data?.message || 'Failed to confirm payment');
+                            }
+                          }}
+                          className="p-1.5 bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 rounded-lg transition-all flex items-center gap-1 text-xs font-medium border border-emerald-200 whitespace-nowrap"
+                          title="Confirm Payment Collected (Mark Fully Paid)"
+                          id={`confirm-payment-${order.id}`}
+                        >
+                          <CheckCircle2 size={14} /> Confirm Payment
+                        </button>
+                      )}
                       <button
                         onClick={() => navigate(`/orders/${order.id}`)}
                         className="p-1.5 bg-brand-gold/10 hover:bg-brand-gold hover:text-white text-brand-gold rounded-lg transition-all flex items-center gap-1 text-xs font-medium border border-brand-gold/20"

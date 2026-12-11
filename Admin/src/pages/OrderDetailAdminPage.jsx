@@ -552,18 +552,18 @@ const OrderDetailAdminPage = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            {!isOrderCancelled && order.status !== 'DELIVERED' && canUpdateOrder && (
+            {['PENDING_PAYMENT', 'PAID', 'PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.status) && canUpdateOrder && (
               <button
                 type="button"
                 onClick={() => setCancelModalOpen(true)}
-                className="px-3.5 py-2 border border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 rounded-sm text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                className="px-3.5 py-2 border border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
                 title="Cancel Order & Restock Inventory"
               >
                 <X size={14} className="stroke-[2.5]" />
                 <span>Cancel Order</span>
               </button>
             )}
-            <button
+            {/* <button
               type="button"
               onClick={handlePrintInvoice}
               className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-sm text-xs font-semibold flex items-center gap-2 transition-all shadow-sm"
@@ -571,11 +571,11 @@ const OrderDetailAdminPage = () => {
             >
               <Printer size={14} className="text-brand-gold" />
               <span>Print GST Invoice</span>
-            </button>
+            </button> */}
             <button
               type="button"
               onClick={() => navigate('/orders')}
-              className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded-sm transition-colors uppercase tracking-wider bg-white"
+              className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded-lg transition-colors uppercase tracking-wider bg-white"
             >
               Back
             </button>
@@ -1095,12 +1095,46 @@ const OrderDetailAdminPage = () => {
                   <span className="font-semibold text-neutral-600">Payment Status</span>
                   <span className={`text-[11px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wide ${
                     order.paymentStatus === 'PAID' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
+                    order.paymentStatus === 'PARTIAL' ? 'bg-sky-100 text-sky-800 border border-sky-200' :
                     order.paymentStatus === 'REFUNDED' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
                     'bg-amber-100 text-amber-800 border border-amber-200'
                   }`}>
-                    {order.paymentStatus || 'UNPAID'}
+                    {order.paymentStatus === 'PAID'
+                      ? 'Fully Paid'
+                      : order.paymentStatus === 'PARTIAL'
+                      ? 'Partially Collected'
+                      : order.paymentStatus === 'REFUNDED'
+                      ? 'Refunded'
+                      : 'Not Collected'}
                   </span>
                 </div>
+
+                {canUpdateOrder && order.paymentStatus !== 'PAID' && order.paymentStatus !== 'REFUNDED' && order.status !== 'CANCELLED' && (
+                  <div className="pb-3 border-b border-neutral-100">
+                    <button
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={async () => {
+                        setUpdatingStatus(true);
+                        try {
+                          const res = await api.post(`/orders/${order.id}/confirm-payment`);
+                          if (res.data?.success && res.data?.order) {
+                            setOrder(prev => ({ ...prev, ...res.data.order }));
+                            toast.success('Payment confirmed as Fully Paid!');
+                          }
+                        } catch (err) {
+                          toast.error(err.response?.data?.message || 'Failed to confirm payment');
+                        } finally {
+                          setUpdatingStatus(false);
+                        }
+                      }}
+                      className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>Confirm Payment (Mark Fully Paid)</span>
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                   <span className="font-semibold text-neutral-600">Payment Method</span>
@@ -1131,30 +1165,50 @@ const OrderDetailAdminPage = () => {
                   )}
                 </div>
 
-                {canUpdateOrder && (
-                  <div>
-                    <label className="block font-semibold text-neutral-700 mb-1.5">
-                      Change Order Status
-                    </label>
-                    <select
-                      value={order.status}
-                      disabled={updatingStatus}
-                      onChange={(e) => {
-                        const targetVal = e.target.value;
-                        if (targetVal === 'CANCELLED') {
-                          setCancelModalOpen(true);
-                        } else {
-                          handleStatusUpdate(targetVal);
-                        }
-                      }}
-                      className={`w-full border border-neutral-300 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer focus:outline-none focus:border-brand-gold bg-white ${STATUS_COLORS[order.status] || ''}`}
-                    >
-                      {['CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].map(s => (
-                        <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                {(() => {
+                  let tl = order.statusTimeline || {};
+                  if (typeof tl === 'string') {
+                    try { tl = JSON.parse(tl); } catch (e) { tl = {}; }
+                  }
+                  const refundId = tl?.refundGatewayRef;
+                  const refundAmt = tl?.refundAmount;
+                  if (!refundId && order.paymentStatus !== 'REFUNDED') return null;
+                  return (
+                    <div className="pb-3 border-b border-neutral-100">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-semibold text-purple-700">Refund Ref ID</span>
+                        {refundAmt !== undefined && refundAmt !== null && (
+                          <span className="text-[11px] font-bold text-purple-700">
+                            Refunded: {fmt(refundAmt, currency)}
+                          </span>
+                        )}
+                      </div>
+                      {refundId ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-mono font-bold text-purple-900 bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-md select-all tracking-wide flex-1 break-all">
+                            {refundId}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(refundId);
+                              toast.success('Refund Ref ID copied to clipboard!');
+                            }}
+                            className="p-1.5 text-neutral-400 hover:text-purple-700 transition-colors rounded hover:bg-purple-50"
+                            title="Copy Refund Ref ID"
+                          >
+                            <Copy size={14} />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-neutral-500 italic">
+                          {tl?.refundNote || 'Refund processed'}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
               </div>
             </div>
 
@@ -1193,6 +1247,33 @@ const OrderDetailAdminPage = () => {
                 <span>Total Order Value</span>
                 <span className="text-brand-gold text-base font-bold">{fmt(order.totalAmount, currency)}</span>
               </div>
+
+              {String(order.paymentMethod || '').toUpperCase().includes('COD') && (() => {
+                const totalVal = Number(order.totalAmount || 0);
+                const shipVal = Number(order.shippingAmount || 0);
+                const paidAmt = order.paymentStatus === 'PAID'
+                  ? totalVal
+                  : order.paymentStatus === 'PARTIAL'
+                  ? Math.min(totalVal, shipVal)
+                  : 0;
+                const pendingAmt = order.paymentStatus === 'REFUNDED' || order.status === 'CANCELLED'
+                  ? 0
+                  : Math.max(0, totalVal - paidAmt);
+                return (
+                  <div className="pt-2.5 border-t border-dashed border-neutral-200 space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <span className="text-neutral-600 font-medium">Paid Amount</span>
+                      <span className="font-bold text-emerald-700">{fmt(paidAmt, currency)}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-neutral-600 font-medium">Pending Amount</span>
+                      <span className={`font-bold ${pendingAmt > 0 ? 'text-amber-700' : 'text-neutral-400'}`}>
+                        {fmt(pendingAmt, currency)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
           </div>
@@ -1210,19 +1291,30 @@ const OrderDetailAdminPage = () => {
             <ArrowLeft size={14} /> Back to Orders
           </button>
 
-          <div className="flex items-center gap-3">
-            <button
+          <div className="flex flex-wrap items-center gap-3">
+            {canUpdateOrder && !isOrderCancelled && nextStepInfo && (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => handleNextStepClick(nextStepInfo)}
+                className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-xs ${nextStepInfo.buttonClass || 'bg-[#0e623a] text-white'}`}
+              >
+                <span>{nextStepInfo.label}</span>
+                <ChevronRight size={13} />
+              </button>
+            )}
+            {/* <button
               type="button"
               onClick={handlePrintInvoice}
-              className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-sm text-xs font-semibold flex items-center gap-2 transition-all shadow-sm"
+              className="px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition-all shadow-sm"
             >
               <Printer size={14} className="text-brand-gold" />
               <span>Print GST Invoice</span>
-            </button>
+            </button> */}
             <button
               type="button"
               onClick={() => navigate('/orders')}
-              className="px-5 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded-sm transition-colors uppercase tracking-wider bg-white"
+              className="px-5 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 border border-neutral-300 rounded-lg transition-colors uppercase tracking-wider bg-white shadow-xs"
             >
               Close
             </button>

@@ -122,7 +122,8 @@ const DashboardPage = () => {
 
   // Stat Cards (INR Only)
   const statCards = [
-    { icon: TrendingUp, label: 'Total Revenue (INR)', value: stats.totalRevenue || 0, prefix: '₹', color: '#C9A24B' },
+    { icon: TrendingUp, label: 'Collected Revenue (INR)', value: stats.totalRevenue || 0, prefix: '₹', color: '#C9A24B' },
+    { icon: Clock, label: 'Pending Amount (COD)', value: stats.pendingAmount || 0, prefix: '₹', color: '#D97706' },
     { icon: ShoppingBag, label: 'Total Orders', value: stats.totalOrders || 0, color: '#3B82F6' },
     { icon: Users, label: 'Total Customers', value: stats.totalCustomers || 0, color: '#8B5CF6' },
     { icon: Clock, label: 'New Orders', value: orders.filter(o => o.status === 'PENDING' || o.status === 'PAID').length, color: '#F59E0B' },
@@ -248,8 +249,8 @@ const DashboardPage = () => {
           </button>
         </div>
 
-        {/* Stat Cards Row (INR Revenue, Orders, Customers, Pending) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Stat Cards Row (Collected Revenue, Pending COD, Orders, Customers, New Orders) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {statCards.map((sc, i) => (
             <StatCard key={sc.label} index={i} {...sc} />
           ))}

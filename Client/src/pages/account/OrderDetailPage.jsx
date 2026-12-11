@@ -416,12 +416,6 @@ const OrderDetailPage = () => {
               </button>
             )}
 
-            {!canCancel && isCancellableStatus && !isWithin24Hours && (
-              <span className="text-[11px] text-neutral-400 italic bg-neutral-50 px-3 py-1.5 rounded-lg border border-neutral-200">
-                Cancellation window (24 hrs) has expired
-              </span>
-            )}
-
             <button 
               onClick={handleDownloadInvoice}
               className="group inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-neutral-700 bg-white border border-neutral-300 rounded-lg shadow-sm hover:border-brand-gold hover:text-brand-gold hover:bg-amber-50/50 hover:shadow active:scale-95 transition-all duration-200 cursor-pointer"

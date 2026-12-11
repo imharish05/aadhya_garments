@@ -152,8 +152,17 @@ const initiatePayment = async (req, res) => {
       try { shippingAddr = JSON.parse(shippingAddr); } catch (e) {}
     }
 
+    const isCodOrder = String(order.paymentMethod || '').toUpperCase().includes('COD');
+    const payableAmount = isCodOrder
+      ? Math.round(parseFloat(order.shippingAmount || 0))
+      : Math.round(parseFloat(order.totalAmount || 0));
+
+    if (!payableAmount || payableAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Payable amount must be greater than zero' });
+    }
+
     const gatewayOrder = await gateway.createOrder({
-      amount: parseFloat(order.totalAmount),
+      amount: payableAmount,
       currency: 'INR',
       receipt: order.orderNumber,
       orderId: order.id,
@@ -162,7 +171,7 @@ const initiatePayment = async (req, res) => {
       shippingAddress: shippingAddr,
     });
 
-    console.log(`[initiatePayment] Gateway order created: ${gatewayOrder.gatewayRef}`);
+    console.log(`[initiatePayment] Gateway order created: ${gatewayOrder.gatewayRef} | Amount: ₹${payableAmount}${isCodOrder ? ' (COD Shipping)' : ''}`);
 
     // Update order with gateway references (keep status as PENDING_PAYMENT until verified)
     await order.update({
@@ -174,10 +183,12 @@ const initiatePayment = async (req, res) => {
       success: true,
       gateway: 'razorpay',
       key: process.env.RAZORPAY_KEY_ID,
-      amount: Math.round(parseFloat(order.totalAmount) * 100),
+      amount: Math.round(payableAmount * 100),
       currency: 'INR',
       name: 'Twin A Apparels',
-      description: `Payment for Order ${order.orderNumber}`,
+      description: isCodOrder
+        ? `Shipping Charge for COD Order ${order.orderNumber}`
+        : `Payment for Order ${order.orderNumber}`,
       order_id: gatewayOrder.gatewayRef,
     });
   } catch (err) {
@@ -206,12 +217,14 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
       return res.status(404).json({ success: false, message: 'Order associated with payment not found' });
     }
 
+    const isCodOrder = String(order.paymentMethod || '').toUpperCase().includes('COD');
+
     // 3. Webhook / Client Idempotency Check
-    if (order.status === 'PAID' && order.paymentStatus === 'PAID') {
+    if ((order.status === 'PAID' && order.paymentStatus === 'PAID') || (isCodOrder && ['PENDING', 'CONFIRMED'].includes(order.status) && order.paymentStatus === 'PARTIAL')) {
       if (transaction && !transaction.finished) {
         await transaction.rollback();
       }
-      return res.json({ success: true, status: 'PAID', message: 'Payment already processed previously (no-op)' });
+      return res.json({ success: true, status: order.status, message: 'Payment already processed previously (no-op)' });
     }
     if (order.status === 'EXPIRED' || order.status === 'CANCELLED') {
       if (transaction && !transaction.finished) {
@@ -309,15 +322,14 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
       const nowIso = new Date().toISOString();
       const updatedTimeline = {
         ...currentTimeline,
-        PAID: nowIso,
-        CONFIRMED: currentTimeline.CONFIRMED || nowIso,
+        ...(isCodOrder ? { SHIPPING_PAID: nowIso } : { PAID: nowIso }),
         PENDING: currentTimeline.PENDING || (order.createdAt ? new Date(order.createdAt).toISOString() : nowIso)
       };
 
-      // Update Order PAID status
+      // Update Order status (COD with shipping paid online -> PENDING + PARTIAL; full online -> PAID + PAID)
       await order.update({
-        status: 'PAID',
-        paymentStatus: 'PAID',
+        status: isCodOrder ? 'PENDING' : 'PAID',
+        paymentStatus: isCodOrder ? 'PARTIAL' : 'PAID',
         razorpay_payment_id: gatewayPaymentId,
         razorpay_signature: signature || null,
         paymentGatewayRef: order.paymentGatewayRef || gatewayPaymentId,
@@ -372,7 +384,7 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
         }
       }
 
-      return res.json({ success: true, status: 'PAID' });
+      return res.json({ success: true, status: isCodOrder ? 'PENDING' : 'PAID' });
     } else {
       // Inventory sold out before confirmation! Rollback & Refund
       await order.update({
@@ -404,7 +416,7 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
     }
     console.error('[processConfirmedPayment] Error:', err);
     if (transaction && transaction.finished === 'commit') {
-      return res.json({ success: true, status: 'PAID' });
+      return res.json({ success: true, status: isCodOrder ? 'PENDING' : 'PAID' });
     }
     res.status(500).json({ success: false, message: err.message });
   }
@@ -649,9 +661,11 @@ const verifyPayment = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    // If order is already paid, return success immediately
-    if (order.status === 'PAID' && order.paymentStatus === 'PAID') {
-      return res.json({ success: true, status: 'PAID', message: 'Order is already marked as PAID' });
+    const isCodOrder = String(order.paymentMethod || '').toUpperCase().includes('COD');
+
+    // If order is already paid (or COD shipping already paid), return success immediately
+    if ((order.status === 'PAID' && order.paymentStatus === 'PAID') || (isCodOrder && ['PENDING', 'CONFIRMED'].includes(order.status) && order.paymentStatus === 'PARTIAL')) {
+      return res.json({ success: true, status: order.status, message: 'Order payment already verified' });
     }
     if (order.status !== 'PENDING_PAYMENT') {
       return res.status(400).json({ success: false, message: `Order is in '${order.status}' state and cannot be verified` });
@@ -693,7 +707,7 @@ const verifyPayment = async (req, res) => {
       orderQuery: { id: orderId },
       gatewayPaymentId: razorpayPaymentId,
       signature: razorpaySignature,
-      paymentAmount: parseFloat(order.totalAmount),
+      paymentAmount: isCodOrder ? parseFloat(order.shippingAmount || 0) : parseFloat(order.totalAmount),
       gatewayType: 'razorpay',
       res
     });

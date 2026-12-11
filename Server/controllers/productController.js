@@ -598,4 +598,85 @@ const getPriceRange = async (req, res) => {
   }
 };
 
-module.exports = { formatProduct, getAll, getOne, create, update, remove, getFeatured, search, getPriceRange };
+const escapeHtmlAttr = (str = '') =>
+  String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+const getProductOgHtml = async (req, res) => {
+  try {
+    const slugOrId = String(req.params.slug || '').trim();
+    const where = /^\d+$/.test(slugOrId)
+      ? { id: Number(slugOrId), isActive: true }
+      : { slug: slugOrId, isActive: true };
+
+    const product = await Product.findOne({ where });
+    const clientBase = (process.env.CLIENT_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+    const serverBase = `${req.protocol}://${req.get('host')}`.replace(/\/$/, '');
+
+    if (!product) {
+      return res.redirect(302, `${clientBase}/products`);
+    }
+
+    const clientProductUrl = `${clientBase}/products/${encodeURIComponent(product.slug || product.id)}`;
+    const title = escapeHtmlAttr(product.name || 'Twin A Apparels');
+    const rawDesc = product.seoDescription || product.shortDescription || product.description || '';
+    const cleanDesc = escapeHtmlAttr(
+      String(rawDesc).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) ||
+      `Shop ${product.name} at Twin A Apparels.`
+    );
+    const keywords = escapeHtmlAttr(Array.isArray(product.tags) ? product.tags.join(', ') : '');
+
+    const rawImg = product.defaultProductImage || (Array.isArray(product.images) ? product.images[0] : '') || '';
+    let imageUrl = '';
+    if (rawImg) {
+      imageUrl = /^https?:\/\//i.test(rawImg)
+        ? rawImg
+        : `${serverBase}/${rawImg.replace(/^\/+/, '')}`;
+    } else {
+      imageUrl = `${clientBase}/logo.png`;
+    }
+    const safeImageUrl = escapeHtmlAttr(imageUrl);
+    const safeUrl = escapeHtmlAttr(clientProductUrl);
+    const price = escapeHtmlAttr(String(product.price || ''));
+    const currency = escapeHtmlAttr(product.currency || 'INR');
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>${title} — Twin A Apparels</title>
+  <meta name="description" content="${cleanDesc}" />
+  ${keywords ? `<meta name="keywords" content="${keywords}" />` : ''}
+  <meta property="og:site_name" content="Twin A Apparels" />
+  <meta property="og:type" content="product" />
+  <meta property="og:title" content="${title}" />
+  <meta property="og:description" content="${cleanDesc}" />
+  <meta property="og:image" content="${safeImageUrl}" />
+  <meta property="og:image:secure_url" content="${safeImageUrl}" />
+  <meta property="og:url" content="${safeUrl}" />
+  <meta property="product:price:amount" content="${price}" />
+  <meta property="product:price:currency" content="${currency}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${title}" />
+  <meta name="twitter:description" content="${cleanDesc}" />
+  <meta name="twitter:image" content="${safeImageUrl}" />
+  <meta http-equiv="refresh" content="0;url=${safeUrl}" />
+</head>
+<body>
+  <p>Redirecting to <a href="${safeUrl}">${title}</a>...</p>
+</body>
+</html>`;
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.status(200).send(html);
+  } catch (err) {
+    console.error('[getProductOgHtml] Error:', err.message);
+    return res.status(500).send('Error generating product metadata');
+  }
+};
+
+module.exports = { formatProduct, getAll, getOne, create, update, remove, getFeatured, search, getPriceRange, getProductOgHtml };
