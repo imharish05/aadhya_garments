@@ -764,8 +764,12 @@ const CheckoutPage = () => {
       navigate('/products');
       return;
     }
-    if (shippingStatus === 'NOT_DELIVERABLE') {
-      toast.error('The selected delivery address / pincode is not deliverable. Please choose a deliverable address.');
+    if (shippingStatus !== 'DELIVERABLE') {
+      toast.error(
+        shippingStatus === 'NOT_DELIVERABLE'
+          ? 'The selected delivery address / pincode is not deliverable. Please choose a deliverable address.'
+          : 'Delivery service is unavailable for this pincode right now. Please check your address or try again.'
+      );
       setStep(1);
       return;
     }
@@ -1011,8 +1015,12 @@ const CheckoutPage = () => {
       return false;
     }
 
-    if (shippingStatus === 'NOT_DELIVERABLE' || (pincodeZoneData && pincodeZoneData.deliverable === false)) {
-      toast.error(`Delivery is NOT available for pincode "${activePincode}". Please enter a serviceable pincode.`);
+    if (shippingStatus === 'NOT_DELIVERABLE' || shippingStatus === 'SERVICE_UNAVAILABLE' || (pincodeZoneData && pincodeZoneData.deliverable === false)) {
+      toast.error(
+        shippingStatus === 'SERVICE_UNAVAILABLE'
+          ? `Delivery service is unavailable for pincode "${activePincode}". Please try another pincode or retry.`
+          : `Delivery is NOT available for pincode "${activePincode}". Please enter a serviceable pincode.`
+      );
       const pincodeTargetId = deliverySameAsBilling ? 'billing-pincode' : 'del-pincode';
       const pincodeEl = document.getElementById(pincodeTargetId) || document.getElementById('del-pincode') || document.getElementById('billing-pincode');
       if (pincodeEl) {
@@ -1824,6 +1832,17 @@ const CheckoutPage = () => {
                   </div>
 
                   {/* Action Buttons */}
+                  {shippingStatus !== 'DELIVERABLE' && !loadingCouriers && (
+                    <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
+                      <AlertTriangle size={15} className="shrink-0 text-red-600" />
+                      <span>
+                        {shippingStatus === 'NOT_DELIVERABLE'
+                          ? 'Delivery is not available for the selected pincode. Please go back and choose another address.'
+                          : 'Shiprocket delivery service is unavailable for this pincode. Order placement is disabled until delivery is available.'}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4 border-t border-neutral-100">
                     <button
                       type="button"
@@ -1837,8 +1856,12 @@ const CheckoutPage = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        if (shippingStatus === 'NOT_DELIVERABLE') {
-                          toast.error('The selected delivery address is not deliverable. Please choose another address.');
+                        if (shippingStatus !== 'DELIVERABLE') {
+                          toast.error(
+                            shippingStatus === 'NOT_DELIVERABLE'
+                              ? 'The selected delivery address is not deliverable. Please choose another address.'
+                              : 'Delivery service is unavailable for this pincode. Please check your address or try again.'
+                          );
                           setStep(1);
                           return;
                         }
@@ -1860,8 +1883,8 @@ const CheckoutPage = () => {
                           handlePlaceOrder();
                         }
                       }}
-                      disabled={placing || otpLoading}
-                      className="flex-1 py-3.5 px-4 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.1em] sm:tracking-[0.14em] flex items-center justify-center text-center gap-2 transition-all shadow-sm active:scale-[0.99]"
+                      disabled={placing || otpLoading || loadingCouriers || shippingStatus !== 'DELIVERABLE'}
+                      className="flex-1 py-3.5 px-4 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.1em] sm:tracking-[0.14em] flex items-center justify-center text-center gap-2 transition-all shadow-sm active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#17130B]"
                       id="place-order-btn"
                     >
                       {placing
