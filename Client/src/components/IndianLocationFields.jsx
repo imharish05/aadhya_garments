@@ -6,7 +6,6 @@ import api from '../services/api';
 let cachedStates = null;
 const cachedDistrictsByState = new Map();
 const cachedCitiesByKey = new Map();
-const cachedPincodesByKey = new Map();
 const cachedPincodeLookup = new Map();
 
 /**
@@ -166,28 +165,12 @@ export default function IndianLocationFields({
   const [states, setStates] = useState(cachedStates || []);
   const [districts, setDistricts] = useState([]);
   const [cities, setCities] = useState([]);
-  const [pincodeOptions, setPincodeOptions] = useState([]);
 
   const [loadingStates, setLoadingStates] = useState(!cachedStates);
   const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
-  const [loadingPincodes, setLoadingPincodes] = useState(false);
 
-  const [pincodeOpen, setPincodeOpen] = useState(false);
-  const [pincodeFilter, setPincodeFilter] = useState('');
   const [pincodeLookupStatus, setPincodeLookupStatus] = useState(null); // { valid, city, district, state, area, localities } | { valid: false, message }
-  const pincodeBoxRef = useRef(null);
-
-  // Close pincode dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (pincodeBoxRef.current && !pincodeBoxRef.current.contains(e.target)) {
-        setPincodeOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   // 1. Load Indian States (from Shiprocket API)
   useEffect(() => {
@@ -275,65 +258,7 @@ export default function IndianLocationFields({
     return () => { active = false; };
   }, [state, district]);
 
-  // 4. Load Pincodes when State + District/City are selected, or when typing pincode prefix
-  useEffect(() => {
-    const cleanState = (state || '').trim();
-    const cleanDistrict = (district || '').trim();
-    const cleanCity = (city || '').trim();
-    const cleanQ = (pincodeFilter || '').replace(/\D/g, '').slice(0, 6);
-
-    if (cleanState && (cleanCity || cleanDistrict)) {
-      const cacheKey = `${cleanState.toLowerCase()}|${cleanDistrict.toLowerCase()}|${cleanCity.toLowerCase()}`;
-      if (!cleanQ && cachedPincodesByKey.has(cacheKey)) {
-        setPincodeOptions(cachedPincodesByKey.get(cacheKey));
-        return;
-      }
-      let active = true;
-      setLoadingPincodes(true);
-      api.get('/locations/pincodes', {
-        params: {
-          state: cleanState,
-          district: cleanDistrict || undefined,
-          city: cleanCity || undefined,
-          q: cleanQ || undefined,
-          limit: 200,
-        },
-      })
-        .then(({ data }) => {
-          if (!active) return;
-          const list = data.pincodes || [];
-          if (!cleanQ) cachedPincodesByKey.set(cacheKey, list);
-          setPincodeOptions(list);
-        })
-        .catch(() => {
-          if (active) setPincodeOptions([]);
-        })
-        .finally(() => {
-          if (active) setLoadingPincodes(false);
-        });
-      return () => { active = false; };
-    }
-
-    if (cleanQ.length >= 2) {
-      let active = true;
-      setLoadingPincodes(true);
-      api.get('/locations/pincodes', { params: { state: cleanState || undefined, q: cleanQ, limit: 40 } })
-        .then(({ data }) => {
-          if (active) setPincodeOptions(data.pincodes || []);
-        })
-        .catch(() => {
-          if (active) setPincodeOptions([]);
-        })
-        .finally(() => {
-          if (active) setLoadingPincodes(false);
-        });
-      return () => { active = false; };
-    }
-
-    setPincodeOptions([]);
-  }, [state, district, city, pincodeFilter]);
-
-  // 5. Verify & auto-fill via Shiprocket API when a 6-digit pincode is entered/present
+  // 4. Verify & auto-fill via Shiprocket API when a 6-digit pincode is entered/present
   useEffect(() => {
     const cleanPin = String(pincode || '').replace(/\D/g, '');
     if (cleanPin.length !== 6) {
@@ -426,7 +351,6 @@ export default function IndianLocationFields({
     onClearError?.('district');
     onClearError?.('city');
     onClearError?.('pincode');
-    setPincodeFilter('');
     onChange({
       state: selectedState,
       district: '',
@@ -439,7 +363,6 @@ export default function IndianLocationFields({
     onClearError?.('district');
     onClearError?.('city');
     onClearError?.('pincode');
-    setPincodeFilter('');
     onChange({
       state,
       district: selectedDistrict,
@@ -451,7 +374,6 @@ export default function IndianLocationFields({
   const handleCitySelect = (selectedCity) => {
     onClearError?.('city');
     onClearError?.('pincode');
-    setPincodeFilter('');
     onChange({
       state,
       district,
@@ -460,25 +382,8 @@ export default function IndianLocationFields({
     });
   };
 
-  const handlePincodeSelect = (item) => {
-    onClearError?.('state');
-    onClearError?.('district');
-    onClearError?.('city');
-    onClearError?.('pincode');
-    setPincodeFilter('');
-    setPincodeOpen(false);
-    onChange({
-      state: item.state || state,
-      district: item.district || district,
-      city: item.city || city,
-      pincode: item.pincode,
-    });
-  };
-
   const handlePincodeInputChange = (e) => {
     const val = e.target.value.replace(/\D/g, '').slice(0, 6);
-    setPincodeFilter(val);
-    setPincodeOpen(true);
     onClearError?.('pincode');
     onChange({
       state,
@@ -487,14 +392,6 @@ export default function IndianLocationFields({
       pincode: val,
     });
   };
-
-  const filteredPincodes = useMemo(() => {
-    const q = (pincodeFilter || '').replace(/\D/g, '');
-    if (!q) return pincodeOptions;
-    return pincodeOptions.filter(
-      (p) => p.pincode.startsWith(q) || (p.area || '').toLowerCase().includes(q.toLowerCase())
-    );
-  }, [pincodeOptions, pincodeFilter]);
 
   const pincodeError =
     errors.pincode || (pincodeLookupStatus && !pincodeLookupStatus.valid ? pincodeLookupStatus.message : '');
@@ -533,7 +430,7 @@ export default function IndianLocationFields({
         />
       </div>
 
-      {/* City Dropdown & Pincode Dropdown/Input */}
+      {/* City Dropdown & Pincode Input */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
         <SearchableDropdown
           id={`${idPrefix}-city`}
@@ -550,91 +447,22 @@ export default function IndianLocationFields({
           inputClassName={inputClassName}
         />
 
-        <div ref={pincodeBoxRef} className="relative">
+        <div>
           <label className={labelClassName} htmlFor={`${idPrefix}-pincode`}>
             Pincode <span className="text-rose-500">*</span>
           </label>
-          <div className="relative">
-            <input
-              id={`${idPrefix}-pincode`}
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={pincode}
-              onFocus={() => setPincodeOpen(true)}
-              onChange={handlePincodeInputChange}
-              placeholder={city ? 'Select or type 6-digit pincode' : 'Type 6-digit pincode'}
-              autoComplete="postal-code"
-              className={`${inputClassName} pr-9 ${pincodeError ? 'border-red-400 bg-red-50/20' : ''}`}
-              required
-            />
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => setPincodeOpen((prev) => !prev)}
-              aria-label="Toggle pincode dropdown"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 p-0.5"
-            >
-              {loadingPincodes ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <ChevronDown size={15} className={`transition-transform ${pincodeOpen ? 'rotate-180' : ''}`} />
-              )}
-            </button>
-          </div>
-
-          {pincodeOpen && (
-            <div className="absolute z-40 mt-1 w-full rounded-lg border border-neutral-200 bg-white shadow-xl overflow-hidden">
-              <div className="px-3 py-1.5 border-b border-neutral-100 bg-neutral-50/80 text-[11px] text-neutral-500 flex items-center justify-between">
-                <span>
-                  {(city || district) && state
-                    ? `Pincodes in ${city || district}, ${state}`
-                    : 'Type at least 2 digits to search Indian pincodes'}
-                </span>
-                {filteredPincodes.length > 0 && (
-                  <span className="font-medium text-neutral-600">{filteredPincodes.length}</span>
-                )}
-              </div>
-              <ul role="listbox" className="max-h-52 overflow-y-auto py-1 divide-y divide-neutral-50">
-                {loadingPincodes ? (
-                  <li className="px-3 py-3 text-xs text-neutral-500 text-center">Loading pincodes...</li>
-                ) : filteredPincodes.length === 0 ? (
-                  <li className="px-3 py-3 text-xs text-neutral-500 text-center">
-                    {city || district || (pincodeFilter || '').length >= 2
-                      ? 'No matching Indian pincode found'
-                      : 'Select a State & District or type 2+ digits'}
-                  </li>
-                ) : (
-                  filteredPincodes.map((item) => {
-                    const isSelected = pincode === item.pincode;
-                    return (
-                      <li
-                        key={`${item.pincode}-${item.city}`}
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => handlePincodeSelect(item)}
-                        className={`px-3 py-2 text-xs cursor-pointer flex items-center justify-between gap-2 transition-colors ${
-                          isSelected
-                            ? 'bg-amber-50 text-amber-900 font-medium'
-                            : 'text-neutral-700 hover:bg-neutral-50'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <span className="font-semibold text-neutral-900">{item.pincode}</span>
-                          <span className="text-neutral-500 ml-1.5">
-                            — {item.area || item.city}
-                            {!city && item.city ? `, ${item.city}` : ''}
-                            {!state && item.state ? `, ${item.state}` : ''}
-                          </span>
-                        </div>
-                        {isSelected && <Check size={14} className="text-brand-gold shrink-0" />}
-                      </li>
-                    );
-                  })
-                )}
-              </ul>
-            </div>
-          )}
+          <input
+            id={`${idPrefix}-pincode`}
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            value={pincode}
+            onChange={handlePincodeInputChange}
+            placeholder="Enter 6-digit pincode"
+            autoComplete="postal-code"
+            className={`${inputClassName} ${pincodeError ? 'border-red-400 bg-red-50/20' : ''}`}
+            required
+          />
 
           {pincodeError ? (
             <p className="text-[11px] text-red-500 mt-1 flex items-center gap-1">
