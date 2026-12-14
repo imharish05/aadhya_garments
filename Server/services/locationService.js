@@ -2,17 +2,15 @@
 
 const fs = require('fs');
 const path = require('path');
-const axios = require('axios');
 const indiaPincode = require('@twin.techies/india-pincode');
+const shiprocketService = require('./shiprocketService');
 
-const POSTAL_API_BASE = 'https://api.postalpincode.in';
-const POSTAL_TIMEOUT_MS = 4500;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 // In-memory caches
 let indexCache = null;
+let statesApiCache = null; // { expiresAt, value }
 const pincodeApiCache = new Map(); // pincode -> { expiresAt, value }
-const postOfficeApiCache = new Map(); // lowerCity -> { expiresAt, value }
 
 const normalizeText = (val) => String(val || '').trim().replace(/\s+/g, ' ');
 const lowerText = (val) => normalizeText(val).toLowerCase();
@@ -32,7 +30,7 @@ const setCached = (map, key, value) => {
 };
 
 /**
- * Normalizes minor state name variations between India Post API and local dataset
+ * Normalizes minor state name variations between Shiprocket and local dataset
  * (e.g. "Andaman Nicobar" vs "Andaman and Nicobar Islands").
  */
 const normalizeStateForCompare = (s) =>
@@ -47,10 +45,15 @@ function buildIndex() {
 
   const states = [...indiaPincode.listStates()].sort((a, b) => a.localeCompare(b));
   const stateMap = new Map();
+  const pincodeMap = new Map();
   const allPincodes = [];
 
   for (const s of states) {
-    stateMap.set(lowerText(s), { name: s, citiesMap: new Map() });
+    stateMap.set(normalizeStateForCompare(s), {
+      name: s,
+      districtsMap: new Map(),
+      citiesMap: new Map(),
+    });
   }
 
   const dataPath = path.join(path.dirname(require.resolve('@twin.techies/india-pincode')), '../data/pincodes.json');
@@ -59,33 +62,74 @@ function buildIndex() {
   const rawPincodes = raw.pincodes || {};
 
   for (const [pin, entry] of Object.entries(rawPincodes)) {
-    const [stateIdx, district, offices] = entry;
+    const [stateIdx, rawDistrict, offices] = entry;
     const stateName = rawStates[stateIdx];
     if (!stateName) continue;
 
-    const stateBucket = stateMap.get(lowerText(stateName));
+    const stateBucket = stateMap.get(normalizeStateForCompare(stateName));
     if (!stateBucket) continue;
 
+    const districtName = normalizeText(rawDistrict);
     const officeList = Array.isArray(offices) ? offices : [];
-    const primaryCity = normalizeText((officeList[0] && officeList[0][1]) || district || '');
+    const primaryCity = normalizeText((officeList[0] && officeList[0][1]) || districtName || '');
     const officeNames = officeList.map((o) => normalizeText(o[0])).filter(Boolean);
-    const areaSummary = officeNames.slice(0, 3).join(', ') + (officeNames.length > 3 ? ` (+${officeNames.length - 3})` : '');
+    const areaSummary =
+      officeNames.slice(0, 3).join(', ') + (officeNames.length > 3 ? ` (+${officeNames.length - 3})` : '');
 
-    allPincodes.push({
+    const pinRecord = {
       pincode: pin,
       state: stateName,
-      district: normalizeText(district),
+      district: districtName,
       city: primaryCity,
-      area: areaSummary || normalizeText(district),
-    });
+      area: areaSummary || districtName,
+    };
+    allPincodes.push(pinRecord);
+    pincodeMap.set(pin, pinRecord);
 
+    // Build district bucket -> cities & pincodes
+    if (districtName) {
+      const distKey = lowerText(districtName);
+      if (!stateBucket.districtsMap.has(distKey)) {
+        stateBucket.districtsMap.set(distKey, {
+          name: districtName,
+          citiesMap: new Map(),
+          pincodes: new Map(),
+        });
+      }
+      const distBucket = stateBucket.districtsMap.get(distKey);
+      distBucket.pincodes.set(pin, pinRecord);
+
+      const citySetForDist = new Set();
+      for (const o of officeList) {
+        const c = normalizeText(o[1]);
+        if (c) citySetForDist.add(c);
+        const officeName = normalizeText(o[0]);
+        if (officeName) citySetForDist.add(officeName);
+      }
+      if (citySetForDist.size === 0) {
+        citySetForDist.add(districtName);
+      }
+
+      for (const cityName of citySetForDist) {
+        const cityKey = lowerText(cityName);
+        if (!distBucket.citiesMap.has(cityKey)) {
+          distBucket.citiesMap.set(cityKey, { name: cityName, pincodes: new Map() });
+        }
+        distBucket.citiesMap.get(cityKey).pincodes.set(pin, {
+          ...pinRecord,
+          city: cityName,
+        });
+      }
+    }
+
+    // Build state-level citiesMap as well
     const citySet = new Set();
     for (const o of officeList) {
       const c = normalizeText(o[1]);
       if (c) citySet.add(c);
     }
-    if (citySet.size === 0 && district) {
-      citySet.add(normalizeText(district));
+    if (citySet.size === 0 && districtName) {
+      citySet.add(districtName);
     }
 
     for (const cityName of citySet) {
@@ -94,125 +138,134 @@ function buildIndex() {
         stateBucket.citiesMap.set(cityKey, { name: cityName, pincodes: new Map() });
       }
       stateBucket.citiesMap.get(cityKey).pincodes.set(pin, {
-        pincode: pin,
+        ...pinRecord,
         city: cityName,
-        district: normalizeText(district),
-        state: stateName,
-        area: areaSummary || cityName,
       });
     }
   }
 
   allPincodes.sort((a, b) => a.pincode.localeCompare(b.pincode));
 
-  indexCache = { states, stateMap, allPincodes };
+  indexCache = { states, stateMap, pincodeMap, allPincodes };
   return indexCache;
 }
 
 /**
- * Returns all official Indian states & Union Territories.
+ * Returns all official Indian states & Union Territories from Shiprocket API (24h cached).
+ * Falls back to local static dataset only if Shiprocket API is unreachable.
  */
-function listStates() {
+async function listStates() {
+  if (statesApiCache && Date.now() < statesApiCache.expiresAt) {
+    return statesApiCache.value;
+  }
+
+  try {
+    const srStates = await shiprocketService.getIndianStates();
+    if (Array.isArray(srStates) && srStates.length > 0) {
+      statesApiCache = { expiresAt: Date.now() + CACHE_TTL_MS, value: srStates };
+      return srStates;
+    }
+  } catch (err) {
+    console.warn('[locationService] Shiprocket states API unavailable, using local fallback:', err.message);
+  }
+
   return buildIndex().states;
 }
 
 /**
- * Returns sorted list of cities for a given Indian state.
+ * Returns sorted list of districts for a given Indian state.
  */
-function listCitiesByState(state) {
+function listDistrictsByState(state) {
   const { stateMap } = buildIndex();
-  const bucket = stateMap.get(lowerText(state));
+  const bucket = stateMap.get(normalizeStateForCompare(state));
   if (!bucket) return [];
+  return Array.from(bucket.districtsMap.values())
+    .map((d) => d.name)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+const normalizeDistrictForCompare = (d) =>
+  lowerText(d)
+    .replace(/^the\s+/i, '')
+    .replace(/\bdistrict\b/gi, '')
+    .replace(/s$/i, '')
+    .trim();
+
+const findDistrictBucket = (stateBucket, district) => {
+  if (!stateBucket || !district) return null;
+  const exact = stateBucket.districtsMap.get(lowerText(district));
+  if (exact) return exact;
+  const target = normalizeDistrictForCompare(district);
+  if (!target) return null;
+  for (const distBucket of stateBucket.districtsMap.values()) {
+    if (normalizeDistrictForCompare(distBucket.name) === target) {
+      return distBucket;
+    }
+  }
+  return null;
+};
+
+/**
+ * Returns sorted list of cities/localities for a given Indian state (and optional district).
+ */
+function listCitiesByState(state, district = '') {
+  const { stateMap } = buildIndex();
+  const bucket = stateMap.get(normalizeStateForCompare(state));
+  if (!bucket) return [];
+
+  if (district) {
+    const distBucket = findDistrictBucket(bucket, district);
+    if (distBucket) {
+      return Array.from(distBucket.citiesMap.values())
+        .map((c) => c.name)
+        .sort((a, b) => a.localeCompare(b));
+    }
+  }
+
   return Array.from(bucket.citiesMap.values())
     .map((c) => c.name)
     .sort((a, b) => a.localeCompare(b));
 }
 
 /**
- * Fetches post offices for a city from official India Post API (cached).
+ * Returns pincodes filtered by state, district, city, and/or pincode prefix query.
  */
-async function fetchPostOfficesByCity(city) {
-  const cleanCity = normalizeText(city);
-  if (!cleanCity || cleanCity.length < 2) return [];
-
-  const cacheKey = lowerText(cleanCity);
-  const cached = getCached(postOfficeApiCache, cacheKey);
-  if (cached) return cached;
-
-  try {
-    const { data } = await axios.get(
-      `${POSTAL_API_BASE}/postoffice/${encodeURIComponent(cleanCity)}`,
-      { timeout: POSTAL_TIMEOUT_MS }
-    );
-    const first = Array.isArray(data) ? data[0] : null;
-    if (first && first.Status === 'Success' && Array.isArray(first.PostOffice)) {
-      setCached(postOfficeApiCache, cacheKey, first.PostOffice);
-      return first.PostOffice;
-    }
-    return [];
-  } catch (err) {
-    return [];
-  }
-}
-
-/**
- * Returns pincodes filtered by state + city, and/or pincode prefix query.
- * Combines live India Post API post office data with the local index.
- */
-async function listPincodes({ state = '', city = '', q = '', limit = 100 } = {}) {
+async function listPincodes({ state = '', district = '', city = '', q = '', limit = 100 } = {}) {
   const { stateMap, allPincodes } = buildIndex();
   const cleanQ = String(q || '').replace(/\D/g, '').slice(0, 6);
   const maxLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
 
-  if (state && city) {
-    const merged = new Map();
+  const stateBucket = state ? stateMap.get(normalizeStateForCompare(state)) : null;
 
-    // 1. Local index for instant coverage
-    const stateBucket = stateMap.get(lowerText(state));
-    const cityBucket = stateBucket?.citiesMap.get(lowerText(city));
+  if (stateBucket && district && city) {
+    const distBucket = findDistrictBucket(stateBucket, district);
+    const cityBucket = distBucket?.citiesMap.get(lowerText(city));
     if (cityBucket) {
-      for (const [pin, info] of cityBucket.pincodes.entries()) {
-        merged.set(pin, info);
-      }
+      let results = Array.from(cityBucket.pincodes.values()).sort((a, b) => a.pincode.localeCompare(b.pincode));
+      if (cleanQ) results = results.filter((r) => r.pincode.startsWith(cleanQ));
+      return results.slice(0, maxLimit);
     }
-
-    // 2. Live Postal Pincode API enrichment for the selected city
-    const postOffices = await fetchPostOfficesByCity(city);
-    const normTargetState = normalizeStateForCompare(state);
-    for (const po of postOffices) {
-      const poPin = String(po.Pincode || '').trim();
-      const poState = normalizeText(po.State);
-      if (!/^\d{6}$/.test(poPin)) continue;
-      if (normTargetState && normalizeStateForCompare(poState) !== normTargetState) continue;
-
-      const poName = normalizeText(po.Name);
-      const poDistrict = normalizeText(po.District);
-      const existing = merged.get(poPin);
-      if (existing) {
-        if (poName && !existing.area.toLowerCase().includes(poName.toLowerCase())) {
-          existing.area = `${poName}, ${existing.area}`;
-        }
-      } else {
-        merged.set(poPin, {
-          pincode: poPin,
-          city: normalizeText(po.Block && po.Block !== 'NA' ? po.Block : poDistrict || city),
-          district: poDistrict,
-          state: poState,
-          area: poName || poDistrict || city,
-        });
-      }
-    }
-
-    let results = Array.from(merged.values()).sort((a, b) => a.pincode.localeCompare(b.pincode));
-    if (cleanQ) {
-      results = results.filter((r) => r.pincode.startsWith(cleanQ));
-    }
-    return results.slice(0, maxLimit);
   }
 
-  if (state) {
-    const stateBucket = stateMap.get(lowerText(state));
-    if (!stateBucket) return [];
+  if (stateBucket && city) {
+    const cityBucket = stateBucket.citiesMap.get(lowerText(city));
+    if (cityBucket) {
+      let results = Array.from(cityBucket.pincodes.values()).sort((a, b) => a.pincode.localeCompare(b.pincode));
+      if (cleanQ) results = results.filter((r) => r.pincode.startsWith(cleanQ));
+      return results.slice(0, maxLimit);
+    }
+  }
+
+  if (stateBucket && district) {
+    const distBucket = findDistrictBucket(stateBucket, district);
+    if (distBucket) {
+      let results = Array.from(distBucket.pincodes.values()).sort((a, b) => a.pincode.localeCompare(b.pincode));
+      if (cleanQ) results = results.filter((r) => r.pincode.startsWith(cleanQ));
+      return results.slice(0, maxLimit);
+    }
+  }
+
+  if (stateBucket) {
     const seen = new Map();
     for (const cityBucket of stateBucket.citiesMap.values()) {
       for (const [pin, info] of cityBucket.pincodes.entries()) {
@@ -237,7 +290,7 @@ async function listPincodes({ state = '', city = '', q = '', limit = 100 } = {})
 
 /**
  * Offline fallback lookup using @twin.techies/india-pincode
- * (used only if api.postalpincode.in is unreachable).
+ * (used only if Shiprocket API is unreachable).
  */
 function lookupPincodeOffline(clean) {
   if (!/^\d{6}$/.test(clean) || !indiaPincode.isValidPincode(clean)) {
@@ -248,17 +301,19 @@ function lookupPincodeOffline(clean) {
     return { valid: false, pincode: clean };
   }
   const offices = Array.isArray(record.offices) ? record.offices : [];
-  const cities = Array.from(new Set(offices.map((o) => normalizeText(o.city)).filter(Boolean)));
-  const primaryCity = cities[0] || normalizeText(record.district);
+  const cities = Array.from(new Set(offices.map((o) => normalizeText(o.city || o.name)).filter(Boolean)));
+  const district = normalizeText(record.district);
+  const primaryCity = cities[0] || district;
 
   return {
     valid: true,
     source: 'offline-fallback',
     pincode: record.pincode,
     state: normalizeText(record.state),
-    district: normalizeText(record.district),
+    district,
     city: primaryCity,
     cities: cities.length > 0 ? cities : [primaryCity],
+    localities: offices.map((o) => normalizeText(o.name)).filter(Boolean),
     offices: offices.map((o) => ({
       name: normalizeText(o.name),
       city: normalizeText(o.city),
@@ -267,8 +322,8 @@ function lookupPincodeOffline(clean) {
 }
 
 /**
- * Looks up a 6-digit Indian pincode using the official India Post Postal Pincode API
- * (https://api.postalpincode.in/pincode/:pincode) with 24h cache & offline fallback.
+ * Looks up a 6-digit Indian pincode using the Shiprocket Postcode Details API
+ * (https://apiv2.shiprocket.in/v1/external/open/postcode/details) with 24h cache.
  */
 async function lookupPincode(rawPincode) {
   const clean = String(rawPincode || '').replace(/\D/g, '').slice(0, 6);
@@ -280,53 +335,50 @@ async function lookupPincode(rawPincode) {
   if (cached) return cached;
 
   try {
-    const { data } = await axios.get(`${POSTAL_API_BASE}/pincode/${clean}`, {
-      timeout: POSTAL_TIMEOUT_MS,
-    });
-    const first = Array.isArray(data) ? data[0] : null;
+    const details = await shiprocketService.getPostcodeDetails(clean);
+    if (details && details.state) {
+      const state = normalizeText(details.state);
+      const srCity = normalizeText(details.city);
+      const localities = Array.isArray(details.locality)
+        ? details.locality.map(normalizeText).filter(Boolean)
+        : [];
 
-    if (first && first.Status === 'Success' && Array.isArray(first.PostOffice) && first.PostOffice.length > 0) {
-      const offices = first.PostOffice;
-      const primary = offices[0];
-      const state = normalizeText(primary.State);
-      const district = normalizeText(primary.District);
+      // In Shiprocket, details.city is typically the district (e.g. "Nilgiris" for 643218, "Coimbatore" for 641104).
+      // Cross-check with local static index if available to get exact district name.
+      const localRecord = buildIndex().pincodeMap.get(clean);
+      const district = localRecord?.district || srCity;
+      const primaryCity = localities[0] || srCity || district;
 
-      const cityCandidates = new Set();
-      if (district) cityCandidates.add(district);
-      for (const po of offices) {
-        if (po.Block && po.Block !== 'NA') cityCandidates.add(normalizeText(po.Block));
-        if (po.Division && po.Division !== 'NA') cityCandidates.add(normalizeText(po.Division));
-        if (po.Name) cityCandidates.add(normalizeText(po.Name));
-      }
+      const citySet = new Set();
+      for (const loc of localities) citySet.add(loc);
+      if (srCity) citySet.add(srCity);
+      if (district) citySet.add(district);
 
       const result = {
         valid: true,
-        source: 'india-post',
+        source: 'shiprocket',
         pincode: clean,
         state,
+        stateCode: normalizeText(details.state_code),
         district,
-        city: district || normalizeText(primary.Block) || normalizeText(primary.Name),
-        cities: Array.from(cityCandidates),
-        offices: offices.map((po) => ({
-          name: normalizeText(po.Name),
-          branchType: normalizeText(po.BranchType),
-          deliveryStatus: normalizeText(po.DeliveryStatus),
-          block: normalizeText(po.Block),
-          district: normalizeText(po.District),
-          city: normalizeText(po.District),
+        city: primaryCity,
+        cities: Array.from(citySet),
+        localities,
+        offices: localities.map((loc) => ({
+          name: loc,
+          district,
+          city: loc,
         })),
       };
       setCached(pincodeApiCache, clean, result);
       return result;
     }
 
-    if (first && first.Status === 'Error') {
-      const invalid = { valid: false, source: 'india-post', pincode: clean };
-      setCached(pincodeApiCache, clean, invalid);
-      return invalid;
-    }
+    const invalid = { valid: false, source: 'shiprocket', pincode: clean };
+    setCached(pincodeApiCache, clean, invalid);
+    return invalid;
   } catch (err) {
-    console.warn(`[locationService] Postal Pincode API unavailable for ${clean}, using offline fallback:`, err.message);
+    console.warn(`[locationService] Shiprocket postcode API unavailable for ${clean}, using offline fallback:`, err.message);
   }
 
   const fallback = lookupPincodeOffline(clean);
@@ -337,10 +389,10 @@ async function lookupPincode(rawPincode) {
 }
 
 /**
- * Validates that pincode is a real Indian pincode and matches state & city.
+ * Validates that pincode is a real Indian pincode (via Shiprocket API) and matches state, district & city.
  * Returns { valid, message, resolved }
  */
-async function validateAddressLocation({ pincode, city, state, strictCity = true } = {}) {
+async function validateAddressLocation({ pincode, district, city, state, strictCity = true } = {}) {
   const lookup = await lookupPincode(pincode);
   if (!lookup.valid) {
     return {
@@ -358,12 +410,27 @@ async function validateAddressLocation({ pincode, city, state, strictCity = true
     }
   }
 
+  if (district) {
+    const targetDist = normalizeDistrictForCompare(district);
+    const allowedDists = new Set([
+      normalizeDistrictForCompare(lookup.district),
+      normalizeDistrictForCompare(lookup.city),
+    ]);
+    if (!allowedDists.has(targetDist)) {
+      return {
+        valid: false,
+        message: `District "${normalizeText(district)}" does not match pincode ${lookup.pincode} (${lookup.district}, ${lookup.state}).`,
+      };
+    }
+  }
+
   if (city && strictCity) {
     const targetCity = lowerText(city);
     const allowedCities = new Set([
       lowerText(lookup.district),
       lowerText(lookup.city),
       ...(lookup.cities || []).map(lowerText),
+      ...(lookup.localities || []).map(lowerText),
       ...(lookup.offices || []).map((o) => lowerText(o.name)),
     ]);
 
@@ -383,6 +450,7 @@ async function validateAddressLocation({ pincode, city, state, strictCity = true
 
 module.exports = {
   listStates,
+  listDistrictsByState,
   listCitiesByState,
   listPincodes,
   lookupPincode,

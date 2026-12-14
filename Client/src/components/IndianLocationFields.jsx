@@ -4,12 +4,13 @@ import api from '../services/api';
 
 // Module-level caches so location lookups are instant across mounts
 let cachedStates = null;
-const cachedCitiesByState = new Map();
-const cachedPincodesByCity = new Map();
+const cachedDistrictsByState = new Map();
+const cachedCitiesByKey = new Map();
+const cachedPincodesByKey = new Map();
 const cachedPincodeLookup = new Map();
 
 /**
- * Reusable searchable dropdown for State & City selection.
+ * Reusable searchable dropdown for State, District & City selection.
  */
 function SearchableDropdown({
   id,
@@ -146,11 +147,12 @@ function SearchableDropdown({
 }
 
 /**
- * Indian State, City & Pincode cascading/auto-resolving dropdowns.
- * Prevents fake or mismatched Indian addresses using verified postal data.
+ * Indian State, District, City & Pincode cascading/auto-resolving dropdowns.
+ * Powered by Shiprocket API for State list and Pincode lookup/verification.
  */
 export default function IndianLocationFields({
   state = '',
+  district = '',
   city = '',
   pincode = '',
   onChange,
@@ -162,16 +164,18 @@ export default function IndianLocationFields({
   inputClassName = 'w-full h-11 border border-neutral-200 rounded-lg px-3.5 text-sm focus:border-brand-gold focus:outline-none transition-colors',
 }) {
   const [states, setStates] = useState(cachedStates || []);
+  const [districts, setDistricts] = useState([]);
   const [cities, setCities] = useState([]);
   const [pincodeOptions, setPincodeOptions] = useState([]);
 
   const [loadingStates, setLoadingStates] = useState(!cachedStates);
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
   const [loadingPincodes, setLoadingPincodes] = useState(false);
 
   const [pincodeOpen, setPincodeOpen] = useState(false);
   const [pincodeFilter, setPincodeFilter] = useState('');
-  const [pincodeLookupStatus, setPincodeLookupStatus] = useState(null); // { valid, city, district, state, area } | { valid: false, message }
+  const [pincodeLookupStatus, setPincodeLookupStatus] = useState(null); // { valid, city, district, state, area, localities } | { valid: false, message }
   const pincodeBoxRef = useRef(null);
 
   // Close pincode dropdown on outside click
@@ -185,7 +189,7 @@ export default function IndianLocationFields({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // 1. Load Indian States
+  // 1. Load Indian States (from Shiprocket API)
   useEffect(() => {
     if (cachedStates) {
       setStates(cachedStates);
@@ -208,25 +212,58 @@ export default function IndianLocationFields({
     return () => { active = false; };
   }, []);
 
-  // 2. Load Cities when State changes
+  // 2. Load Districts when State changes
   useEffect(() => {
     const cleanState = (state || '').trim();
+    if (!cleanState) {
+      setDistricts([]);
+      return;
+    }
+    const key = cleanState.toLowerCase();
+    if (cachedDistrictsByState.has(key)) {
+      setDistricts(cachedDistrictsByState.get(key));
+      return;
+    }
+    let active = true;
+    setLoadingDistricts(true);
+    api.get('/locations/districts', { params: { state: cleanState } })
+      .then(({ data }) => {
+        if (!active) return;
+        const list = data.districts || [];
+        cachedDistrictsByState.set(key, list);
+        setDistricts(list);
+      })
+      .catch(() => {
+        if (active) setDistricts([]);
+      })
+      .finally(() => {
+        if (active) setLoadingDistricts(false);
+      });
+    return () => { active = false; };
+  }, [state]);
+
+  // 3. Load Cities when State or District changes
+  useEffect(() => {
+    const cleanState = (state || '').trim();
+    const cleanDistrict = (district || '').trim();
     if (!cleanState) {
       setCities([]);
       return;
     }
-    const key = cleanState.toLowerCase();
-    if (cachedCitiesByState.has(key)) {
-      setCities(cachedCitiesByState.get(key));
+    const key = `${cleanState.toLowerCase()}|${cleanDistrict.toLowerCase()}`;
+    if (cachedCitiesByKey.has(key)) {
+      setCities(cachedCitiesByKey.get(key));
       return;
     }
     let active = true;
     setLoadingCities(true);
-    api.get('/locations/cities', { params: { state: cleanState } })
+    api.get('/locations/cities', {
+      params: { state: cleanState, district: cleanDistrict || undefined },
+    })
       .then(({ data }) => {
         if (!active) return;
         const list = data.cities || [];
-        cachedCitiesByState.set(key, list);
+        cachedCitiesByKey.set(key, list);
         setCities(list);
       })
       .catch(() => {
@@ -236,29 +273,36 @@ export default function IndianLocationFields({
         if (active) setLoadingCities(false);
       });
     return () => { active = false; };
-  }, [state]);
+  }, [state, district]);
 
-  // 3. Load Pincodes when State + City are selected, or when typing pincode prefix
+  // 4. Load Pincodes when State + District/City are selected, or when typing pincode prefix
   useEffect(() => {
     const cleanState = (state || '').trim();
+    const cleanDistrict = (district || '').trim();
     const cleanCity = (city || '').trim();
     const cleanQ = (pincodeFilter || '').replace(/\D/g, '').slice(0, 6);
 
-    if (cleanState && cleanCity) {
-      const cacheKey = `${cleanState.toLowerCase()}|${cleanCity.toLowerCase()}`;
-      if (!cleanQ && cachedPincodesByCity.has(cacheKey)) {
-        setPincodeOptions(cachedPincodesByCity.get(cacheKey));
+    if (cleanState && (cleanCity || cleanDistrict)) {
+      const cacheKey = `${cleanState.toLowerCase()}|${cleanDistrict.toLowerCase()}|${cleanCity.toLowerCase()}`;
+      if (!cleanQ && cachedPincodesByKey.has(cacheKey)) {
+        setPincodeOptions(cachedPincodesByKey.get(cacheKey));
         return;
       }
       let active = true;
       setLoadingPincodes(true);
       api.get('/locations/pincodes', {
-        params: { state: cleanState, city: cleanCity, q: cleanQ || undefined, limit: 200 },
+        params: {
+          state: cleanState,
+          district: cleanDistrict || undefined,
+          city: cleanCity || undefined,
+          q: cleanQ || undefined,
+          limit: 200,
+        },
       })
         .then(({ data }) => {
           if (!active) return;
           const list = data.pincodes || [];
-          if (!cleanQ) cachedPincodesByCity.set(cacheKey, list);
+          if (!cleanQ) cachedPincodesByKey.set(cacheKey, list);
           setPincodeOptions(list);
         })
         .catch(() => {
@@ -287,9 +331,9 @@ export default function IndianLocationFields({
     }
 
     setPincodeOptions([]);
-  }, [state, city, pincodeFilter]);
+  }, [state, district, city, pincodeFilter]);
 
-  // 4. Verify & auto-fill when a 6-digit pincode is entered/present
+  // 5. Verify & auto-fill via Shiprocket API when a 6-digit pincode is entered/present
   useEffect(() => {
     const cleanPin = String(pincode || '').replace(/\D/g, '');
     if (cleanPin.length !== 6) {
@@ -305,27 +349,42 @@ export default function IndianLocationFields({
       setPincodeLookupStatus({
         valid: true,
         city: info.city,
-        district: info.district,
+        district: info.district || info.city,
         state: info.state,
-        area: info.offices?.[0]?.name || info.city,
+        area: info.localities?.[0] || info.offices?.[0]?.name || info.city,
+        localities: info.localities || info.cities || [],
       });
 
-      // Auto-sync state and city if missing or mismatched
+      const normDist = (d) =>
+        String(d || '')
+          .trim()
+          .toLowerCase()
+          .replace(/^the\s+/i, '')
+          .replace(/\bdistrict\b/gi, '')
+          .replace(/s$/i, '')
+          .trim();
+
       const stateMatches = (state || '').trim().toLowerCase() === info.state.toLowerCase();
+      const distMatches =
+        (district || '').trim() &&
+        normDist(district) === normDist(info.district || info.city);
       const cityLower = (city || '').trim().toLowerCase();
       const cityMatches =
         cityLower &&
-        (cityLower === info.city.toLowerCase() ||
-          cityLower === info.district.toLowerCase() ||
+        (cityLower === (info.city || '').toLowerCase() ||
+          cityLower === (info.district || '').toLowerCase() ||
+          (info.localities || []).some((c) => c.toLowerCase() === cityLower) ||
           (info.cities || []).some((c) => c.toLowerCase() === cityLower));
 
-      if (!stateMatches || !cityMatches) {
+      if (!stateMatches || !distMatches || !cityMatches) {
         onChange({
           state: info.state,
-          city: info.city,
+          district: distMatches ? district : (info.district || info.city || ''),
+          city: cityMatches ? city : (info.city || info.district || ''),
           pincode: info.pincode,
         });
         onClearError?.('state');
+        onClearError?.('district');
         onClearError?.('city');
         onClearError?.('pincode');
       }
@@ -353,13 +412,37 @@ export default function IndianLocationFields({
     return () => { active = false; };
   }, [pincode]);
 
+  // Merge Shiprocket localities into City dropdown options if a valid pincode is active
+  const cityOptions = useMemo(() => {
+    const locs = pincodeLookupStatus?.valid ? (pincodeLookupStatus.localities || []) : [];
+    if (!locs.length) return cities;
+    const seen = new Set(cities.map((c) => c.toLowerCase()));
+    const extra = locs.filter((l) => l && !seen.has(l.toLowerCase()));
+    return extra.length ? [...extra, ...cities] : cities;
+  }, [cities, pincodeLookupStatus]);
+
   const handleStateSelect = (selectedState) => {
     onClearError?.('state');
+    onClearError?.('district');
     onClearError?.('city');
     onClearError?.('pincode');
     setPincodeFilter('');
     onChange({
       state: selectedState,
+      district: '',
+      city: '',
+      pincode: '',
+    });
+  };
+
+  const handleDistrictSelect = (selectedDistrict) => {
+    onClearError?.('district');
+    onClearError?.('city');
+    onClearError?.('pincode');
+    setPincodeFilter('');
+    onChange({
+      state,
+      district: selectedDistrict,
       city: '',
       pincode: '',
     });
@@ -371,6 +454,7 @@ export default function IndianLocationFields({
     setPincodeFilter('');
     onChange({
       state,
+      district,
       city: selectedCity,
       pincode: '',
     });
@@ -378,12 +462,14 @@ export default function IndianLocationFields({
 
   const handlePincodeSelect = (item) => {
     onClearError?.('state');
+    onClearError?.('district');
     onClearError?.('city');
     onClearError?.('pincode');
     setPincodeFilter('');
     setPincodeOpen(false);
     onChange({
       state: item.state || state,
+      district: item.district || district,
       city: item.city || city,
       pincode: item.pincode,
     });
@@ -396,6 +482,7 @@ export default function IndianLocationFields({
     onClearError?.('pincode');
     onChange({
       state,
+      district,
       city,
       pincode: val,
     });
@@ -414,7 +501,7 @@ export default function IndianLocationFields({
 
   return (
     <div className="space-y-4">
-      {/* State & City Dropdowns */}
+      {/* State & District Dropdowns */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
         <SearchableDropdown
           id={`${idPrefix}-state`}
@@ -431,12 +518,30 @@ export default function IndianLocationFields({
         />
 
         <SearchableDropdown
+          id={`${idPrefix}-district`}
+          label="District"
+          required
+          value={district}
+          options={districts}
+          placeholder={state ? 'Select District' : 'Select State first'}
+          disabled={!state}
+          loading={loadingDistricts}
+          error={errors.district}
+          onSelect={handleDistrictSelect}
+          labelClassName={labelClassName}
+          inputClassName={inputClassName}
+        />
+      </div>
+
+      {/* City Dropdown & Pincode Dropdown/Input */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+        <SearchableDropdown
           id={`${idPrefix}-city`}
           label="City"
           required
           value={city}
-          options={cities}
-          placeholder={state ? 'Select City' : 'Select State first'}
+          options={cityOptions}
+          placeholder={state ? (district ? 'Select City' : 'Select District first') : 'Select State first'}
           disabled={!state}
           loading={loadingCities}
           error={errors.city}
@@ -444,10 +549,7 @@ export default function IndianLocationFields({
           labelClassName={labelClassName}
           inputClassName={inputClassName}
         />
-      </div>
 
-      {/* Pincode Dropdown/Input & Country */}
-      <div className={`grid ${showCountry ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'} gap-4 items-start`}>
         <div ref={pincodeBoxRef} className="relative">
           <label className={labelClassName} htmlFor={`${idPrefix}-pincode`}>
             Pincode <span className="text-rose-500">*</span>
@@ -485,8 +587,8 @@ export default function IndianLocationFields({
             <div className="absolute z-40 mt-1 w-full rounded-lg border border-neutral-200 bg-white shadow-xl overflow-hidden">
               <div className="px-3 py-1.5 border-b border-neutral-100 bg-neutral-50/80 text-[11px] text-neutral-500 flex items-center justify-between">
                 <span>
-                  {city && state
-                    ? `Pincodes in ${city}, ${state}`
+                  {(city || district) && state
+                    ? `Pincodes in ${city || district}, ${state}`
                     : 'Type at least 2 digits to search Indian pincodes'}
                 </span>
                 {filteredPincodes.length > 0 && (
@@ -498,9 +600,9 @@ export default function IndianLocationFields({
                   <li className="px-3 py-3 text-xs text-neutral-500 text-center">Loading pincodes...</li>
                 ) : filteredPincodes.length === 0 ? (
                   <li className="px-3 py-3 text-xs text-neutral-500 text-center">
-                    {city || (pincodeFilter || '').length >= 2
+                    {city || district || (pincodeFilter || '').length >= 2
                       ? 'No matching Indian pincode found'
-                      : 'Select a State & City or type 2+ digits'}
+                      : 'Select a State & District or type 2+ digits'}
                   </li>
                 ) : (
                   filteredPincodes.map((item) => {
@@ -543,13 +645,16 @@ export default function IndianLocationFields({
             <p className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1">
               <MapPin size={11} className="shrink-0 text-emerald-600" />
               <span className="truncate">
-                Verified: {pincodeLookupStatus.area}, {pincodeLookupStatus.city}, {pincodeLookupStatus.state}
+                Verified: {pincodeLookupStatus.area}, {pincodeLookupStatus.district}, {pincodeLookupStatus.state}
               </span>
             </p>
           ) : null}
         </div>
+      </div>
 
-        {showCountry && (
+      {/* Country */}
+      {showCountry && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
           <div>
             <label className={labelClassName} htmlFor={`${idPrefix}-country`}>
               Country
@@ -562,8 +667,8 @@ export default function IndianLocationFields({
               className="w-full h-11 border border-neutral-200 rounded-lg px-3.5 text-sm text-neutral-600 bg-neutral-100/70 cursor-not-allowed font-medium"
             />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

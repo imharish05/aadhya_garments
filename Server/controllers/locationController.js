@@ -2,9 +2,9 @@
 
 const locationService = require('../services/locationService');
 
-const getStates = (req, res) => {
+const getStates = async (req, res) => {
   try {
-    const states = locationService.listStates();
+    const states = await locationService.listStates();
     res.json({ success: true, states });
   } catch (err) {
     console.error('[locationController.getStates]', err);
@@ -12,14 +12,29 @@ const getStates = (req, res) => {
   }
 };
 
-const getCities = (req, res) => {
+const getDistricts = (req, res) => {
   try {
     const state = String(req.query.state || '').trim();
     if (!state) {
+      return res.json({ success: true, districts: [] });
+    }
+    const districts = locationService.listDistrictsByState(state);
+    res.json({ success: true, state, districts });
+  } catch (err) {
+    console.error('[locationController.getDistricts]', err);
+    res.status(500).json({ success: false, message: 'Failed to load districts' });
+  }
+};
+
+const getCities = (req, res) => {
+  try {
+    const state = String(req.query.state || '').trim();
+    const district = String(req.query.district || '').trim();
+    if (!state) {
       return res.json({ success: true, cities: [] });
     }
-    const cities = locationService.listCitiesByState(state);
-    res.json({ success: true, state, cities });
+    const cities = locationService.listCitiesByState(state, district);
+    res.json({ success: true, state, district, cities });
   } catch (err) {
     console.error('[locationController.getCities]', err);
     res.status(500).json({ success: false, message: 'Failed to load cities' });
@@ -29,11 +44,12 @@ const getCities = (req, res) => {
 const getPincodes = async (req, res) => {
   try {
     const state = String(req.query.state || '').trim();
+    const district = String(req.query.district || '').trim();
     const city = String(req.query.city || '').trim();
     const q = String(req.query.q || '').trim();
     const limit = parseInt(req.query.limit, 10) || 100;
 
-    const pincodes = await locationService.listPincodes({ state, city, q, limit });
+    const pincodes = await locationService.listPincodes({ state, district, city, q, limit });
     res.json({ success: true, pincodes });
   } catch (err) {
     console.error('[locationController.getPincodes]', err);
@@ -61,6 +77,7 @@ const lookupPincode = async (req, res) => {
 
 module.exports = {
   getStates,
+  getDistricts,
   getCities,
   getPincodes,
   lookupPincode,

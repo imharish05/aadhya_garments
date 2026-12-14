@@ -385,6 +385,34 @@ const cancelShiprocketOrder = async ({ orderId, awbCode }) => {
   return { success: true, results };
 };
 
+/**
+ * Fetches official list of Indian states from Shiprocket Countries & Locality API (India country_id = 99).
+ */
+const getIndianStates = async () => {
+  const res = await apiCall('https://apiv2.shiprocket.in/v1/external/countries/show/99', 'GET');
+  const rows = Array.isArray(res?.data) ? res.data : [];
+  return rows
+    .filter((s) => s && s.name && (s.status === undefined || Number(s.status) === 1))
+    .map((s) => String(s.name).trim())
+    .sort((a, b) => a.localeCompare(b));
+};
+
+/**
+ * Fetches postcode/pincode details (state, city/district, locality) from Shiprocket API.
+ */
+const getPostcodeDetails = async (postcode) => {
+  const clean = String(postcode || '').replace(/\D/g, '').slice(0, 6);
+  if (!/^\d{6}$/.test(clean)) return null;
+  const res = await apiCall(
+    `https://apiv2.shiprocket.in/v1/external/open/postcode/details?postcode=${encodeURIComponent(clean)}`,
+    'GET'
+  );
+  if (res?.success && res?.postcode_details) {
+    return res.postcode_details;
+  }
+  return null;
+};
+
 module.exports = {
   getToken,
   getPickupLocations,
@@ -396,5 +424,7 @@ module.exports = {
   generateLabel,
   trackByAwb,
   cancelShipmentByAwb,
-  cancelShiprocketOrder
+  cancelShiprocketOrder,
+  getIndianStates,
+  getPostcodeDetails
 };

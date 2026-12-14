@@ -210,6 +210,7 @@ const CheckoutPage = () => {
     flatHouse: '',
     landmark: '',
     city: '',
+    district: '',
     state: '',
     pincode: '',
     country: '',
@@ -934,6 +935,8 @@ const CheckoutPage = () => {
     const emailVal = validateEmail(billingAddress.email);
     if (!emailVal.isValid) errors.email = emailVal.message;
     if (!billingAddress.flatHouse?.trim()) errors.flatHouse = 'Please enter Street / House No.';
+    const distVal = validateCityOrState(billingAddress.district, 'District');
+    if (!distVal.isValid) errors.district = distVal.message;
     const cityVal = validateCityOrState(billingAddress.city, 'City');
     if (!cityVal.isValid) errors.city = cityVal.message;
     const stateVal = validateCityOrState(billingAddress.state, 'State');
@@ -956,6 +959,8 @@ const CheckoutPage = () => {
       const delEmailVal = validateEmail(address.email);
       if (!delEmailVal.isValid) errors.del_email = delEmailVal.message;
       if (!address.flatHouse?.trim()) errors.del_flatHouse = 'Please enter delivery Street / House No.';
+      const delDistVal = validateCityOrState(address.district, 'delivery District');
+      if (!delDistVal.isValid) errors.del_district = delDistVal.message;
       const delCityVal = validateCityOrState(address.city, 'delivery City');
       if (!delCityVal.isValid) errors.del_city = delCityVal.message;
       const delStateVal = validateCityOrState(address.state, 'delivery State');
@@ -974,6 +979,7 @@ const CheckoutPage = () => {
 
     const elementIdMap = {
       sameDelivery: 'same-delivery',
+      district: 'billing-district',
       city: 'billing-city',
       state: 'billing-state',
       pincode: 'billing-pincode',
@@ -982,6 +988,7 @@ const CheckoutPage = () => {
       del_phone: 'd-phone',
       del_email: 'd-email',
       del_flatHouse: 'd-flat',
+      del_district: 'del-district',
       del_city: 'del-city',
       del_state: 'del-state',
     };
@@ -1326,17 +1333,19 @@ const CheckoutPage = () => {
                           />
                         </div>
 
-                        {/* State, City, Pincode & Country (Verified Indian Location Dropdowns) */}
+                        {/* State, District, City, Pincode & Country (Shiprocket-Verified Indian Location Dropdowns) */}
                         <IndianLocationFields
                           idPrefix="billing"
                           state={billingAddress.state}
+                          district={billingAddress.district || ''}
                           city={billingAddress.city}
                           pincode={billingAddress.pincode}
-                          onChange={({ state, city, pincode }) => {
-                            setBillingAddress(p => ({ ...p, state, city, pincode }));
+                          onChange={({ state, district, city, pincode }) => {
+                            setBillingAddress(p => ({ ...p, state, district, city, pincode }));
                           }}
                           errors={{
                             state: fieldErrors.state,
+                            district: fieldErrors.district,
                             city: fieldErrors.city,
                             pincode: fieldErrors.pincode,
                           }}
@@ -1514,17 +1523,19 @@ const CheckoutPage = () => {
                             />
                           </div>
 
-                          {/* State, City, Pincode & Country (Verified Indian Location Dropdowns) */}
+                          {/* State, District, City, Pincode & Country (Shiprocket-Verified Indian Location Dropdowns) */}
                           <IndianLocationFields
                             idPrefix="del"
                             state={address.state}
+                            district={address.district || ''}
                             city={address.city}
                             pincode={address.pincode}
-                            onChange={({ state, city, pincode }) => {
-                              setAddress(p => ({ ...p, state, city, pincode }));
+                            onChange={({ state, district, city, pincode }) => {
+                              setAddress(p => ({ ...p, state, district, city, pincode }));
                             }}
                             errors={{
                               state: fieldErrors.del_state,
+                              district: fieldErrors.del_district,
                               city: fieldErrors.del_city,
                               pincode: fieldErrors.del_pincode,
                             }}

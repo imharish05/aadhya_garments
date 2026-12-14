@@ -8,7 +8,7 @@ import IndianLocationFields from '../../components/IndianLocationFields';
 import { SavedAddressSkeleton } from '../../components/skeletons';
 import { validatePersonName, validateCityOrState, validatePhoneNumber, validateEmail } from '../../utils/validation';
 
-const blank = { label: 'Home', name: '', phone: '', email: '', address: '', addressLine2: '', landmark: '', city: '', state: '', pincode: '', country: 'India', isDefault: false };
+const blank = { label: 'Home', name: '', phone: '', email: '', address: '', addressLine2: '', landmark: '', district: '', city: '', state: '', pincode: '', country: 'India', isDefault: false };
 const fields = [
   ['name', 'Full name', true, 120], ['email', 'Email address', false, 180],
   ['address', 'Street / house number', true, 255], ['addressLine2', 'Apartment / area', false, 255],
@@ -146,10 +146,11 @@ export default function SavedAddressesPage() {
           <IndianLocationFields
             idPrefix="saved-addr"
             state={form.state}
+            district={form.district || ''}
             city={form.city}
             pincode={form.pincode}
-            onChange={({ state, city, pincode }) => {
-              setForm(prev => ({ ...prev, state, city, pincode, country: 'India' }));
+            onChange={({ state, district, city, pincode }) => {
+              setForm(prev => ({ ...prev, state, district, city, pincode, country: 'India' }));
             }}
             labelClassName="block text-xs font-medium text-brand-text mb-1.5"
             inputClassName="w-full rounded border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:border-brand-gold focus:outline-none"
