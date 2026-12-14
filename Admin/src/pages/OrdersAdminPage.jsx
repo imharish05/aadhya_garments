@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, Eye, Printer } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import AdminOrderDetailsModal from '../components/AdminOrderDetailsModal';
 import { PaginationTop, PaginationBottom } from '../components/Pagination';
-import { fetchAdminOrders, updateOrderStatus } from '../redux/slices/ordersSlice';
+import { fetchAdminOrders } from '../redux/slices/ordersSlice';
 import currencyJs from 'currency.js';
 import { toast } from 'react-hot-toast';
 import { checkPermission } from '../utils/rbac';
@@ -125,24 +125,13 @@ const OrdersAdminPage = () => {
     }
   };
 
-  const handleStatusUpdate = async (id, status) => {
-    try {
-      await dispatch(updateOrderStatus({ id, status })).unwrap();
-      toast.success(`Order status updated to ${status}`);
-    } catch (err) {
-      toast.error(err || 'Failed to update order status');
-    }
-  };
-
   const filtered = activeStatus === 'All' 
     ? orders 
     : (activeStatus === 'PENDING' 
         ? orders.filter(o => o.status === 'PENDING' || o.status === 'PENDING_PAYMENT' || o.status === 'PAID' || o.status === 'PAYMENT_RECEIVED_STOCK_FAILED') 
         : orders.filter(o => o.status === activeStatus));
 
-  const orderHeaders = ['Order', 'Customer', 'Items', 'Amount', 'Payment'];
-  if (canUpdateOrder) orderHeaders.push('Status');
-  orderHeaders.push('Date', 'Actions');
+  const orderHeaders = ['Order', 'Customer', 'Items', 'Amount', 'Payment', 'Status', 'Date', 'Actions'];
 
   return (
     <AdminLayout title="Orders">
@@ -242,21 +231,16 @@ const OrdersAdminPage = () => {
                       {PAY_LABELS[order.paymentStatus] || order.paymentStatus}
                     </span>
                   </td>
-                  {canUpdateOrder && (
-                    <td className="px-4 py-3">
-                      <select
-                        value={order.status === 'PAID' ? 'PENDING' : order.status}
-                        onChange={e => handleStatusUpdate(order.id, e.target.value)}
-                        className={`text-xs px-2 py-1 rounded-full border-0 cursor-pointer focus:outline-none ${STATUS_COLORS[order.status === 'PAID' ? 'PENDING' : order.status] || 'bg-gray-100'}`}
-                        id={`status-${order.id}`}
-                        aria-label="Order status"
-                      >
-                        {['PENDING','CONFIRMED','PROCESSING','SHIPPED','OUT_FOR_DELIVERY','DELIVERED','CANCELLED'].map(s => (
-                          <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
-                        ))}
-                      </select>
-                    </td>
-                  )}
+                  <td className="px-4 py-3">
+                    {(() => {
+                      const normalizedStatus = order.status === 'PAID' ? 'PENDING' : order.status;
+                      return (
+                        <span className={`text-xs px-2.5 py-1 rounded-full font-medium whitespace-nowrap inline-block ${STATUS_COLORS[normalizedStatus] || 'bg-gray-100 text-gray-800'}`}>
+                          {STATUS_LABELS[normalizedStatus] || normalizedStatus}
+                        </span>
+                      );
+                    })()}
+                  </td>
                   <td className="px-4 py-3 text-brand-grey text-xs">{new Date(order.createdAt).toLocaleDateString('en-IN')}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1.5">
