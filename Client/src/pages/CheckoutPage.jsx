@@ -817,7 +817,7 @@ const CheckoutPage = () => {
 
       const finishOrderClear = () => {
         orderCompletedRef.current = true;
-        const orderedProductIds = checkoutItems.map((it) => it.productId || it.id).filter(Boolean);
+        const orderedProductIds = (items || []).map((it) => it.productId || it.id).filter(Boolean);
         if (orderedProductIds.length > 0) {
           dispatch(removeOrderedItems(orderedProductIds));
         }
@@ -1031,6 +1031,77 @@ const CheckoutPage = () => {
     }
 
     return true;
+  };
+
+  const handleStep1Continue = async () => {
+    if (!isAuthenticated) {
+      if (createAccount && validatePassword(newPassword).isValid) {
+        try {
+          await handleRegister();
+        } catch {
+          return;
+        }
+      } else {
+        toast.error('Please sign in to continue.');
+        setShowLoginPanel(true);
+        return;
+      }
+    }
+    if (!validateStep1()) return;
+
+    const addrKey = `${billingAddress.flatHouse}|${billingAddress.pincode}|${billingAddress.phone}`;
+    if (saveThisAddress && showBillingInputs && lastSavedAddressKeyRef.current !== addrKey) {
+      try {
+        await api.post('/customers/addresses', {
+          label: 'Home',
+          name: billingAddress.fullName,
+          phone: billingAddress.phone,
+          email: billingAddress.email,
+          address: billingAddress.flatHouse,
+          landmark: billingAddress.landmark || '',
+          city: billingAddress.city,
+          state: billingAddress.state,
+          pincode: billingAddress.pincode,
+          country: billingAddress.country || 'India',
+          isDefault: !billingMode.hasSaved,
+        });
+        lastSavedAddressKeyRef.current = addrKey;
+        window.dispatchEvent(new Event('saved-addresses-changed'));
+      } catch {
+        // Do not block checkout if saving fails
+      }
+    }
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleStep2Submit = () => {
+    if (shippingStatus !== 'DELIVERABLE') {
+      toast.error(
+        shippingStatus === 'NOT_DELIVERABLE'
+          ? 'The selected delivery address is not deliverable. Please choose another address.'
+          : 'Delivery service is unavailable for this pincode. Please check your address or try again.'
+      );
+      setStep(1);
+      return;
+    }
+    const inrLimit = otpSettings.inrThreshold || 20000;
+    const aedLimit = otpSettings.aedThreshold || 800;
+    const isCod = paymentMethod === 'Cash on Delivery (COD)';
+    const isLocationUae = geoCountry === 'AE';
+    const effectiveRate = Number(currencyRate) > 0 ? Number(currencyRate) : 26.06;
+    const totalInAed = total / effectiveRate;
+    const isHighValue = isLocationUae ? totalInAed >= aedLimit : total >= inrLimit;
+    const isCodOnly = otpSettings.codOnly !== false;
+    const requiresOtp = isCodOnly
+      ? (isCod && otpSettings.requireCodOtp !== false)
+      : (isHighValue || (isCod && otpSettings.requireCodOtp !== false));
+
+    if (requiresOtp && !isVerified) {
+      handleTriggerFraudCheck();
+    } else {
+      handlePlaceOrder();
+    }
   };
 
   const inputCls = 'w-full h-11 border border-neutral-300 rounded-lg px-3.5 text-sm text-neutral-900 focus:outline-none focus:border-[#BEA266] focus:ring-1 focus:ring-[#BEA266]/30 transition-colors placeholder:text-neutral-400 bg-white shadow-xs';
@@ -1640,53 +1711,21 @@ const CheckoutPage = () => {
                   )}
 
 
-                  {/* Continue Button */}
-                  <div className="pt-3 border-t border-neutral-100">
+                  {/* Continue & Back Buttons (Desktop) */}
+                  <div className="hidden lg:flex flex-row gap-3 pt-3 border-t border-neutral-100">
                     <button
                       type="button"
-                      onClick={async () => {
-                        if (!isAuthenticated) {
-                          if (createAccount && validatePassword(newPassword).isValid) {
-                            try {
-                              await handleRegister();
-                            } catch {
-                              return;
-                            }
-                          } else {
-                            toast.error('Please sign in to continue.');
-                            setShowLoginPanel(true);
-                            return;
-                          }
-                        }
-                        if (!validateStep1()) return;
-
-                        const addrKey = `${billingAddress.flatHouse}|${billingAddress.pincode}|${billingAddress.phone}`;
-                        if (saveThisAddress && showBillingInputs && lastSavedAddressKeyRef.current !== addrKey) {
-                          try {
-                            await api.post('/customers/addresses', {
-                              label: 'Home',
-                              name: billingAddress.fullName,
-                              phone: billingAddress.phone,
-                              email: billingAddress.email,
-                              address: billingAddress.flatHouse,
-                              landmark: billingAddress.landmark || '',
-                              city: billingAddress.city,
-                              state: billingAddress.state,
-                              pincode: billingAddress.pincode,
-                              country: billingAddress.country || 'India',
-                              isDefault: !billingMode.hasSaved,
-                            });
-                            lastSavedAddressKeyRef.current = addrKey;
-                            window.dispatchEvent(new Event('saved-addresses-changed'));
-                          } catch {
-                            // Do not block checkout if saving fails
-                          }
-                        }
-                        setStep(2);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
+                      onClick={() => navigate(-1)}
+                      className="py-3 px-5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 font-semibold text-xs uppercase tracking-wider transition-colors"
+                      id="step1-back"
+                    >
+                      ← Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleStep1Continue}
                       disabled={geoBlocked}
-                      className="w-full py-3.5 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.99]"
+                      className="flex-1 py-3.5 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.99]"
                       id="step1-next"
                     >
                       {geoBlocked ? 'Checkout Disabled' : 'Continue to Payment'}
@@ -1843,7 +1882,7 @@ const CheckoutPage = () => {
                     </div>
                   )}
 
-                  <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4 border-t border-neutral-100">
+                  <div className="hidden lg:flex flex-col-reverse sm:flex-row gap-3 pt-4 border-t border-neutral-100">
                     <button
                       type="button"
                       onClick={() => setStep(1)}
@@ -1855,34 +1894,7 @@ const CheckoutPage = () => {
 
                     <button
                       type="button"
-                      onClick={() => {
-                        if (shippingStatus !== 'DELIVERABLE') {
-                          toast.error(
-                            shippingStatus === 'NOT_DELIVERABLE'
-                              ? 'The selected delivery address is not deliverable. Please choose another address.'
-                              : 'Delivery service is unavailable for this pincode. Please check your address or try again.'
-                          );
-                          setStep(1);
-                          return;
-                        }
-                        const inrLimit = otpSettings.inrThreshold || 20000;
-                        const aedLimit = otpSettings.aedThreshold || 800;
-                        const isCod = paymentMethod === 'Cash on Delivery (COD)';
-                        const isLocationUae = geoCountry === 'AE';
-                        const effectiveRate = Number(currencyRate) > 0 ? Number(currencyRate) : 26.06;
-                        const totalInAed = total / effectiveRate;
-                        const isHighValue = isLocationUae ? totalInAed >= aedLimit : total >= inrLimit;
-                        const isCodOnly = otpSettings.codOnly !== false;
-                        const requiresOtp = isCodOnly
-                          ? (isCod && otpSettings.requireCodOtp !== false)
-                          : (isHighValue || (isCod && otpSettings.requireCodOtp !== false));
-
-                        if (requiresOtp && !isVerified) {
-                          handleTriggerFraudCheck();
-                        } else {
-                          handlePlaceOrder();
-                        }
-                      }}
+                      onClick={handleStep2Submit}
                       disabled={placing || otpLoading || loadingCouriers || shippingStatus !== 'DELIVERABLE'}
                       className="flex-1 py-3.5 px-4 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.1em] sm:tracking-[0.14em] flex items-center justify-center text-center gap-2 transition-all shadow-sm active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#17130B]"
                       id="place-order-btn"
@@ -2118,6 +2130,63 @@ const CheckoutPage = () => {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Mobile Action Buttons (below all details & Order Summary) */}
+            <div className="lg:hidden">
+              {step === 1 ? (
+                <div className="flex flex-col-reverse gap-3">
+                  <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    className="py-3 px-5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 font-semibold text-xs uppercase tracking-wider transition-colors"
+                    id="step1-back-mobile"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStep1Continue}
+                    disabled={geoBlocked}
+                    className="w-full py-3.5 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.99]"
+                    id="step1-next-mobile"
+                  >
+                    {geoBlocked ? 'Checkout Disabled' : 'Continue to Payment'}
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col-reverse gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep(1);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="py-3 px-5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 font-semibold text-xs uppercase tracking-wider transition-colors"
+                    id="step2-back-mobile"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStep2Submit}
+                    disabled={placing || otpLoading || loadingCouriers || shippingStatus !== 'DELIVERABLE'}
+                    className="w-full py-3.5 px-4 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.1em] flex items-center justify-center text-center gap-2 transition-all shadow-sm active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#17130B]"
+                    id="place-order-btn-mobile"
+                  >
+                    {placing
+                      ? 'Processing Payment…'
+                      : otpLoading
+                      ? 'Sending Code…'
+                      : paymentMethod === 'Cash on Delivery (COD)' && shipping > 0
+                      ? `Pay Shipping (${fmt(shipping)}) & Place COD Order`
+                      : paymentMethod === 'Cash on Delivery (COD)'
+                      ? `Place COD Order — ${fmt(total)}`
+                      : `Pay & Complete Order — ${fmt(total)}`}
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Trust Micro-Badges */}

@@ -343,14 +343,30 @@ async function lookupPincode(rawPincode) {
         ? details.locality.map(normalizeText).filter(Boolean)
         : [];
 
-      // In Shiprocket, details.city is typically the district (e.g. "Nilgiris" for 643218, "Coimbatore" for 641104).
-      // Cross-check with local static index if available to get exact district name.
+      // In Shiprocket, details.city is typically the district (e.g. "Nilgiris" for 643218, "Coimbatore" for 641104),
+      // while details.locality is an unordered list of sub-post offices/villages (e.g. ["Marudur", "Karamadai", ...] for 641104).
+      // Cross-check with local static index to get the exact district and primary city/head office name.
       const localRecord = buildIndex().pincodeMap.get(clean);
       const district = localRecord?.district || srCity;
-      const primaryCity = localities[0] || srCity || district;
+      const localCity = localRecord?.city;
+      const matchedLocality = localCity
+        ? localities.find((loc) => lowerText(loc) === lowerText(localCity))
+        : null;
+      const primaryCity =
+        matchedLocality ||
+        (localCity && lowerText(localCity) === lowerText(srCity) ? srCity : null) ||
+        localities[0] ||
+        localCity ||
+        srCity ||
+        district;
+
+      const orderedLocalities = matchedLocality
+        ? [matchedLocality, ...localities.filter((loc) => lowerText(loc) !== lowerText(matchedLocality))]
+        : localities;
 
       const citySet = new Set();
-      for (const loc of localities) citySet.add(loc);
+      if (primaryCity) citySet.add(primaryCity);
+      for (const loc of orderedLocalities) citySet.add(loc);
       if (srCity) citySet.add(srCity);
       if (district) citySet.add(district);
 
@@ -363,8 +379,8 @@ async function lookupPincode(rawPincode) {
         district,
         city: primaryCity,
         cities: Array.from(citySet),
-        localities,
-        offices: localities.map((loc) => ({
+        localities: orderedLocalities,
+        offices: orderedLocalities.map((loc) => ({
           name: loc,
           district,
           city: loc,

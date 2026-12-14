@@ -186,17 +186,17 @@ const PolicyLayout = ({
 
       {/* ── Contact ────────────────────────────────────────────── */}
       {contact && (
-        <section className="bg-[#BEA266] text-white" aria-label="Contact">
+        <section className="border-t border-black/10 bg-white text-black" aria-label="Contact">
           <div className="mx-auto max-w-3xl px-6 py-16 text-center md:px-12 md:py-24">
             <FadeUp>
-              <h3 className="font-playfair text-4xl font-medium leading-[1.1] sm:text-5xl">{contact.title}</h3>
-              <div className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-white [&_a]:font-semibold [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-black">
+              <h3 className="font-playfair text-4xl font-medium leading-[1.1] text-black sm:text-5xl">{contact.title}</h3>
+              <div className="mx-auto mt-5 max-w-xl text-[15px] leading-relaxed text-[#5A4D38] [&_p]:text-[#5A4D38] [&_a]:font-semibold [&_a]:text-[#996822] [&_a]:underline [&_a]:decoration-[#BEA266] [&_a]:underline-offset-4 [&_a:hover]:text-black">
                 {contact.body}
               </div>
               {contact.action && (
                 <Link
                   to={contact.action.to}
-                  className="group mt-9 inline-flex items-center gap-3 rounded-full bg-black py-2 pl-8 pr-2 text-[12px] font-semibold uppercase tracking-[0.18em] text-[#DFC481] transition-colors hover:bg-[#2A2014] focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 focus-visible:ring-offset-[#BEA266]"
+                  className="group mt-9 inline-flex items-center gap-3 rounded-full bg-black py-2 pl-8 pr-2 text-[12px] font-semibold uppercase tracking-[0.18em] text-[#DFC481] transition-colors hover:bg-[#2A2014] focus:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 focus-visible:ring-offset-white"
                 >
                   {contact.action.label}
                   <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#BEA266] text-black transition-transform duration-300 group-hover:translate-x-1">

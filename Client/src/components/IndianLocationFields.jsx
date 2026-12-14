@@ -276,7 +276,7 @@ export default function IndianLocationFields({
         city: info.city,
         district: info.district || info.city,
         state: info.state,
-        area: info.localities?.[0] || info.offices?.[0]?.name || info.city,
+        area: info.city || info.localities?.[0] || info.offices?.[0]?.name,
         localities: info.localities || info.cities || [],
       });
 
@@ -473,7 +473,11 @@ export default function IndianLocationFields({
             <p className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1">
               <MapPin size={11} className="shrink-0 text-emerald-600" />
               <span className="truncate">
-                Verified: {pincodeLookupStatus.area}, {pincodeLookupStatus.district}, {pincodeLookupStatus.state}
+                Verified:{' '}
+                {city && city.toLowerCase() !== (pincodeLookupStatus.district || '').toLowerCase()
+                  ? city
+                  : pincodeLookupStatus.area}
+                , {pincodeLookupStatus.district}, {pincodeLookupStatus.state}
               </span>
             </p>
           ) : null}
