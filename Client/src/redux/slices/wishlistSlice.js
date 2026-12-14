@@ -170,6 +170,14 @@ const wishlistSlice = createSlice({
       }
       saveWishlistToStorage(state.items);
     },
+    removeOrderedItems: (state, action) => {
+      const orderedIds = new Set((action.payload || []).map((id) => String(id)));
+      if (orderedIds.size === 0) return;
+      state.items = state.items.filter(
+        (item) => !orderedIds.has(String(item.productId || item.id))
+      );
+      saveWishlistToStorage(state.items);
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -190,5 +198,5 @@ const wishlistSlice = createSlice({
   }
 });
 
-export const { setWishlist, toggleItem } = wishlistSlice.actions;
+export const { setWishlist, toggleItem, removeOrderedItems } = wishlistSlice.actions;
 export default wishlistSlice.reducer;

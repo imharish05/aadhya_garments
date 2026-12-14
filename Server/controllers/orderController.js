@@ -1,6 +1,6 @@
 const { couponReason, couponDiscount } = require('../services/couponRules');
 'use strict';
-const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category, Review } = require('../models');
+const { sequelize, Order, OrderItem, Product, ProductVariant, Customer, Coupon, Cart, CartItem, InventoryMovementLog, SiteSetting, Category, Review, Wishlist } = require('../models');
 const { Op } = require('sequelize');
 const { v4: uuidv4 } = require('uuid');
 const { sendOrderStatusNotification } = require('../services/emailService');
@@ -639,6 +639,16 @@ const placeOrder = async (req, res) => {
       // Clear server-side cart items for COD orders (unless Buy Now)
       if (!isBuyNow && cart) {
         await CartItem.destroy({ where: { cartId: cart.id }, transaction });
+      }
+
+      // Remove purchased products from customer's wishlist
+      const custId = req.customer?.id || order.customerId;
+      const purchasedProductIds = [...new Set(orderItemsPayload.map(it => it.productId).filter(Boolean))];
+      if (custId && purchasedProductIds.length > 0) {
+        await Wishlist.destroy({
+          where: { customerId: custId, productId: { [Op.in]: purchasedProductIds } },
+          transaction
+        });
       }
     }
 

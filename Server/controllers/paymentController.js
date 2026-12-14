@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const axios = require('axios');
-const { sequelize, Order, OrderItem, Product, ProductVariant, InventoryMovementLog, Customer, Cart, CartItem } = require('../models');
+const { sequelize, Order, OrderItem, Product, ProductVariant, InventoryMovementLog, Customer, Cart, CartItem, Wishlist } = require('../models');
 const { Op } = require('sequelize');
 const resolver = require('../services/paymentGatewayResolver');
 const { sendOrderStatusNotification } = require('../services/emailService');
@@ -344,6 +344,17 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
         const userCart = await Cart.findOne({ where: cartWhere, transaction });
         if (userCart) {
           await CartItem.destroy({ where: { cartId: userCart.id }, transaction });
+        }
+      }
+
+      // Remove purchased products from customer's wishlist
+      if (order.customerId && Array.isArray(sortedItems) && sortedItems.length > 0) {
+        const purchasedProductIds = [...new Set(sortedItems.map(it => it.productId).filter(Boolean))];
+        if (purchasedProductIds.length > 0) {
+          await Wishlist.destroy({
+            where: { customerId: order.customerId, productId: { [Op.in]: purchasedProductIds } },
+            transaction
+          });
         }
       }
 

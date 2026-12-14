@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Check, MapPin, CreditCard, Package, ChevronRight, Eye, EyeOff, Tag, Sparkles, ShieldAlert, ShieldCheck, AlertTriangle, Lightbulb, Truck, Award, Lock, ShoppingBag, Edit3, X } from 'lucide-react';
 import { placeOrder } from '../redux/slices/ordersSlice';
 import { clearLocal, syncCart, clearBuyNowItem, fetchCart, mergeGuestCart, openCart } from '../redux/slices/cartSlice';
-import { fetchWishlist } from '../redux/slices/wishlistSlice';
+import { fetchWishlist, removeOrderedItems } from '../redux/slices/wishlistSlice';
 import { loginCustomer, registerCustomer, fetchProfile } from '../redux/slices/authSlice';
 import { setCurrency } from '../redux/slices/currencySlice';
 import api from '../services/api';
@@ -813,6 +813,10 @@ const CheckoutPage = () => {
 
       const finishOrderClear = () => {
         orderCompletedRef.current = true;
+        const orderedProductIds = checkoutItems.map((it) => it.productId || it.id).filter(Boolean);
+        if (orderedProductIds.length > 0) {
+          dispatch(removeOrderedItems(orderedProductIds));
+        }
         localStorage.removeItem('bb_referral');
         localStorage.removeItem('bb_applied_coupon');
         sessionStorage.removeItem('bb_checkout_step');
@@ -824,6 +828,7 @@ const CheckoutPage = () => {
           dispatch(clearLocal());
         }
         dispatch(fetchCart());
+        dispatch(fetchWishlist());
         dispatch(fetchProfile());
       };
 
