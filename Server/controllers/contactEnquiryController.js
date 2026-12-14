@@ -16,14 +16,22 @@ exports.submitContactEnquiry = async (req, res) => {
   try {
     const { name, email, phone, subject, message } = req.body;
 
-    if (!name || !name.trim()) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) {
       return res.status(400).json({ success: false, message: 'Full name is required' });
     }
-    if (!email || !email.trim()) {
-      return res.status(400).json({ success: false, message: 'Email address is required' });
+    if (/\d/.test(cleanName) || !/^[a-zA-Z\s.'-]+$/.test(cleanName) || (cleanName.match(/[a-zA-Z]/g) || []).length < 2) {
+      return res.status(400).json({ success: false, message: 'Full name must contain only letters (at least 2 characters, no numbers)' });
     }
-    if (!message || !message.trim()) {
-      return res.status(400).json({ success: false, message: 'Message is required' });
+
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+    }
+
+    const cleanMessage = String(message || '').trim();
+    if (!cleanMessage || cleanMessage.length < 10) {
+      return res.status(400).json({ success: false, message: 'Message must be at least 10 characters' });
     }
 
     let formattedPhone = null;

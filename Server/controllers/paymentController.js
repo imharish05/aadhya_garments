@@ -366,7 +366,7 @@ const processConfirmedPayment = async ({ orderQuery, gatewayPaymentId, signature
           ]
         }).then(fullOrder => {
           if (fullOrder) {
-            sendOrderStatusNotification(fullOrder, 'PAID').catch(err => console.error('[paymentController] Error sending order paid email:', err.message));
+            sendOrderStatusNotification(fullOrder, 'PAID', { notifyAdmin: true }).catch(err => console.error('[paymentController] Error sending order paid email:', err.message));
           }
         }).catch(err => console.error('[paymentController] Error fetching full order for email notification:', err.message));
       } catch (emailErr) {

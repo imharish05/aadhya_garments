@@ -13,10 +13,11 @@ import Footer from '../components/Footer';
 import { formatPrice } from '../utils/currency';
 import toast from 'react-hot-toast';
 import { formatVariantName } from '../utils/variantFormatter';
-import { validatePhoneNumber } from '../utils/validation';
+import { validatePhoneNumber, validateEmail, validatePersonName, validateCityOrState, validatePassword } from '../utils/validation';
 import PhoneInput from '../components/PhoneInput';
 import { getImageUrl } from '../utils/imageUrl';
 import SavedAddressPicker from '../components/SavedAddressPicker';
+import IndianLocationFields from '../components/IndianLocationFields';
 
 const STEPS = [
   { id: 1, label: 'Delivery', icon: MapPin },
@@ -696,8 +697,9 @@ const CheckoutPage = () => {
       toast.error('Billing Phone: ' + phoneValidation.message);
       return;
     }
-    if (!newPassword || newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters.');
+    const pwValidation = validatePassword(newPassword);
+    if (!pwValidation.isValid) {
+      toast.error(pwValidation.message);
       return;
     }
 
@@ -921,23 +923,28 @@ const CheckoutPage = () => {
   const validateStep1 = () => {
     const errors = {};
 
-    if (!billingAddress.fullName?.trim()) errors.fullName = 'Please enter Full Name';
+    const nameVal = validatePersonName(billingAddress.fullName, 'Full Name');
+    if (!nameVal.isValid) errors.fullName = nameVal.message;
     if (!billingAddress.phone?.trim()) {
       errors.phone = 'Mobile number is required';
     } else {
       const phoneVal = validatePhoneNumber(billingAddress.phone);
       if (!phoneVal.isValid) errors.phone = phoneVal.message;
     }
-    if (!billingAddress.email?.trim()) errors.email = 'Please enter Email Address';
+    const emailVal = validateEmail(billingAddress.email);
+    if (!emailVal.isValid) errors.email = emailVal.message;
     if (!billingAddress.flatHouse?.trim()) errors.flatHouse = 'Please enter Street / House No.';
-    if (!billingAddress.city?.trim()) errors.city = 'Please enter City';
-    if (!billingAddress.state?.trim()) errors.state = 'Please enter State';
+    const cityVal = validateCityOrState(billingAddress.city, 'City');
+    if (!cityVal.isValid) errors.city = cityVal.message;
+    const stateVal = validateCityOrState(billingAddress.state, 'State');
+    if (!stateVal.isValid) errors.state = stateVal.message;
     if (!/^\d{6}$/.test((billingAddress.pincode || '').trim())) {
       errors.pincode = 'Pincode must be exactly 6 numeric digits';
     }
 
     if (!deliverySameAsBilling) {
-      if (!address.fullName?.trim()) errors.del_fullName = 'Please enter delivery Full Name';
+      const delNameVal = validatePersonName(address.fullName, 'delivery Full Name');
+      if (!delNameVal.isValid) errors.del_fullName = delNameVal.message;
       if (!address.phone?.trim()) {
         errors.del_phone = 'Delivery mobile number is required';
       } else {
@@ -946,30 +953,37 @@ const CheckoutPage = () => {
           errors.del_phone = delPhoneVal.message;
         }
       }
-      if (!address.email?.trim()) errors.del_email = 'Please enter delivery Email Address';
+      const delEmailVal = validateEmail(address.email);
+      if (!delEmailVal.isValid) errors.del_email = delEmailVal.message;
       if (!address.flatHouse?.trim()) errors.del_flatHouse = 'Please enter delivery Street / House No.';
-      if (!address.city?.trim()) errors.del_city = 'Please enter delivery City';
-      if (!address.state?.trim()) errors.del_state = 'Please enter delivery State';
+      const delCityVal = validateCityOrState(address.city, 'delivery City');
+      if (!delCityVal.isValid) errors.del_city = delCityVal.message;
+      const delStateVal = validateCityOrState(address.state, 'delivery State');
+      if (!delStateVal.isValid) errors.del_state = delStateVal.message;
       if (!/^\d{6}$/.test((address.pincode || '').trim())) {
         errors.del_pincode = 'Delivery Pincode must be exactly 6 numeric digits';
       }
     }
 
-    if (createAccount && newPassword.length < 6) {
-      errors.newPassword = 'Password must be at least 6 characters';
+    if (createAccount) {
+      const pwVal = validatePassword(newPassword);
+      if (!pwVal.isValid) errors.newPassword = pwVal.message;
     }
 
     setFieldErrors(errors);
 
     const elementIdMap = {
       sameDelivery: 'same-delivery',
-      del_pincode: 'd-pincode',
+      city: 'billing-city',
+      state: 'billing-state',
+      pincode: 'billing-pincode',
+      del_pincode: 'del-pincode',
       del_fullName: 'd-fullname',
       del_phone: 'd-phone',
       del_email: 'd-email',
       del_flatHouse: 'd-flat',
-      del_city: 'd-city',
-      del_state: 'd-state',
+      del_city: 'del-city',
+      del_state: 'del-state',
     };
 
     const errorKeys = Object.keys(errors);
@@ -987,8 +1001,8 @@ const CheckoutPage = () => {
 
     if (shippingStatus === 'NOT_DELIVERABLE' || (pincodeZoneData && pincodeZoneData.deliverable === false)) {
       toast.error(`Delivery is NOT available for pincode "${activePincode}". Please enter a serviceable pincode.`);
-      const pincodeTargetId = deliverySameAsBilling ? 'pincode' : 'd-pincode';
-      const pincodeEl = document.getElementById(pincodeTargetId) || document.getElementById('d-pincode') || document.getElementById('pincode');
+      const pincodeTargetId = deliverySameAsBilling ? 'billing-pincode' : 'del-pincode';
+      const pincodeEl = document.getElementById(pincodeTargetId) || document.getElementById('del-pincode') || document.getElementById('billing-pincode');
       if (pincodeEl) {
         pincodeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         pincodeEl.focus();
@@ -1224,7 +1238,7 @@ const CheckoutPage = () => {
                               type="text"
                               value={billingAddress.fullName}
                               onChange={e => {
-                                const val = e.target.value;
+                                const val = e.target.value.replace(/\d/g, '');
                                 setBillingAddress(p => ({ ...p, fullName: val }));
                                 if (fieldErrors.fullName) setFieldErrors(p => ({ ...p, fullName: null }));
                               }}
@@ -1312,85 +1326,27 @@ const CheckoutPage = () => {
                           />
                         </div>
 
-                        {/* City & Pincode (Side by side) */}
-                        <div className="grid grid-cols-2 gap-4 items-start">
-                          <div>
-                            <label className={labelCls} htmlFor="city">
-                              City <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                              id="city"
-                              type="text"
-                              value={billingAddress.city}
-                              onChange={e => {
-                                const val = e.target.value;
-                                setBillingAddress(p => ({ ...p, city: val }));
-                                if (fieldErrors.city) setFieldErrors(p => ({ ...p, city: null }));
-                              }}
-                              placeholder="City"
-                              className={`${inputCls} ${fieldErrors.city ? 'border-red-400 bg-red-50/20' : ''}`}
-                              required
-                            />
-                            {fieldErrors.city && <p className="text-[11px] text-red-500 mt-1">{fieldErrors.city}</p>}
-                          </div>
-
-                          <div>
-                            <label className={labelCls} htmlFor="pincode">
-                              Pincode <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                              id="pincode"
-                              type="text"
-                              maxLength={6}
-                              value={billingAddress.pincode}
-                              onChange={e => {
-                                const val = e.target.value.replace(/\D/g, '').slice(0, 6);
-                                setBillingAddress(p => ({ ...p, pincode: val }));
-                                if (fieldErrors.pincode) setFieldErrors(p => ({ ...p, pincode: null }));
-                              }}
-                              placeholder="6 digits"
-                              className={`${inputCls} ${fieldErrors.pincode ? 'border-red-400 bg-red-50/20' : ''}`}
-                              required
-                            />
-                            {fieldErrors.pincode && <p className="text-[11px] text-red-500 mt-1">{fieldErrors.pincode}</p>}
-                          </div>
-                        </div>
-
-                        {/* State & Country (Side by side) */}
-                        <div className="grid grid-cols-2 gap-4 items-start">
-                          <div>
-                            <label className={labelCls} htmlFor="state">
-                              State <span className="text-rose-500">*</span>
-                            </label>
-                            <input
-                              id="state"
-                              type="text"
-                              value={billingAddress.state}
-                              onChange={e => {
-                                const val = e.target.value;
-                                setBillingAddress(p => ({ ...p, state: val }));
-                                if (fieldErrors.state) setFieldErrors(p => ({ ...p, state: null }));
-                              }}
-                              placeholder="State"
-                              className={`${inputCls} ${fieldErrors.state ? 'border-red-400 bg-red-50/20' : ''}`}
-                              required
-                            />
-                            {fieldErrors.state && <p className="text-[11px] text-red-500 mt-1">{fieldErrors.state}</p>}
-                          </div>
-
-                          <div>
-                            <label className={labelCls} htmlFor="country">
-                              Country
-                            </label>
-                            <input
-                              id="country"
-                              type="text"
-                              readOnly
-                              value="India"
-                              className="w-full h-11 border border-neutral-200 rounded-lg px-3.5 text-sm text-neutral-600 bg-neutral-100/70 cursor-not-allowed font-medium"
-                            />
-                          </div>
-                        </div>
+                        {/* State, City, Pincode & Country (Verified Indian Location Dropdowns) */}
+                        <IndianLocationFields
+                          idPrefix="billing"
+                          state={billingAddress.state}
+                          city={billingAddress.city}
+                          pincode={billingAddress.pincode}
+                          onChange={({ state, city, pincode }) => {
+                            setBillingAddress(p => ({ ...p, state, city, pincode }));
+                          }}
+                          errors={{
+                            state: fieldErrors.state,
+                            city: fieldErrors.city,
+                            pincode: fieldErrors.pincode,
+                          }}
+                          onClearError={(key) => {
+                            if (fieldErrors[key]) setFieldErrors(p => ({ ...p, [key]: null }));
+                          }}
+                          labelClassName={labelCls}
+                          inputClassName={inputCls}
+                          showCountry
+                        />
 
                         {/* Delivery Availability Status badge */}
                         {pincodeZoneData && (billingAddress.pincode || '').trim().length >= 3 && (
@@ -1470,7 +1426,7 @@ const CheckoutPage = () => {
                                 type="text"
                                 value={address.fullName}
                                 onChange={e => {
-                                  const val = e.target.value;
+                                  const val = e.target.value.replace(/\d/g, '');
                                   setAddress(p => ({ ...p, fullName: val }));
                                   if (fieldErrors.del_fullName) setFieldErrors(p => ({ ...p, del_fullName: null }));
                                 }}
@@ -1558,85 +1514,28 @@ const CheckoutPage = () => {
                             />
                           </div>
 
-                          {/* City & Pincode */}
-                          <div className="grid grid-cols-2 gap-4 items-start">
-                            <div>
-                              <label className={labelCls} htmlFor="del_city">
-                                City <span className="text-rose-500">*</span>
-                              </label>
-                              <input
-                                id="del_city"
-                                type="text"
-                                value={address.city}
-                                onChange={e => {
-                                  const val = e.target.value;
-                                  setAddress(p => ({ ...p, city: val }));
-                                  if (fieldErrors.del_city) setFieldErrors(p => ({ ...p, del_city: null }));
-                                }}
-                                placeholder="City"
-                                className={`${inputCls} ${fieldErrors.del_city ? 'border-red-400 bg-red-50/20' : ''}`}
-                                required
-                              />
-                              {fieldErrors.del_city && <p className="text-[11px] text-red-500 mt-1">{fieldErrors.del_city}</p>}
-                            </div>
-
-                            <div>
-                              <label className={labelCls} htmlFor="del_pincode">
-                                Pincode <span className="text-rose-500">*</span>
-                              </label>
-                              <input
-                                id="del_pincode"
-                                type="text"
-                                maxLength={6}
-                                value={address.pincode}
-                                onChange={e => {
-                                  const val = e.target.value.replace(/\D/g, '').slice(0, 6);
-                                  setAddress(p => ({ ...p, pincode: val }));
-                                  if (fieldErrors.del_pincode) setFieldErrors(p => ({ ...p, del_pincode: null }));
-                                }}
-                                placeholder="6 digits"
-                                className={`${inputCls} ${fieldErrors.del_pincode ? 'border-red-400 bg-red-50/20' : ''}`}
-                                required
-                              />
-                              {fieldErrors.del_pincode && <p className="text-[11px] text-red-500 mt-1">{fieldErrors.del_pincode}</p>}
-                            </div>
-                          </div>
-
-                          {/* State & Country */}
-                          <div className="grid grid-cols-2 gap-4 items-start">
-                            <div>
-                              <label className={labelCls} htmlFor="del_state">
-                                State <span className="text-rose-500">*</span>
-                              </label>
-                              <input
-                                id="del_state"
-                                type="text"
-                                value={address.state}
-                                onChange={e => {
-                                  const val = e.target.value;
-                                  setAddress(p => ({ ...p, state: val }));
-                                  if (fieldErrors.del_state) setFieldErrors(p => ({ ...p, del_state: null }));
-                                }}
-                                placeholder="State"
-                                className={`${inputCls} ${fieldErrors.del_state ? 'border-red-400 bg-red-50/20' : ''}`}
-                                required
-                              />
-                              {fieldErrors.del_state && <p className="text-[11px] text-red-500 mt-1">{fieldErrors.del_state}</p>}
-                            </div>
-
-                            <div>
-                              <label className={labelCls} htmlFor="del_country">
-                                Country
-                              </label>
-                              <input
-                                id="del_country"
-                                type="text"
-                                readOnly
-                                value="India"
-                                className="w-full h-11 border border-neutral-200 rounded-lg px-3.5 text-sm text-neutral-600 bg-neutral-100/70 cursor-not-allowed font-medium"
-                              />
-                            </div>
-                          </div>
+                          {/* State, City, Pincode & Country (Verified Indian Location Dropdowns) */}
+                          <IndianLocationFields
+                            idPrefix="del"
+                            state={address.state}
+                            city={address.city}
+                            pincode={address.pincode}
+                            onChange={({ state, city, pincode }) => {
+                              setAddress(p => ({ ...p, state, city, pincode }));
+                            }}
+                            errors={{
+                              state: fieldErrors.del_state,
+                              city: fieldErrors.del_city,
+                              pincode: fieldErrors.del_pincode,
+                            }}
+                            onClearError={(key) => {
+                              const errKey = `del_${key}`;
+                              if (fieldErrors[errKey]) setFieldErrors(p => ({ ...p, [errKey]: null }));
+                            }}
+                            labelClassName={labelCls}
+                            inputClassName={inputCls}
+                            showCountry
+                          />
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -1703,7 +1602,7 @@ const CheckoutPage = () => {
                                 <button
                                   type="button"
                                   onClick={handleRegister}
-                                  disabled={registerLoading || !newPassword || newPassword.length < 6}
+                                  disabled={registerLoading || !validatePassword(newPassword).isValid}
                                   className="px-3.5 py-2 bg-[#17130B] hover:bg-black text-[#F3E7C6] text-xs font-semibold uppercase tracking-wider rounded-lg transition-all disabled:opacity-50"
                                 >
                                   {registerLoading ? 'Creating…' : 'Register Account'}
@@ -1723,7 +1622,7 @@ const CheckoutPage = () => {
                       type="button"
                       onClick={async () => {
                         if (!isAuthenticated) {
-                          if (createAccount && newPassword && newPassword.length >= 6) {
+                          if (createAccount && validatePassword(newPassword).isValid) {
                             try {
                               await handleRegister();
                             } catch {
@@ -1760,6 +1659,7 @@ const CheckoutPage = () => {
                           }
                         }
                         setStep(2);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       disabled={geoBlocked}
                       className="w-full py-3.5 rounded-lg bg-[#17130B] hover:bg-black text-[#F3E7C6] font-semibold text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.99]"

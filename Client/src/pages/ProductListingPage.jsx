@@ -238,18 +238,18 @@ const ProductListingPage = () => {
     <main id="main-content" className="bg-white font-inter text-black">
       {/* ── Header ─────────────────────────────────────────── */}
       <header className="border-b border-black/10 bg-white">
-        <div className="mx-auto max-w-[1840px] px-6 py-8 md:px-8 md:py-12">
+        <div className="mx-auto max-w-[1840px] px-6 py-4 md:px-8 md:py-5">
           <Breadcrumb crumbs={crumbs} tone="light" />
           <StaggeredText
             as="h1"
             text={pageHeading}
             segmentBy="words"
             startDelay={0.1}
-            className="font-playfair mt-5 text-4xl font-medium leading-[1.08] text-black sm:text-5xl"
+            className="font-playfair mt-2.5 text-2xl font-medium leading-[1.15] text-black sm:text-3xl"
           />
-          <div className="mt-5 flex items-center gap-4">
-            <span className="h-px w-12 bg-[#BEA266]" />
-            <p className="font-inter text-[13px] text-black/60">
+          <div className="mt-2.5 flex items-center gap-3">
+            <span className="h-px w-8 bg-[#BEA266]" />
+            <p className="font-inter text-[12px] text-black/60">
               <span className="font-semibold text-black">{total}</span> {total === 1 ? 'product' : 'products'}
             </p>
           </div>

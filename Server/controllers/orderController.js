@@ -7,6 +7,7 @@ const { sendOrderStatusNotification } = require('../services/emailService');
 const currencyRateService = require('../services/currencyRateService');
 const { toAbsoluteUrl } = require('../utils/imageUrl');
 const { validatePhoneNumber } = require('../utils/phoneValidation');
+const locationService = require('../services/locationService');
 
 const orderItemInclude = {
   model: OrderItem,
@@ -298,6 +299,32 @@ const placeOrder = async (req, res) => {
     await sequelize.query('SET SESSION innodb_lock_wait_timeout = 5', { transaction });
 
     const { shippingAddress, billingAddress, paymentMethod, couponCode, isBuyNow, buyNowItem } = req.body;
+
+    // Validate Indian pincode & state for shippingAddress (and billingAddress if provided)
+    if (shippingAddress && shippingAddress.pincode) {
+      const shipCheck = await locationService.validateAddressLocation({
+        pincode: shippingAddress.pincode,
+        state: shippingAddress.state,
+        city: shippingAddress.city,
+        strictCity: false
+      });
+      if (!shipCheck.valid) {
+        await transaction.rollback();
+        return res.status(400).json({ success: false, message: shipCheck.message });
+      }
+    }
+    if (billingAddress && billingAddress.pincode) {
+      const billCheck = await locationService.validateAddressLocation({
+        pincode: billingAddress.pincode,
+        state: billingAddress.state,
+        city: billingAddress.city,
+        strictCity: false
+      });
+      if (!billCheck.valid) {
+        await transaction.rollback();
+        return res.status(400).json({ success: false, message: billCheck.message });
+      }
+    }
     const isCod = paymentMethod === 'COD' || paymentMethod === 'Cash on Delivery (COD)' || (typeof paymentMethod === 'string' && paymentMethod.includes('Cash on Delivery'));
 
     // 2. Fetch server-side cart or process isolated Buy Now item
@@ -628,7 +655,7 @@ const placeOrder = async (req, res) => {
         ]
       }).then(fullOrder => {
         if (fullOrder) {
-          sendOrderStatusNotification(fullOrder, 'PENDING').catch(err => console.error('[orderController] Error sending placeOrder notification email:', err.message));
+          sendOrderStatusNotification(fullOrder, 'PENDING', { notifyAdmin: true }).catch(err => console.error('[orderController] Error sending placeOrder notification email:', err.message));
         }
       }).catch(err => console.error('[orderController] Error fetching full order for email notification:', err.message));
       // Auto-push COD order to Shiprocket

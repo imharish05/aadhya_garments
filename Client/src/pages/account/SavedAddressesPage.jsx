@@ -4,14 +4,15 @@ import { MapPin, Plus, Pencil, Trash2, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import PhoneInput from '../../components/PhoneInput';
+import IndianLocationFields from '../../components/IndianLocationFields';
 import { SavedAddressSkeleton } from '../../components/skeletons';
+import { validatePersonName, validateCityOrState, validatePhoneNumber, validateEmail } from '../../utils/validation';
 
 const blank = { label: 'Home', name: '', phone: '', email: '', address: '', addressLine2: '', landmark: '', city: '', state: '', pincode: '', country: 'India', isDefault: false };
 const fields = [
   ['name', 'Full name', true, 120], ['email', 'Email address', false, 180],
   ['address', 'Street / house number', true, 255], ['addressLine2', 'Apartment / area', false, 255],
-  ['landmark', 'Landmark', false, 120], ['city', 'City', true, 100], ['state', 'State / region', true, 100],
-  ['pincode', 'Postal code', true, 20], ['country', 'Country', true, 100],
+  ['landmark', 'Landmark', false, 120],
 ];
 export default function SavedAddressesPage() {
   const { customer } = useSelector(state => state.auth);
@@ -72,6 +73,44 @@ export default function SavedAddressesPage() {
   };
   const save = event => {
     event.preventDefault();
+    const nameVal = validatePersonName(form.name, 'Full name');
+    if (!nameVal.isValid) {
+      setError(nameVal.message);
+      toast.error(nameVal.message);
+      return;
+    }
+    const phoneVal = validatePhoneNumber(form.phone);
+    if (!phoneVal.isValid) {
+      setError(phoneVal.message);
+      toast.error(phoneVal.message);
+      return;
+    }
+    if (form.email && form.email.trim()) {
+      const emailVal = validateEmail(form.email);
+      if (!emailVal.isValid) {
+        setError(emailVal.message);
+        toast.error(emailVal.message);
+        return;
+      }
+    }
+    const cityVal = validateCityOrState(form.city, 'City');
+    if (!cityVal.isValid) {
+      setError(cityVal.message);
+      toast.error(cityVal.message);
+      return;
+    }
+    const stateVal = validateCityOrState(form.state, 'State / region');
+    if (!stateVal.isValid) {
+      setError(stateVal.message);
+      toast.error(stateVal.message);
+      return;
+    }
+    if (!/^\d{6}$/.test((form.pincode || '').trim())) {
+      const msg = 'Postal code must be exactly 6 numeric digits.';
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
     perform(() => editing ? api.put(`/customers/addresses/${editing}`, form) : api.post('/customers/addresses', form), editing ? 'Address updated.' : 'Address saved.');
   };
   const isExistingDefault = addresses.some(row => row.id === editing && row.isDefault);
@@ -88,8 +127,35 @@ export default function SavedAddressesPage() {
         <label className="block text-xs font-medium text-brand-text">Label<input ref={firstInput} value={form.label} required maxLength={40} onChange={e => setForm({ ...form, label: e.target.value })} placeholder="Home or Work" className="mt-1.5 w-full rounded border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:border-brand-gold focus:outline-none" /></label>
         <PhoneInput id="saved-address-phone" label="Phone number" value={form.phone} onChange={phone => setForm(previous => ({ ...previous, phone }))} required />
         {fields.map(([key, label, required, maxLength]) => <label key={key} className={`block text-xs font-medium text-brand-text ${key === 'address' ? 'sm:col-span-2' : ''}`}>{label}{required ? ' *' : ''}
-          <input type={key === 'email' ? 'email' : 'text'} value={form[key]} required={required} maxLength={maxLength} onChange={e => setForm({ ...form, [key]: e.target.value })} className="mt-1.5 w-full rounded border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:border-brand-gold focus:outline-none" />
+          <input
+            type={key === 'email' ? 'email' : 'text'}
+            value={form[key]}
+            required={required}
+            maxLength={maxLength}
+            onChange={e => {
+              let val = e.target.value;
+              if (key === 'name') {
+                val = val.replace(/\d/g, '');
+              }
+              setForm({ ...form, [key]: val });
+            }}
+            className="mt-1.5 w-full rounded border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:border-brand-gold focus:outline-none"
+          />
         </label>)}
+        <div className="sm:col-span-2">
+          <IndianLocationFields
+            idPrefix="saved-addr"
+            state={form.state}
+            city={form.city}
+            pincode={form.pincode}
+            onChange={({ state, city, pincode }) => {
+              setForm(prev => ({ ...prev, state, city, pincode, country: 'India' }));
+            }}
+            labelClassName="block text-xs font-medium text-brand-text mb-1.5"
+            inputClassName="w-full rounded border border-neutral-200 bg-white px-3 py-2.5 text-sm focus:border-brand-gold focus:outline-none"
+            showCountry
+          />
+        </div>
         <label className="flex items-center gap-2 text-xs text-brand-grey sm:col-span-2"><input type="checkbox" checked={form.isDefault} disabled={isExistingDefault} onChange={e => setForm({ ...form, isDefault: e.target.checked })} className="accent-brand-gold" />{isExistingDefault ? 'This is your default address. Select another card to change it.' : 'Make this my default address'}</label>
         <div className="flex gap-3 sm:col-span-2"><button type="submit" className="btn-primary px-5 py-2.5 text-xs">{busy ? 'Saving...' : 'Save address'}</button><button type="button" onClick={() => setForm(null)} className="btn-outline px-5 py-2.5 text-xs">Cancel</button></div>
       </fieldset>

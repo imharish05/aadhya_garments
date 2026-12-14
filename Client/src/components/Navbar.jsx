@@ -103,6 +103,8 @@ const Navbar = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [hoverCat, setHoverCat] = useState(null);
   const catTimer = useRef(null);
+  const catOpenTimer = useRef(null);
+  const megaMenuRef = useRef(null);
   const searchClosedAt = useRef(0);
   const stripRef = useRef(null);
   const [canLeft, setCanLeft] = useState(false);
@@ -250,21 +252,35 @@ const Navbar = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [dispatch]);
 
-  // Lock page scroll while the mobile drawer is open
-  useEffect(() => {
-    document.body.style.overflow = mobileMenuOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [mobileMenuOpen]);
-
   // Focus the input whenever search opens. Also reset the mega menu and remember when
   // search closed: the cursor is then left over a nav link, and without a guard its
   // mouseenter pops the mega menu + dim layer right after closing (looks like a flicker).
   useEffect(() => {
     if (catTimer.current) clearTimeout(catTimer.current);
+    if (catOpenTimer.current) clearTimeout(catOpenTimer.current);
     setHoverCat(null);
     if (searchOpen) searchInputRef.current?.focus({ preventScroll: true });
     else searchClosedAt.current = Date.now();
   }, [searchOpen]);
+
+  // Close mega menu on Escape or outside click
+  useEffect(() => {
+    if (!hoverCat) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setHoverCat(null);
+    };
+    const onDown = (e) => {
+      if (megaMenuRef.current && !megaMenuRef.current.contains(e.target) && !stripRef.current?.contains(e.target)) {
+        setHoverCat(null);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [hoverCat]);
 
   // Search logic
   const fetchSuggestions = useCallback((q) => {
@@ -356,13 +372,21 @@ const Navbar = () => {
   const cartCount = items.length;
   const wishlistCount = wishlistItems?.length || 0;
   const displayCategories = categoryTree.length > 0 ? categoryTree : FALLBACK_CATEGORIES;
-  const openCat = (key) => {
+  const openCat = (key, immediate = false) => {
     if (searchOpen || Date.now() - searchClosedAt.current < 600) return;
     if (catTimer.current) clearTimeout(catTimer.current);
-    setHoverCat(key);
+    if (catOpenTimer.current) clearTimeout(catOpenTimer.current);
+    if (immediate || hoverCat) {
+      setHoverCat(key);
+    } else {
+      // Hover-intent delay prevents accidental dropdown when sweeping cursor across navbar
+      catOpenTimer.current = setTimeout(() => setHoverCat(key), 240);
+    }
   };
   const closeCat = () => {
-    catTimer.current = setTimeout(() => setHoverCat(null), 140);
+    if (catOpenTimer.current) clearTimeout(catOpenTimer.current);
+    if (catTimer.current) clearTimeout(catTimer.current);
+    catTimer.current = setTimeout(() => setHoverCat(null), 180);
   };
   const catItems = displayCategories.map(cat => ({
     key: cat.slug || cat.id,
@@ -384,6 +408,24 @@ const Navbar = () => {
   const arrowBtn = 'absolute top-1/2 z-10 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-black text-white transition-all duration-300 hover:bg-white hover:text-black focus:outline-none';
 
   const megaCat = catItems.find(c => c.key === hoverCat && c.subs.length > 0);
+
+  // Lock page scroll only while the mobile drawer is open (not on desktop hover mega-menu)
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+      document.body.style.overflow = 'hidden';
+      if (scrollbarWidth > 0) {
+        document.body.style.paddingRight = `${scrollbarWidth}px`;
+      }
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.paddingRight = '';
+    };
+  }, [mobileMenuOpen]);
 
   return (
     <>
@@ -477,17 +519,36 @@ const Navbar = () => {
                     onMouseEnter={() => cat.subs.length > 0 && openCat(cat.key)}
                     onMouseLeave={closeCat}
                   >
-                    <Link
-                      to={cat.to}
-                      aria-current={cat.active ? 'page' : undefined}
-                      aria-haspopup={cat.subs.length > 0 ? 'true' : undefined}
-                      className={navLinkCls(cat.active || hoverCat === cat.key)}
-                    >
-                      {cat.name}
+                    <div className={`flex items-center rounded-full transition-all duration-300 ${
+                      cat.active || hoverCat === cat.key
+                        ? 'bg-white/20 text-white font-semibold'
+                        : 'text-white/90 hover:bg-white/15 hover:text-white'
+                    }`}>
+                      <Link
+                        to={cat.to}
+                        onClick={() => setHoverCat(null)}
+                        aria-current={cat.active ? 'page' : undefined}
+                        className={`pl-3.5 xl:pl-4 ${cat.subs.length > 0 ? 'pr-1.5' : 'pr-3.5 xl:pr-4'} py-2.5 text-[12.5px] font-medium uppercase tracking-[0.12em] whitespace-nowrap`}
+                      >
+                        {cat.name}
+                      </Link>
                       {cat.subs.length > 0 && (
-                        <ChevronDown size={12} className={`transition-transform duration-300 ${hoverCat === cat.key ? 'rotate-180' : ''}`} />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (hoverCat === cat.key) setHoverCat(null);
+                            else openCat(cat.key, true);
+                          }}
+                          aria-label={`Toggle ${cat.name} subcategories`}
+                          aria-expanded={hoverCat === cat.key}
+                          className="pr-3 pl-0.5 py-2.5 text-white/80 hover:text-white focus:outline-none"
+                        >
+                          <ChevronDown size={12} className={`transition-transform duration-300 ${hoverCat === cat.key ? 'rotate-180' : ''}`} />
+                        </button>
                       )}
-                    </Link>
+                    </div>
                   </li>
                 ))}
                 <li className="shrink-0 h-full flex items-center">
@@ -594,24 +655,26 @@ const Navbar = () => {
           <AnimatePresence>
             {megaCat && (
               <motion.div
+                ref={megaMenuRef}
                 key={megaCat.key}
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                onMouseEnter={() => openCat(megaCat.key)}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                onMouseEnter={() => openCat(megaCat.key, true)}
                 onMouseLeave={closeCat}
                 className="hidden lg:block absolute left-0 right-0 top-full z-50 bg-[#0E0C07] border-t border-[#BEA266]/40 shadow-[0_30px_60px_rgba(0,0,0,0.55)]"
               >
-                <div className="max-w-[1440px] mx-auto px-12 py-9 grid grid-cols-[minmax(0,240px)_minmax(0,1fr)] gap-12 items-center">
+                <div className="max-w-[1440px] mx-auto px-12 py-6 grid grid-cols-[minmax(0,220px)_minmax(0,1fr)] gap-10 items-center">
                   {/* title */}
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#BEA266]">Shop</p>
-                    <h3 className="font-playfair mt-2 text-3xl font-medium leading-tight text-[#F3E7C6]">{megaCat.name}</h3>
-                    <span className="mt-4 block h-px w-12 bg-[#BEA266]" />
+                    <h3 className="font-playfair mt-1.5 text-2xl font-medium leading-tight text-[#F3E7C6]">{megaCat.name}</h3>
+                    <span className="mt-3 block h-px w-12 bg-[#BEA266]" />
                     <Link
                       to={megaCat.to}
-                      className="group/all mt-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC481] hover:text-white transition-colors"
+                      onClick={() => setHoverCat(null)}
+                      className="group/all mt-4 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#DFC481] hover:text-white transition-colors"
                     >
                       View all
                       <ArrowRight size={14} className="transition-transform duration-300 group-hover/all:translate-x-1" />
@@ -619,18 +682,19 @@ const Navbar = () => {
                   </div>
 
                   {/* sub-category cards with images */}
-                  <ul className="flex gap-6 overflow-x-auto scrollbar-hide border-l border-[#2B2416] pl-12 py-1">
+                  <ul className="flex gap-5 overflow-x-auto scrollbar-hide border-l border-[#2B2416] pl-10 py-1">
                     {megaCat.subs.map((sc, i) => (
                       <motion.li
                         key={sc.slug || sc.id}
                         className="shrink-0"
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.05 * i, duration: 0.3 }}
+                        transition={{ delay: 0.04 * i, duration: 0.25 }}
                       >
                         <Link
                           to={`/category/${megaCat.key}/${sc.slug}`}
-                          className="group/sub flex w-[132px] flex-col items-center text-center"
+                          onClick={() => setHoverCat(null)}
+                          className="group/sub flex w-[116px] flex-col items-center text-center"
                         >
                           <span className="relative block aspect-[3/4] w-full overflow-hidden rounded-t-[999px] rounded-b-2xl border border-[#BEA266]/30 bg-[#17130B] transition-colors duration-300 group-hover/sub:border-[#BEA266]">
                             {sc.imageUrl ? (

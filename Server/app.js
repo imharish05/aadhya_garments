@@ -86,6 +86,7 @@ app.use('/api/contact-enquiries', require('./routes/contactEnquiryRoutes'));
 app.use('/api/currency',          require('./routes/currencyRoutes'));
 app.use('/api/roles',             require('./routes/roleRoutes'));
 app.use('/api/admin-users',       require('./routes/adminUserRoutes'));
+app.use('/api/locations',         require('./routes/locationRoutes'));
 
 // ── Social / WhatsApp Crawler OG Metadata Route ──────────────────────────────
 app.get('/products/:slug', require('./controllers/productController').getProductOgHtml);

@@ -26,6 +26,12 @@ const validatePassword = (password) => {
   if (password.length < 6) {
     return { isValid: false, message: 'Password must be at least 6 characters long' };
   }
+  if (!/[a-zA-Z]/.test(password) || !/\d/.test(password) || !/[^a-zA-Z0-9\s]/.test(password)) {
+    return {
+      isValid: false,
+      message: 'Password must include letters, numbers, and at least 1 special character'
+    };
+  }
   return { isValid: true };
 };
 

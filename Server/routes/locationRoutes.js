@@ -1,0 +1,12 @@
+'use strict';
+
+const express = require('express');
+const router = express.Router();
+const locationController = require('../controllers/locationController');
+
+router.get('/states', locationController.getStates);
+router.get('/cities', locationController.getCities);
+router.get('/pincodes', locationController.getPincodes);
+router.get('/pincode/:pincode', locationController.lookupPincode);
+
+module.exports = router;

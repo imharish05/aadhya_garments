@@ -83,25 +83,25 @@ const FABRIC_IMAGES = {
 const THREAD = ['#BEA266', '#FBF7EE'];
 const TAG_THEMES = ['bg-[#FBF7EE] text-black', 'bg-[#BEA266] text-white'];
 
-const HangTagItem = ({ tag, i, reduce }) => {
+const HangTagItem = ({ tag, i, colorIndex = i, reduce, className = '', ariaHidden = false }) => {
   const dragX = useMotionValue(0);
   const dragY = useMotionValue(0);
   const threadHeight = useTransform([dragX, dragY], ([x, y]) => Math.max(24, Math.hypot(x, 62 + y)));
   const threadRotate = useTransform([dragX, dragY], ([x, y]) => -Math.atan2(x, Math.max(24, 62 + y)) * (180 / Math.PI));
-  const isGold = i % 2 === 1;
+  const isGold = colorIndex % 2 === 1;
 
   return (
-    <li className="relative w-[240px] sm:w-[250px] md:w-[280px] shrink-0 snap-center">
+    <li aria-hidden={ariaHidden || undefined} className={`relative w-[240px] sm:w-[250px] md:w-[280px] shrink-0 sm:snap-center ${className}`}>
       <span
         className="absolute left-1/2 top-0 h-3 w-3 -translate-x-1/2 rounded-full sm:hidden"
-        style={{ backgroundColor: THREAD[i % THREAD.length] }}
+        style={{ backgroundColor: THREAD[colorIndex % THREAD.length] }}
         aria-hidden="true"
       />
       {/* Elastic thread anchored to the top bar */}
       <motion.span
         className="pointer-events-none absolute left-1/2 z-10 top-1 w-[2px] -translate-x-1/2 rounded-full origin-top"
         style={{
-          backgroundColor: THREAD[i % THREAD.length],
+          backgroundColor: THREAD[colorIndex % THREAD.length],
           height: threadHeight,
           rotate: threadRotate,
         }}
@@ -126,7 +126,7 @@ const HangTagItem = ({ tag, i, reduce }) => {
           transition={reduce ? undefined : { duration: 3.4 + i * 0.5, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
           className="relative flow-root"
         >
-          <div className={`relative mt-11 rounded-[1.5rem] sm:rounded-[1.75rem] px-5 pb-5 pt-8 sm:px-4 sm:pb-5 sm:pt-9 md:px-6 md:pb-6 md:pt-10 text-center shadow-[0_18px_40px_rgba(0,0,0,0.35)] ${TAG_THEMES[i % TAG_THEMES.length]}`}>
+          <div className={`relative mt-11 rounded-[1.5rem] sm:rounded-[1.75rem] px-5 pb-5 pt-8 sm:px-4 sm:pb-5 sm:pt-9 md:px-6 md:pb-6 md:pt-10 text-center shadow-[0_18px_40px_rgba(0,0,0,0.35)] ${TAG_THEMES[colorIndex % TAG_THEMES.length]}`}>
             <span className="absolute left-1/2 top-3 h-3 w-3 md:h-3.5 md:w-3.5 -translate-x-1/2 rounded-full bg-black" aria-hidden="true" />
             <p className={`font-inter text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.2em] ${isGold ? 'text-white' : 'text-black/55'}`}>{tag.kicker}</p>
             <h3 className="font-playfair mt-2 text-xl sm:text-lg md:text-2xl lg:text-3xl font-medium leading-tight">{tag.title}</h3>
@@ -142,6 +142,77 @@ const HangTagItem = ({ tag, i, reduce }) => {
 const HangTags = ({ tags = [], reduce }) => {
   const displayTags = tags.length ? tags : DEFAULT_ABOUT.hero.tags;
   const isSlider = displayTags.length > 3;
+  const listRef = useRef(null);
+  const pausedRef = useRef(false);
+  const resumeTimerRef = useRef(null);
+  const scrollPosRef = useRef(0);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || reduce || displayTags.length <= 1) return;
+
+    const mq = window.matchMedia('(max-width: 639px)');
+    let rafId = null;
+    let lastTime = 0;
+    const speedPxPerSec = 32; // Gentle, readable pace on mobile
+
+    const tick = (now) => {
+      if (mq.matches && !pausedRef.current) {
+        if (lastTime) {
+          const dt = Math.min(now - lastTime, 64);
+          const firstEl = el.children[0];
+          const dupEl = el.children[displayTags.length];
+          const loopWidth = dupEl && firstEl ? dupEl.offsetLeft - firstEl.offsetLeft : el.scrollWidth / 2;
+          if (loopWidth > 0 && el.scrollWidth > el.clientWidth) {
+            scrollPosRef.current += (speedPxPerSec * dt) / 1000;
+            if (scrollPosRef.current >= loopWidth) {
+              scrollPosRef.current -= loopWidth;
+            }
+            el.scrollLeft = scrollPosRef.current;
+          }
+        }
+        lastTime = now;
+      } else {
+        lastTime = 0;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+
+    const handleChange = () => {
+      if (!mq.matches) {
+        scrollPosRef.current = 0;
+        el.scrollLeft = 0;
+      }
+    };
+    mq.addEventListener?.('change', handleChange);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+      mq.removeEventListener?.('change', handleChange);
+    };
+  }, [displayTags.length, reduce]);
+
+  const pauseAutoScroll = () => {
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    pausedRef.current = true;
+  };
+
+  const resumeAutoScroll = () => {
+    if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
+    if (listRef.current) {
+      scrollPosRef.current = listRef.current.scrollLeft;
+    }
+    resumeTimerRef.current = setTimeout(() => {
+      if (listRef.current) {
+        scrollPosRef.current = listRef.current.scrollLeft;
+      }
+      pausedRef.current = false;
+    }, 1200);
+  };
+
   return (
     <div className="relative mx-auto mt-14 md:mt-20 max-w-7xl px-2 sm:px-6">
       <div className="absolute left-2 right-2 sm:left-0 sm:right-0 top-0 flex items-center" aria-hidden="true">
@@ -151,12 +222,28 @@ const HangTags = ({ tags = [], reduce }) => {
       </div>
 
       <ul
-        className={`flex flex-nowrap items-stretch gap-4 sm:gap-6 md:gap-8 overflow-x-auto pb-32 -mb-28 px-4 sm:px-6 pt-1.5 md:px-10 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+        ref={listRef}
+        onTouchStart={pauseAutoScroll}
+        onTouchEnd={resumeAutoScroll}
+        onMouseEnter={pauseAutoScroll}
+        onMouseLeave={resumeAutoScroll}
+        className={`flex flex-nowrap items-stretch gap-4 sm:gap-6 md:gap-8 overflow-x-auto pb-32 -mb-28 px-4 sm:px-6 pt-1.5 md:px-10 sm:snap-x sm:snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
           isSlider ? 'justify-start' : 'sm:justify-center'
         }`}
       >
         {displayTags.map((tag, i) => (
           <HangTagItem key={tag.title || i} tag={tag} i={i} reduce={reduce} />
+        ))}
+        {displayTags.length > 1 && displayTags.map((tag, i) => (
+          <HangTagItem
+            key={`dup-${tag.title || i}`}
+            tag={tag}
+            i={i}
+            colorIndex={i + displayTags.length}
+            reduce={reduce}
+            className="sm:hidden"
+            ariaHidden
+          />
         ))}
       </ul>
     </div>

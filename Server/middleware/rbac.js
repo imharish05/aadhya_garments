@@ -90,8 +90,8 @@ const hasPermission = (permissionKey) => (req, res, next) => {
     view_stock_alerts: ['view_products', 'manage_operations', 'stock_alerts.read', 'products.read'],
 
     // Orders
-    view_orders: ['orders.read', 'orders.update'],
-    update_orders: ['view_orders', 'orders.update'],
+    view_orders: ['update_orders', 'orders.read', 'orders.update'],
+    update_orders: ['orders.update'],
 
     // Marketing & Promotions
     view_marketing: ['view_coupons', 'view_banners', 'view_slider_messages', 'view_gift_services', 'manage_affiliates'],
@@ -148,8 +148,8 @@ const hasPermission = (permissionKey) => (req, res, next) => {
     edit_site_settings: ['manage_settings', 'settings.update', 'settings.edit', 'settings.create'],
     view_system_settings: ['view_settings', 'settings.read'],
     edit_system_settings: ['manage_settings', 'settings.update'],
-    manage_roles: ['manage_settings', 'settings.update', 'settings.read'],
-    manage_admin_users: ['manage_settings', 'settings.update', 'settings.read'],
+    manage_roles: ['manage_settings', 'settings.update'],
+    manage_admin_users: ['manage_settings', 'settings.update'],
     view_admin_users: ['view_settings', 'manage_settings', 'settings.read'],
   };
 

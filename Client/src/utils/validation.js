@@ -12,6 +12,12 @@ export const validatePassword = (password) => {
   if (password.length < 6) {
     return { isValid: false, message: 'Password must be at least 6 characters long.' };
   }
+  if (!/[a-zA-Z]/.test(password) || !/\d/.test(password) || !/[^a-zA-Z0-9\s]/.test(password)) {
+    return {
+      isValid: false,
+      message: 'Password must include letters, numbers, and at least 1 special character.'
+    };
+  }
   return { isValid: true };
 };
 
@@ -163,4 +169,38 @@ export const parsePhoneNumber = (phone, defaultCountry = 'IN') => {
     countryCode: defaultCountry === 'AE' ? '+971' : '+91',
     nationalNumber: digitsOnly
   };
+};
+
+export const validatePersonName = (value, label = 'Full Name') => {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) {
+    return { isValid: false, message: `Please enter ${label}` };
+  }
+  if (/\d/.test(trimmed)) {
+    return { isValid: false, message: `${label} must not contain numbers` };
+  }
+  if (!/^[a-zA-Z\s.'-]+$/.test(trimmed)) {
+    return { isValid: false, message: `${label} must contain only letters` };
+  }
+  if ((trimmed.match(/[a-zA-Z]/g) || []).length < 2) {
+    return { isValid: false, message: `${label} must be at least 2 characters` };
+  }
+  return { isValid: true };
+};
+
+export const validateCityOrState = (value, label = 'City') => {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) {
+    return { isValid: false, message: `Please enter ${label}` };
+  }
+  if (/\d/.test(trimmed)) {
+    return { isValid: false, message: `${label} must not contain numbers` };
+  }
+  if (!/^[a-zA-Z\s]+$/.test(trimmed)) {
+    return { isValid: false, message: `${label} must contain only letters and spaces` };
+  }
+  if ((trimmed.match(/[a-zA-Z]/g) || []).length < 2) {
+    return { isValid: false, message: `${label} must be at least 2 characters` };
+  }
+  return { isValid: true };
 };

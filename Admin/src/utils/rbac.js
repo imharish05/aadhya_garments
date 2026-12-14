@@ -77,8 +77,8 @@ export const checkPermission = (admin, permKey) => {
     delete_review: ['delete_product', 'reviews.delete'],
 
     // Orders
-    view_orders: ['orders.read', 'orders.update'],
-    update_orders: ['view_orders', 'orders.update'],
+    view_orders: ['update_orders', 'orders.read', 'orders.update'],
+    update_orders: ['orders.update'],
     cancel_orders: ['update_orders', 'orders.delete'],
 
     // Marketing & Promotions
@@ -118,8 +118,8 @@ export const checkPermission = (admin, permKey) => {
     edit_site_settings: ['manage_settings', 'settings.update'],
     view_system_settings: ['view_settings', 'settings.read'],
     edit_system_settings: ['manage_settings', 'settings.update'],
-    manage_roles: ['manage_settings', 'settings.update', 'settings.read'],
-    manage_admin_users: ['manage_settings', 'settings.update', 'settings.read'],
+    manage_roles: ['manage_settings', 'settings.update'],
+    manage_admin_users: ['manage_settings', 'settings.update'],
     view_admin_users: ['view_settings', 'manage_settings', 'settings.read'],
   };
 
@@ -155,8 +155,8 @@ export const canAccessNav = (adminObj, path) => {
     case '/variants':
     case '/stock': return checkPermission(adminObj, 'view_products');
     case '/reviews': return checkPermission(adminObj, 'view_reviews');
-    case '/categories':
-    case '/sub-categories':
+    case '/categories': return checkPermission(adminObj, 'view_categories');
+    case '/sub-categories': return checkPermission(adminObj, 'view_sub_categories');
     case '/orders':
     case '/returns': return checkPermission(adminObj, 'view_orders');
     case '/coupons': return checkPermission(adminObj, 'view_coupons');

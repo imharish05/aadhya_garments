@@ -441,6 +441,27 @@ const AdminLayout = ({ children, title = '' }) => {
     });
   };
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notifRef = useRef(null);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const handleOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotificationsOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setNotificationsOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [notificationsOpen]);
   const [notifications, setNotifications] = useState([]);
   const [dismissedIds, setDismissedIds] = useState(() => {
     try {
@@ -779,7 +800,7 @@ const AdminLayout = ({ children, title = '' }) => {
             </a>
 
             {/* Notification Bell */}
-            <div className="relative">
+            <div className="relative" ref={notifRef}>
               <button
                 onClick={() => {
                   const next = !notificationsOpen;
@@ -800,8 +821,6 @@ const AdminLayout = ({ children, title = '' }) => {
 
               <AnimatePresence>
                 {notificationsOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setNotificationsOpen(false)} />
                     <motion.div
                       initial={{ opacity: 0, y: 10, scale: 0.95 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -881,7 +900,6 @@ const AdminLayout = ({ children, title = '' }) => {
                         )}
                       </div>
                     </motion.div>
-                  </>
                 )}
               </AnimatePresence>
             </div>

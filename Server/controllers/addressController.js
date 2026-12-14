@@ -1,5 +1,6 @@
 'use strict';
 const { CustomerAddress, Customer } = require('../models');
+const locationService = require('../services/locationService');
 
 /**
  * List all saved addresses for the authenticated customer
@@ -45,6 +46,14 @@ const createAddress = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Name, phone, address, city, state, and pincode are required.'
+      });
+    }
+
+    const locCheck = await locationService.validateAddressLocation({ pincode, city, state });
+    if (!locCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: locCheck.message
       });
     }
 
@@ -155,6 +164,22 @@ const updateAddress = async (req, res) => {
       isDefault
     } = req.body;
 
+    const nextCity = city !== undefined ? city.trim() : address.city;
+    const nextState = state !== undefined ? state.trim() : address.state;
+    const nextPincode = pincode !== undefined ? pincode.trim() : address.pincode;
+
+    const locCheck = await locationService.validateAddressLocation({
+      pincode: nextPincode,
+      city: nextCity,
+      state: nextState
+    });
+    if (!locCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: locCheck.message
+      });
+    }
+
     if (isDefault) {
       await CustomerAddress.update({ isDefault: false }, { where: { customerId } });
     }
@@ -167,9 +192,9 @@ const updateAddress = async (req, res) => {
       address: street !== undefined ? street.trim() : address.address,
       addressLine2: addressLine2 !== undefined ? (addressLine2 || '').trim() : address.addressLine2,
       landmark: landmark !== undefined ? (landmark || '').trim() : address.landmark,
-      city: city !== undefined ? city.trim() : address.city,
-      state: state !== undefined ? state.trim() : address.state,
-      pincode: pincode !== undefined ? pincode.trim() : address.pincode,
+      city: nextCity,
+      state: locCheck.resolved?.state || nextState,
+      pincode: locCheck.resolved?.pincode || nextPincode,
       country: country !== undefined ? (country || 'India').trim() : address.country,
       isDefault: isDefault !== undefined ? Boolean(isDefault) : address.isDefault
     });

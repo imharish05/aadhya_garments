@@ -1680,9 +1680,9 @@ const ProductDetailsPage = () => {
       {/* Fullscreen Image Lightbox Modal */}
       <AnimatePresence>
         {isImageModalOpen && allLightboxImages.length > 0 && (
-          <div className="fixed inset-0 bg-black/95 z-50 flex flex-col items-center justify-between p-4 md:p-6 select-none" onClick={e => e.target === e.currentTarget && setIsImageModalOpen(false)}>
+          <div className="fixed inset-0 bg-black/95 z-50 flex flex-col items-center justify-between p-4 md:p-6 select-none" onClick={() => setIsImageModalOpen(false)}>
             {/* Top Toolbar */}
-            <div className="w-full max-w-7xl flex items-center justify-between z-20 text-white">
+            <div className="w-full max-w-7xl flex items-center justify-between z-20 text-white" onClick={e => e.stopPropagation()}>
               <div>
                 <h3 className="font-playfair text-base md:text-lg font-semibold">{product.name}</h3>
                 <p className="text-xs text-neutral-400 font-montserrat">
@@ -1703,7 +1703,10 @@ const ProductDetailsPage = () => {
               {allLightboxImages.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => setLightboxIndex(prev => (prev - 1 + allLightboxImages.length) % allLightboxImages.length)}
+                  onClick={e => {
+                    e.stopPropagation();
+                    setLightboxIndex(prev => (prev - 1 + allLightboxImages.length) % allLightboxImages.length);
+                  }}
                   className="absolute left-2 md:left-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/15 hover:bg-white/30 text-white rounded-full flex items-center justify-center backdrop-blur-md transition-all z-30 shadow-lg hover:scale-110"
                   aria-label="Previous Image"
                 >
@@ -1720,6 +1723,7 @@ const ProductDetailsPage = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ duration: 0.2 }}
+                  onClick={e => e.stopPropagation()}
                   className="max-h-[72vh] max-w-[85vw] object-contain shadow-2xl rounded-lg border border-white/10"
                   onError={(e) => {
                     e.target.onerror = null;
@@ -1731,7 +1735,10 @@ const ProductDetailsPage = () => {
               {allLightboxImages.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => setLightboxIndex(prev => (prev + 1) % allLightboxImages.length)}
+                  onClick={e => {
+                    e.stopPropagation();
+                    setLightboxIndex(prev => (prev + 1) % allLightboxImages.length);
+                  }}
                   className="absolute right-2 md:right-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/15 hover:bg-white/30 text-white rounded-full flex items-center justify-center backdrop-blur-md transition-all z-30 shadow-lg hover:scale-110"
                   aria-label="Next Image"
                 >
@@ -1746,7 +1753,10 @@ const ProductDetailsPage = () => {
                 {allLightboxImages.map((img, i) => (
                   <button
                     key={i}
-                    onClick={() => setLightboxIndex(i)}
+                    onClick={e => {
+                      e.stopPropagation();
+                      setLightboxIndex(i);
+                    }}
                     className={`w-16 h-20 rounded-lg border-2 overflow-hidden flex-shrink-0 transition-all ${
                       lightboxIndex === i ? 'border-brand-gold scale-105 shadow-md' : 'border-white/20 hover:border-white/60 opacity-60'
                     }`}

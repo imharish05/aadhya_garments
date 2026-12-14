@@ -33,6 +33,7 @@ const AdminUsersAdminPage = () => {
     roleId: '',
     isActive: true,
   });
+  const [formErrors, setFormErrors] = useState({});
 
   const handleCopyPassword = (pwd) => {
     if (!pwd) {
@@ -93,10 +94,49 @@ const AdminUsersAdminPage = () => {
     });
   }, [users, search, roleFilter]);
 
+  const validateAdminUserForm = (data, isEdit = false) => {
+    const errors = {};
+    const name = String(data.name || '').trim();
+    const email = String(data.email || '').trim();
+    const password = String(data.password || '');
+
+    if (!name) {
+      errors.name = 'Full name is required.';
+    } else if (/\d/.test(name)) {
+      errors.name = 'Full name must not contain numbers.';
+    } else if (!/^[a-zA-Z\s.'-]+$/.test(name)) {
+      errors.name = 'Full name must contain only letters.';
+    } else if ((name.match(/[a-zA-Z]/g) || []).length < 2) {
+      errors.name = 'Full name must be at least 2 characters.';
+    }
+
+    if (!email) {
+      errors.email = 'Email address is required.';
+    } else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) {
+      errors.email = 'Please enter a valid email address.';
+    }
+
+    if (!isEdit) {
+      if (!password || password.trim().length < 6) {
+        errors.password = 'Password must be at least 6 characters.';
+      }
+    } else if (password && password.trim().length < 6) {
+      errors.password = 'New password must be at least 6 characters.';
+    }
+
+    if (!data.roleId) {
+      errors.roleId = 'Please select an assigned role.';
+    }
+
+    return errors;
+  };
+
   const handleAddUserSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.password || !form.roleId) {
-      toast.error('Please fill in all required fields');
+    const nextErrors = validateAdminUserForm(form, false);
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0]);
       return;
     }
 
@@ -114,6 +154,7 @@ const AdminUsersAdminPage = () => {
         toast.success(res.data.message || 'Admin user created successfully!');
         setShowAddModal(false);
         setForm({ name: '', email: '', password: '', roleId: '', isActive: true });
+        setFormErrors({});
         fetchUsersAndRoles();
       }
     } catch (err) {
@@ -126,6 +167,13 @@ const AdminUsersAdminPage = () => {
   const handleEditUserSubmit = async (e) => {
     e.preventDefault();
     if (!selectedUser) return;
+
+    const nextErrors = validateAdminUserForm(form, true);
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0]);
+      return;
+    }
 
     setSaving(true);
     try {
@@ -144,6 +192,7 @@ const AdminUsersAdminPage = () => {
         toast.success(res.data.message || 'Admin user updated successfully!');
         setShowEditModal(false);
         setSelectedUser(null);
+        setFormErrors({});
         fetchUsersAndRoles();
       }
     } catch (err) {
@@ -397,11 +446,17 @@ const AdminUsersAdminPage = () => {
                   <input
                     type="text"
                     required
+                    maxLength={100}
                     placeholder="e.g. Sales Manager"
                     value={form.name}
-                    onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                    className="w-full border border-neutral-300 rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none"
+                    onChange={e => {
+                      const val = e.target.value.replace(/[^a-zA-Z\s.'-]/g, '');
+                      setForm(f => ({ ...f, name: val }));
+                      if (formErrors.name) setFormErrors(fe => ({ ...fe, name: '' }));
+                    }}
+                    className={`w-full border rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none ${formErrors.name ? 'border-red-400 bg-red-50/20' : 'border-neutral-300'}`}
                   />
+                  {formErrors.name && <p className="mt-1 text-[11px] text-red-600">{formErrors.name}</p>}
                 </div>
 
                 <div>
@@ -409,11 +464,16 @@ const AdminUsersAdminPage = () => {
                   <input
                     type="email"
                     required
+                    maxLength={180}
                     placeholder="admin@twinapparels.com"
                     value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                    className="w-full border border-neutral-300 rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none"
+                    onChange={e => {
+                      setForm(f => ({ ...f, email: e.target.value }));
+                      if (formErrors.email) setFormErrors(fe => ({ ...fe, email: '' }));
+                    }}
+                    className={`w-full border rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none ${formErrors.email ? 'border-red-400 bg-red-50/20' : 'border-neutral-300'}`}
                   />
+                  {formErrors.email && <p className="mt-1 text-[11px] text-red-600">{formErrors.email}</p>}
                 </div>
 
                 <div>
@@ -425,8 +485,11 @@ const AdminUsersAdminPage = () => {
                       minLength={6}
                       placeholder="At least 6 characters"
                       value={form.password}
-                      onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                      className="w-full border border-neutral-300 rounded-xl p-2.5 pr-16 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none"
+                      onChange={e => {
+                        setForm(f => ({ ...f, password: e.target.value }));
+                        if (formErrors.password) setFormErrors(fe => ({ ...fe, password: '' }));
+                      }}
+                      className={`w-full border rounded-xl p-2.5 pr-16 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none ${formErrors.password ? 'border-red-400 bg-red-50/20' : 'border-neutral-300'}`}
                     />
                     <div className="absolute right-2.5 flex items-center gap-1 text-neutral-400">
                       <button
@@ -525,10 +588,16 @@ const AdminUsersAdminPage = () => {
                   <input
                     type="text"
                     required
+                    maxLength={100}
                     value={form.name}
-                    onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                    className="w-full border border-neutral-300 rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none"
+                    onChange={e => {
+                      const val = e.target.value.replace(/[^a-zA-Z\s.'-]/g, '');
+                      setForm(f => ({ ...f, name: val }));
+                      if (formErrors.name) setFormErrors(fe => ({ ...fe, name: '' }));
+                    }}
+                    className={`w-full border rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none ${formErrors.name ? 'border-red-400 bg-red-50/20' : 'border-neutral-300'}`}
                   />
+                  {formErrors.name && <p className="mt-1 text-[11px] text-red-600">{formErrors.name}</p>}
                 </div>
 
                 <div>
@@ -536,10 +605,15 @@ const AdminUsersAdminPage = () => {
                   <input
                     type="email"
                     required
+                    maxLength={180}
                     value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                    className="w-full border border-neutral-300 rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none"
+                    onChange={e => {
+                      setForm(f => ({ ...f, email: e.target.value }));
+                      if (formErrors.email) setFormErrors(fe => ({ ...fe, email: '' }));
+                    }}
+                    className={`w-full border rounded-xl p-2.5 text-xs text-neutral-900 focus:border-brand-gold focus:outline-none ${formErrors.email ? 'border-red-400 bg-red-50/20' : 'border-neutral-300'}`}
                   />
+                  {formErrors.email && <p className="mt-1 text-[11px] text-red-600">{formErrors.email}</p>}
                 </div>
 
                 <div>

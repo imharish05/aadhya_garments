@@ -801,9 +801,11 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
                     <button
                       type="button"
                       onClick={() => removeExistingImage(idx)}
-                      className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow"
+                      className="absolute top-1.5 right-1.5 w-6 h-6 bg-black/75 hover:bg-red-600 text-white rounded-full border border-white/25 backdrop-blur-xs flex items-center justify-center transition-colors shadow-md cursor-pointer"
+                      title="Remove image"
+                      aria-label="Remove image"
                     >
-                      <X size={12} />
+                      <X size={13} strokeWidth={2.5} />
                     </button>
                   </div>
                 ))}
@@ -819,9 +821,11 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
                       <button
                         type="button"
                         onClick={() => removeNewFile(idx)}
-                        className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 shadow"
+                        className="absolute top-1.5 right-1.5 w-6 h-6 bg-black/75 hover:bg-red-600 text-white rounded-full border border-white/25 backdrop-blur-xs flex items-center justify-center transition-colors shadow-md cursor-pointer"
+                        title="Remove image"
+                        aria-label="Remove image"
                       >
-                        <X size={12} />
+                        <X size={13} strokeWidth={2.5} />
                       </button>
                     </div>
                   );

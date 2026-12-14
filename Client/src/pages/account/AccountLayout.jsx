@@ -7,7 +7,7 @@ import { loginCustomer, registerCustomer, logout, clearError, fetchProfile } fro
 import { fetchWishlist } from '../../redux/slices/wishlistSlice';
 import { fetchCart, mergeGuestCart } from '../../redux/slices/cartSlice';
 import toast from 'react-hot-toast';
-import { validatePhoneNumber, validateEmail, validatePassword } from '../../utils/validation';
+import { validatePhoneNumber, validateEmail, validatePassword, validatePersonName } from '../../utils/validation';
 import PhoneInput from '../../components/PhoneInput';
 import api from '../../services/api';
 
@@ -146,8 +146,12 @@ const AccountLayout = () => {
     }
   };
   const onNameChange = v => {
-    setName(v);
-    if (errors.name) setErrors(p => ({ ...p, name: v.trim() ? '' : 'Full name is required.' }));
+    const cleaned = v.replace(/\d/g, '');
+    setName(cleaned);
+    if (errors.name) {
+      const r = validatePersonName(cleaned, 'Full name');
+      setErrors(p => ({ ...p, name: r.isValid ? '' : r.message }));
+    }
   };
   const onPhoneChange = v => {
     setPhone(v);
@@ -159,7 +163,7 @@ const AccountLayout = () => {
     e.preventDefault();
     const errs = {};
     if (view === VIEW_REGISTER) {
-      if (!name.trim()) errs.name = 'Full name is required.';
+      const nv = validatePersonName(name, 'Full name'); if (!nv.isValid) errs.name = nv.message;
       const ev = validateEmail(email); if (!ev.isValid) errs.email = ev.message;
       const pv = validatePassword(password); if (!pv.isValid) errs.password = pv.message;
       const phv = validatePhoneNumber(phone); if (!phv.isValid) errs.phone = phv.message;

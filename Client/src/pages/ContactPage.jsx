@@ -9,7 +9,7 @@ import Footer from '../components/Footer';
 import Breadcrumb from '../components/Breadcrumb';
 import { FadeUp, StaggeredText } from '../components/animations';
 import PhoneInput from '../components/PhoneInput';
-import { validatePhoneNumber } from '../utils/validation';
+import { validatePhoneNumber, validateEmail, validatePersonName } from '../utils/validation';
 
 /* ────────────────────────────────────────────────────────────────────────────
    Twin A Apparels — Contact page (same look as the About page)
@@ -129,31 +129,45 @@ const ContactPage = () => {
 
   const validateForm = (data = formData) => {
     const nextErrors = {};
-    const name = (data.name || '').trim();
-    const email = (data.email || '').trim();
-    const phone = (data.phone || '').trim();
+
+    const nameVal = validatePersonName(data.name, 'Full name');
+    if (!nameVal.isValid) {
+      nextErrors.name = nameVal.message;
+    }
+
+    const emailVal = validateEmail(data.email);
+    if (!emailVal.isValid) {
+      nextErrors.email = emailVal.message;
+    }
+
+    const phoneVal = validatePhoneNumber(data.phone, { required: true, defaultCountry: 'IN' });
+    if (!phoneVal.isValid) {
+      nextErrors.phone = phoneVal.message;
+    }
+
+    const subject = (data.subject || '').trim();
+    if (subject && subject.length < 3) {
+      nextErrors.subject = 'Subject must be at least 3 characters if provided.';
+    }
+
     const message = (data.message || '').trim();
-
-    if (!name) nextErrors.name = 'Full name is required.';
-    else if (name.length < 2) nextErrors.name = 'Name must be at least 2 characters.';
-
-    if (!email) nextErrors.email = 'Email address is required.';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      nextErrors.email = 'Please enter a valid email address.';
+    if (!message) {
+      nextErrors.message = 'Please enter your message.';
+    } else if (message.length < 10) {
+      nextErrors.message = 'Message must be at least 10 characters.';
+    } else if (message.length > 2000) {
+      nextErrors.message = 'Message cannot exceed 2000 characters.';
     }
-
-    if (!phone || !validatePhoneNumber(phone)) {
-      nextErrors.phone = 'Please enter a valid 10-digit mobile number.';
-    }
-
-    if (!message) nextErrors.message = 'Please enter your message.';
-    else if (message.length < 10) nextErrors.message = 'Message must be at least 10 characters.';
 
     return nextErrors;
   };
 
   const handleChange = e => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    let { value } = e.target;
+    if (name === 'name') {
+      value = value.replace(/[^a-zA-Z\s.'-]/g, '');
+    }
     setFormData(prev => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));
@@ -221,18 +235,18 @@ const ContactPage = () => {
     <main id="main-content" className="min-h-screen overflow-x-hidden bg-[#FBF7EE] font-inter text-black">
       {/* ── 1. Header — same layout as the Products page ───────── */}
       <header className="border-b border-black/10 bg-white" aria-label="Contact Twin A Apparels">
-        <div className="mx-auto max-w-[1840px] px-6 py-8 md:px-8 md:py-12">
+        <div className="mx-auto max-w-[1840px] px-6 py-4 md:px-8 md:py-5">
           <Breadcrumb crumbs={[{ label: 'Contact Us' }]} tone="light" />
           <StaggeredText
             as="h1"
             text={CONTACT.hero.title}
             segmentBy="words"
             startDelay={0.1}
-            className="font-playfair mt-5 text-4xl font-medium leading-[1.08] text-black sm:text-5xl"
+            className="font-playfair mt-2.5 text-2xl font-medium leading-[1.12] text-black sm:text-3xl"
           />
-          <div className="mt-5 flex items-center gap-4">
-            <span className="h-px w-12 bg-[#BEA266]" />
-            <p className="font-inter text-[13px] text-black/60">{CONTACT.hero.text}</p>
+          <div className="mt-2.5 flex items-center gap-3">
+            <span className="h-px w-8 bg-[#BEA266]" />
+            <p className="font-inter text-[12.5px] text-black/60">{CONTACT.hero.text}</p>
           </div>
         </div>
       </header>
@@ -315,12 +329,12 @@ const ContactPage = () => {
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
                   <label className={labelCls} htmlFor="name">Full name <span className="text-[#BEA266]">*</span></label>
-                  <input id="name" name="name" type="text" required value={formData.name} onChange={handleChange} placeholder="Your name" className={`${inputCls} ${errors.name ? 'border-red-500 focus:border-red-600' : ''}`} />
+                  <input id="name" name="name" type="text" required maxLength={120} value={formData.name} onChange={handleChange} placeholder="Your name" className={`${inputCls} ${errors.name ? 'border-red-500 focus:border-red-600' : ''}`} />
                   {errors.name && <p className="mt-1.5 text-xs text-red-600">{errors.name}</p>}
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="email">Email <span className="text-[#BEA266]">*</span></label>
-                  <input id="email" name="email" type="email" required value={formData.email} onChange={handleChange} placeholder="you@example.com" className={`${inputCls} ${errors.email ? 'border-red-500 focus:border-red-600' : ''}`} />
+                  <input id="email" name="email" type="email" required maxLength={180} value={formData.email} onChange={handleChange} placeholder="you@example.com" className={`${inputCls} ${errors.email ? 'border-red-500 focus:border-red-600' : ''}`} />
                   {errors.email && <p className="mt-1.5 text-xs text-red-600">{errors.email}</p>}
                 </div>
               </div>
@@ -350,11 +364,13 @@ const ContactPage = () => {
                     id="subject"
                     name="subject"
                     type="text"
+                    maxLength={150}
                     value={formData.subject}
                     onChange={handleChange}
                     placeholder="e.g. Order status, wholesale enquiry"
-                    className={inputCls}
+                    className={`${inputCls} ${errors.subject ? 'border-red-500 focus:border-red-600' : ''}`}
                   />
+                  {errors.subject && <p className="mt-1.5 text-xs text-red-600">{errors.subject}</p>}
                 </div>
               </div>
 
@@ -366,6 +382,7 @@ const ContactPage = () => {
                   name="message"
                   required
                   rows={6}
+                  maxLength={2000}
                   value={formData.message}
                   onChange={handleChange}
                   placeholder="How can we help you?"

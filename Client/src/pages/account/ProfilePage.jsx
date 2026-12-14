@@ -11,7 +11,7 @@ import { updateProfile, logout } from '../../redux/slices/authSlice';
 import { fetchMyOrders } from '../../redux/slices/ordersSlice';
 import { fetchWishlist } from '../../redux/slices/wishlistSlice';
 import api from '../../services/api';
-import { validatePassword, validatePhoneNumber } from '../../utils/validation';
+import { validatePassword, validatePhoneNumber, validatePersonName } from '../../utils/validation';
 import PhoneInput from '../../components/PhoneInput';
 
 const ProfilePage = () => {
@@ -70,8 +70,9 @@ const ProfilePage = () => {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim()) {
-      toast.error('Name cannot be empty.');
+    const nameVal = validatePersonName(form.name, 'Name');
+    if (!nameVal.isValid) {
+      toast.error(nameVal.message);
       return;
     }
     if (form.phone && form.phone.trim()) {
@@ -310,7 +311,7 @@ const ProfilePage = () => {
             {editing ? (
               <input
                 value={form.name}
-                onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                onChange={e => setForm(f => ({ ...f, name: e.target.value.replace(/\d/g, '') }))}
                 className="w-full h-11 border border-neutral-300 px-3.5 text-sm focus:outline-none focus:border-[#C9A24B] focus:ring-1 focus:ring-[#C9A24B] rounded-lg bg-white transition-all"
                 id="profile-name"
                 aria-label="Full Name"

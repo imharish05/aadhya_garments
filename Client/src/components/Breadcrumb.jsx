@@ -18,11 +18,11 @@ const Breadcrumb = ({ crumbs = [], tone = 'light' }) => {
 
   return (
     <nav aria-label="Breadcrumb">
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 font-inter text-[12px] tracking-[0.04em]">
+      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-inter text-[11px] tracking-[0.04em]">
         {all.map((c, i) => {
           const last = i === all.length - 1;
           return (
-            <li key={`${c.label}-${i}`} className="flex items-center gap-2">
+            <li key={`${c.label}-${i}`} className="flex items-center gap-1.5">
               {last || !c.to ? (
                 <span aria-current={last ? 'page' : undefined} className={`font-semibold ${t.current}`}>
                   {c.label}

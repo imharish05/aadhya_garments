@@ -6,6 +6,13 @@ const { AdminUser, Role } = require('../models');
 const { verifyAdmin } = require('../middleware/auth');
 const { hasPermission } = require('../middleware/rbac');
 
+const isValidAdminName = (name) => {
+  const clean = String(name || '').trim();
+  return Boolean(clean) && !/\d/.test(clean) && /^[a-zA-Z\s.'-]+$/.test(clean) && (clean.match(/[a-zA-Z]/g) || []).length >= 2;
+};
+
+const isValidEmail = (email) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(String(email || '').trim());
+
 // GET /api/admin-users - Fetch all admin/staff users with their associated Role
 router.get('/', verifyAdmin, hasPermission('view_admin_users'), async (req, res) => {
   try {
@@ -35,10 +42,13 @@ router.post('/', verifyAdmin, hasPermission('manage_admin_users'), async (req, r
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'User name is required' });
     }
-    if (!email || !email.trim()) {
-      return res.status(400).json({ success: false, message: 'User email is required' });
+    if (!isValidAdminName(name)) {
+      return res.status(400).json({ success: false, message: 'Full name must contain only letters (at least 2 characters, no numbers)' });
     }
-    if (!password || password.length < 6) {
+    if (!email || !isValidEmail(email)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+    }
+    if (!password || password.trim().length < 6) {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
     }
     if (!roleId) {
@@ -89,15 +99,23 @@ router.put('/:id', verifyAdmin, hasPermission('manage_admin_users'), async (req,
 
     const { name, email, password, roleId, isActive } = req.body;
 
-    if (email && email.trim().toLowerCase() !== user.email) {
-      const existing = await AdminUser.findOne({ where: { email: email.trim().toLowerCase() } });
-      if (existing) {
-        return res.status(400).json({ success: false, message: 'An admin account with this email already exists' });
+    if (email !== undefined) {
+      if (!isValidEmail(email)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
       }
-      user.email = email.trim().toLowerCase();
+      if (email.trim().toLowerCase() !== user.email) {
+        const existing = await AdminUser.findOne({ where: { email: email.trim().toLowerCase() } });
+        if (existing) {
+          return res.status(400).json({ success: false, message: 'An admin account with this email already exists' });
+        }
+        user.email = email.trim().toLowerCase();
+      }
     }
 
-    if (name && name.trim()) {
+    if (name !== undefined) {
+      if (!isValidAdminName(name)) {
+        return res.status(400).json({ success: false, message: 'Full name must contain only letters (at least 2 characters, no numbers)' });
+      }
       user.name = name.trim();
     }
 
@@ -113,7 +131,10 @@ router.put('/:id', verifyAdmin, hasPermission('manage_admin_users'), async (req,
       user.isActive = Boolean(isActive);
     }
 
-    if (password && password.trim().length >= 6) {
+    if (password && password.trim()) {
+      if (password.trim().length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+      }
       user.password = await bcrypt.hash(password.trim(), 10);
     }
 

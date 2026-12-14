@@ -302,8 +302,16 @@ const sendFraudOtpEmail = async (toEmail, name, otp) => {
 /**
  * Sends order status lifecycle emails (Placed, Confirmed, Packing, Dispatched, Out for Delivery, Delivered, Cancelled, Refunded).
  * Design structured strictly after Kamali Gifts reference layout, utilizing Twin A Apparels's Black & Gold brand palette.
+/**
+ * Returns configured admin email from environment variables without hardcoding personal addresses.
  */
-const sendOrderStatusNotification = async (order, statusTypeOverride = null) => {
+const getAdminEmail = () => (process.env.ADMIN_EMAIL || process.env.EMAIL_USER || '').trim();
+
+/**
+ * Sends dynamic order status / confirmation emails to the customer
+ * (and BCCs admin only when options.notifyAdmin is true, i.e. on new orders).
+ */
+const sendOrderStatusNotification = async (order, statusTypeOverride = null, options = {}) => {
   try {
     const transporter = createTransporter();
 
@@ -717,8 +725,8 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
       </html>
     `;
 
-    const adminEmail = (process.env.ADMIN_EMAIL || 'harish05082004@gmail.com').trim();
-    const isDifferentAdmin = adminEmail && adminEmail.toLowerCase() !== toEmail.toLowerCase();
+    const adminEmail = getAdminEmail();
+    const shouldNotifyAdmin = Boolean(options?.notifyAdmin) && Boolean(adminEmail) && adminEmail.toLowerCase() !== toEmail.toLowerCase();
 
     const attachments = [];
     const logoAtt = getBrandLogoAttachment();
@@ -729,7 +737,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
     const mailOptions = {
       from: `"Twin A Apparels" <${process.env.EMAIL_USER}>`,
       to: toEmail,
-      ...(isDifferentAdmin ? { bcc: adminEmail } : {}),
+      ...(shouldNotifyAdmin ? { bcc: adminEmail } : {}),
       subject: `Twin A Apparels: Order ${order.orderNumber} - ${config.badgeText || currentStatus}`,
       text: `Dear ${customerName},\n\n` +
         `${config.heading}\n\n` +
@@ -745,7 +753,7 @@ const sendOrderStatusNotification = async (order, statusTypeOverride = null) => 
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log(`Order status email [${currentStatus}] sent to [${toEmail}${isDifferentAdmin ? `, bcc: ${adminEmail}` : ''}] for Order ${order.orderNumber} - MsgID: ${info.messageId}`);
+    console.log(`Order status email [${currentStatus}] sent to [${toEmail}${shouldNotifyAdmin ? `, bcc: ${adminEmail}` : ''}] for Order ${order.orderNumber} - MsgID: ${info.messageId}`);
     return info;
   } catch (err) {
     console.error(`Failed to send order status email for Order ${order.orderNumber}:`, err.message);
@@ -973,7 +981,8 @@ const sendContactEnquiryAdminNotification = async (enquiryData) => {
       : (enquiryData || {});
 
     const { name, email, phone, subject, message, createdAt, id } = data;
-    const adminEmail = (process.env.ADMIN_EMAIL || 'harish05082004@gmail.com').trim();
+    const adminEmail = getAdminEmail();
+    if (!adminEmail) return null;
     const transporter = createTransporter();
 
     const dateFormatted = new Date(createdAt || Date.now()).toLocaleString('en-IN', {
@@ -1221,7 +1230,8 @@ const sendContactEnquiryCustomerAcknowledgment = async (enquiryData) => {
  */
 const sendTestNotificationEmail = async (targetEmail) => {
   const transporter = createTransporter();
-  const recipient = targetEmail || (process.env.ADMIN_EMAIL || 'harish05082004@gmail.com').trim();
+  const recipient = (targetEmail || getAdminEmail()).trim();
+  if (!recipient) return null;
 
   const mailOptions = {
     from: `"Twin A Apparels System" <${process.env.EMAIL_USER}>`,
@@ -1861,7 +1871,8 @@ const sendLowStockAdminAlert = async (lowStockItems = []) => {
   try {
     if (!Array.isArray(lowStockItems) || lowStockItems.length === 0) return null;
     const transporter = createTransporter();
-    const adminEmail = (process.env.ADMIN_EMAIL || 'harish05082004@gmail.com').trim();
+    const adminEmail = getAdminEmail();
+    if (!adminEmail) return null;
     const attachments = [];
     const logoAtt = getBrandLogoAttachment();
     if (logoAtt) attachments.push(logoAtt);

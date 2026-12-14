@@ -115,7 +115,7 @@ const OptionTypeSelect = ({ value, onChange, usedOptions = [] }) => {
       </div>
 
       {isOpen && (
-        <div className="absolute left-0 top-full mt-1.5 w-full min-w-[220px] bg-white border border-neutral-200 shadow-2xl rounded-xl z-50 p-2.5 space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
+        <div data-no-enter-submit="true" className="absolute left-0 top-full mt-1.5 w-full min-w-[220px] bg-white border border-neutral-200 shadow-2xl rounded-xl z-50 p-2.5 space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
           <input
             type="text"
             autoFocus
@@ -702,9 +702,10 @@ const ProductFormAdminPage = () => {
       if (v.stock === '' || v.stock === null || v.stock === undefined || isNaN(vStock) || vStock < 0) {
         return toast.error(`Stock Units must be 0 or greater for variant (${varLabel})`);
       }
-      const totalVarImages = (v.existingImages?.length || 0) + (v.newFiles?.length || 0);
-      if (totalVarImages === 0) {
-        return toast.error(`At least one image is required for variant (${varLabel})`);
+      const validExistingImgs = (v.existingImages || []).filter(img => typeof img === 'string' && img.trim() !== '');
+      const validNewFiles = (v.newFiles || []).filter(f => f && (f.file || f.preview));
+      if (validExistingImgs.length + validNewFiles.length === 0) {
+        return toast.error(`Main image (#1 Main) is required for variant (${varLabel})`);
       }
     }
 
@@ -843,6 +844,26 @@ const ProductFormAdminPage = () => {
       setUploadProgress(null);
     }
   };
+
+  const handleSubmitRef = useRef(handleSubmit);
+  handleSubmitRef.current = handleSubmit;
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || saving) return;
+      const active = document.activeElement;
+      if (active) {
+        const tag = active.tagName;
+        if (tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A' || active.isContentEditable) return;
+        if (active.closest('[data-no-enter-submit]')) return;
+      }
+      e.preventDefault();
+      handleSubmitRef.current?.(e);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [saving]);
 
   if (initialLoading) {
     return (
@@ -1516,11 +1537,12 @@ const ProductFormAdminPage = () => {
                                       </span>
                                       <button
                                         type="button"
-                                        onClick={() => removeVariantRowImage(v.id, false, iIdx)}
-                                        className="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full opacity-90 hover:opacity-100 shadow"
+                                        onClick={(e) => { e.stopPropagation(); removeVariantRowImage(v.id, false, iIdx); }}
+                                        className="absolute top-1.5 right-1.5 w-6 h-6 bg-black/75 hover:bg-red-600 text-white rounded-full border border-white/25 backdrop-blur-xs flex items-center justify-center transition-colors shadow-md cursor-pointer"
                                         title="Remove image"
+                                        aria-label="Remove image"
                                       >
-                                        <X size={11} />
+                                        <X size={13} strokeWidth={2.5} />
                                       </button>
                                       {totalExist > 1 && (
                                         <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1578,11 +1600,12 @@ const ProductFormAdminPage = () => {
                                       </span>
                                       <button
                                         type="button"
-                                        onClick={() => removeVariantRowImage(v.id, true, iIdx)}
-                                        className="absolute top-1 right-1 bg-red-600 text-white p-1 rounded-full opacity-90 hover:opacity-100 shadow"
+                                        onClick={(e) => { e.stopPropagation(); removeVariantRowImage(v.id, true, iIdx); }}
+                                        className="absolute top-1.5 right-1.5 w-6 h-6 bg-black/75 hover:bg-red-600 text-white rounded-full border border-white/25 backdrop-blur-xs flex items-center justify-center transition-colors shadow-md cursor-pointer"
                                         title="Remove image"
+                                        aria-label="Remove image"
                                       >
-                                        <X size={11} />
+                                        <X size={13} strokeWidth={2.5} />
                                       </button>
                                       {totalNew > 1 && (
                                         <div className="absolute inset-x-1 bottom-1 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
