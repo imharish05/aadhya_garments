@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 
-/** Shown only while loading or if the backend has no active messages. */
-const FALLBACK_MESSAGES = [
-  'Complimentary Shipping',
-  'Secured Transactions',
-  'Dedicated Support',
-];
-
 const PX_PER_CHAR = 8;     // rough width of one uppercase character
 const CELL_PAD = 64;       // horizontal padding of one message cell
 const MIN_GROUP_PX = 1600; // one group must be wider than screen so loop never shows gap
@@ -29,13 +22,13 @@ const useMessages = () => {
           .filter(Boolean);
         setMessages(list);
       } catch {
-        /* keep fallback */
+        /* ignore fetch error */
       }
     })();
     return () => { alive = false; };
   }, []);
 
-  return messages.length > 0 ? messages : FALLBACK_MESSAGES;
+  return messages;
 };
 
 /**
@@ -57,6 +50,7 @@ const TopBar = () => {
   const messages = useMessages();
 
   const { group, duration } = useMemo(() => {
+    if (messages.length === 0) return { group: [], duration: 20 };
     const unit = messages.reduce((n, m) => n + m.length * PX_PER_CHAR + CELL_PAD, 0);
     const reps = Math.max(1, Math.ceil(MIN_GROUP_PX / unit));
     return {

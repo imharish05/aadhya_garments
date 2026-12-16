@@ -40,15 +40,6 @@ const FALLBACK_CATEGORY_IMAGES = {
   'men-s-wear': 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&q=80',
 };
 
-const DEFAULT_CATEGORIES = [
-  { id: 2, name: 'Ladies Wear', slug: 'ladies-wear', count: 18, image: FALLBACK_CATEGORY_IMAGES['ladies-wear'] },
-  { id: 9, name: 'Lehengas', slug: 'lehengas', count: 12, image: FALLBACK_CATEGORY_IMAGES['lehengas'] },
-  { id: 12, name: 'Kurtas & Sets', slug: 'kurtas-sets', count: 15, image: FALLBACK_CATEGORY_IMAGES['kurtas-sets'] },
-  { id: 10, name: 'Evening Gowns', slug: 'evening-gowns', count: 14, image: FALLBACK_CATEGORY_IMAGES['evening-gowns'] },
-  { id: 13, name: 'Dresses', slug: 'dresses', count: 24, image: FALLBACK_CATEGORY_IMAGES['dresses'] },
-  { id: 11, name: 'Kaftans', slug: 'kaftans', count: 16, image: FALLBACK_CATEGORY_IMAGES['kaftans'] },
-];
-
 /* ── Countdown Timer hook ─────────────────────────────────────────────────── */
 const useCountdown = (targetDate) => {
   const calc = useCallback(() => {
@@ -125,7 +116,7 @@ const SectionHeader = ({ eyebrow, title, subtitle, centered = true, className = 
 const HomePage = () => {
   const dispatch = useDispatch();
   const { items: products, newArrivals, bestSellers, loading, bestSellersLoaded, newArrivalsLoaded } = useSelector(s => s.products);
-  const { items: categories, loading: categoriesLoading } = useSelector(s => s.categories);
+  const { items: categories, loading: categoriesLoading, loaded: categoriesLoaded } = useSelector(s => s.categories);
   const { items: banners, loading: bannersLoading } = useSelector(s => s.banners);
   const [mainTab, setMainTab] = useState('bestsellers');
   const carouselScrollRef = useRef(null);
@@ -207,10 +198,10 @@ const HomePage = () => {
   }, [products]);
 
   const gridCategories = useMemo(() => {
+    if (!categoriesLoaded) return [];
     const activeCategories = (categories || []).filter(c => c.isActive !== false);
-    const source = activeCategories.length > 0 ? activeCategories : DEFAULT_CATEGORIES;
     // Exactly 6 categories for 3x2 grid expansion
-    return source.slice(0, 6).map((cat, idx) => {
+    return activeCategories.slice(0, 6).map((cat, idx) => {
       const slug = cat.slug || cat.name?.toLowerCase().replace(/\s+/g, '-') || `category-${idx}`;
       const fallbackImg = FALLBACK_CATEGORY_IMAGES[slug] || FALLBACK_CATEGORY_IMAGES['ladies-wear'];
       const realCount = productCountMap[cat.id] || productCountMap[slug];
@@ -224,7 +215,7 @@ const HomePage = () => {
         href: `/category/${slug}`,
       };
     });
-  }, [categories, productCountMap]);
+  }, [categories, categoriesLoaded, productCountMap]);
 
   const promoBanner = banners.find(b => b.type === 'PROMO' && b.isActive);
 
@@ -320,7 +311,17 @@ const HomePage = () => {
       <HeroBanner />
 
       {/* ── SECTION 2: Category Grid Expand (3x2 Deck Animation on Desktop / Carousel on Mobile) ── */}
-      <CategoryGridExpand categories={gridCategories} allHref="/products" />
+      {(categoriesLoading || !categoriesLoaded) ? (
+        <section className="max-w-site mx-auto px-6 md:px-8 py-12 md:py-16">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+            {[1, 2, 3, 4, 5, 6].map(n => (
+              <div key={n} className="skeleton aspect-[4/5] rounded-2xl" />
+            ))}
+          </div>
+        </section>
+      ) : (
+        <CategoryGridExpand categories={gridCategories} allHref="/products" />
+      )}
 
       {/* ── SECTION 3: Limited-Time Offers & Countdown Carousel (Placed Above New Arrivals) ─── */}
       <OfferCountdownCarousel banners={banners} loading={bannersLoading} />

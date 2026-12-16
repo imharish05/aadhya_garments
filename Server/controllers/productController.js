@@ -490,14 +490,43 @@ const update = async (req, res) => {
           }
         }
 
+        let backfilledVariantCount = 0;
         if (req.body.isSingleVariantEdit !== 'true' && req.body.isSingleVariantEdit !== true) {
           const deletedVariants = oldVariants.filter(ov => !activeVariantIds.has(ov.id));
           for (const dv of deletedVariants) {
             await dv.destroy();
           }
+        } else if (parsedVariants.length > 0) {
+          // Shopify-style backfill: sync newly added option keys from default variant to other existing variants
+          const defaultAttrs = parsedVariants[0]?.attributes && typeof parsedVariants[0].attributes === 'object'
+            ? parsedVariants[0].attributes
+            : {};
+          const defaultKeys = Object.entries(defaultAttrs).filter(([k, val]) => String(k || '').trim() && val !== undefined && val !== null && String(val).trim() !== '');
+
+          if (defaultKeys.length > 0) {
+            const otherVariants = oldVariants.filter(ov => !activeVariantIds.has(ov.id));
+            for (const ov of otherVariants) {
+              const currentAttrs = ov.attributes && typeof ov.attributes === 'object' ? { ...ov.attributes } : {};
+              const existingLowerKeys = new Set(Object.keys(currentAttrs).map(k => k.trim().toLowerCase()));
+              let changed = false;
+
+              for (const [optKey, defaultVal] of defaultKeys) {
+                if (!existingLowerKeys.has(optKey.trim().toLowerCase())) {
+                  currentAttrs[optKey] = defaultVal;
+                  changed = true;
+                }
+              }
+
+              if (changed) {
+                await ov.update({ attributes: currentAttrs });
+                backfilledVariantCount += 1;
+              }
+            }
+          }
         }
 
         await syncProductVariants(product.id);
+        req._backfilledVariantCount = backfilledVariantCount;
       }
     } else {
       const existingVariants = await ProductVariant.findAll({ where: { productId: product.id } });
@@ -519,7 +548,11 @@ const update = async (req, res) => {
       ]
     });
 
-    res.json({ success: true, product: formatProduct(freshProduct, req) });
+    res.json({
+      success: true,
+      product: formatProduct(freshProduct, req),
+      backfilledVariantCount: req._backfilledVariantCount || 0,
+    });
   } catch (err) {
     console.error('[Update Product Error]:', err);
     const detailMsg = err.errors && Array.isArray(err.errors) ? err.errors.map(e => e.message).join(', ') : err.message;

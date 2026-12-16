@@ -82,6 +82,7 @@ const ProductDetailsPage = () => {
   const [reviewImage, setReviewImage] = useState(null);
   const [reviewImagePreview, setReviewImagePreview] = useState(null);
   const [isBuyingNow, setIsBuyingNow] = useState(false);
+  const [fetchAttempted, setFetchAttempted] = useState(false);
   const reviewImageRef = useRef(null);
 
   useEffect(() => {
@@ -601,7 +602,12 @@ const ProductDetailsPage = () => {
   }, [selectedVariant?.id]);
 
   useEffect(() => {
-    if (slug) dispatch(fetchProduct(slug));
+    setFetchAttempted(false);
+    if (slug) {
+      Promise.resolve(dispatch(fetchProduct(slug))).finally(() => setFetchAttempted(true));
+    } else {
+      setFetchAttempted(true);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [slug, dispatch]);
 
@@ -751,7 +757,7 @@ const ProductDetailsPage = () => {
     dispatch(toggleWishlistApi(payload));
   };
 
-  if (loading || !product) {
+  if (loading || !fetchAttempted) {
     return (
       <main id="main-content">
         <div className="max-w-site mx-auto px-6 md:px-8 py-12">
@@ -765,6 +771,39 @@ const ProductDetailsPage = () => {
                 {[...Array(4)].map((_, i) => <div key={i} className="skeleton h-4 w-full" />)}
               </div>
             </div>
+          </div>
+        </div>
+        <Footer />
+      </main>
+    );
+  }
+
+  if (!product) {
+    return (
+      <main id="main-content" className="min-h-[70vh] flex flex-col justify-between bg-[#FAF9F6]">
+        <div className="max-w-xl mx-auto px-6 py-20 text-center space-y-5">
+          <div className="w-16 h-16 rounded-full bg-amber-100/80 text-[#964B00] flex items-center justify-center mx-auto border border-amber-200">
+            <ShoppingBag size={28} />
+          </div>
+          <h1 className="font-playfair text-2xl sm:text-3xl font-bold text-neutral-900">
+            Product Not Found
+          </h1>
+          <p className="text-sm text-neutral-600 leading-relaxed">
+            This product is no longer available or may have been removed from our store.
+          </p>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/products"
+              className="px-6 py-3 rounded-full bg-black text-[#DFC481] text-xs font-semibold uppercase tracking-widest hover:bg-[#BEA266] hover:text-black transition-colors"
+            >
+              Browse Products
+            </Link>
+            <Link
+              to="/"
+              className="px-6 py-3 rounded-full border border-neutral-300 bg-white text-neutral-800 text-xs font-semibold uppercase tracking-widest hover:bg-neutral-100 transition-colors"
+            >
+              Go to Home
+            </Link>
           </div>
         </div>
         <Footer />

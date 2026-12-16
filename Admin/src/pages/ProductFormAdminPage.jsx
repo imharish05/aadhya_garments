@@ -806,7 +806,18 @@ const ProductFormAdminPage = () => {
 
       if (!isNew && product?.id) {
         await dispatch(updateProduct({ id: product.id, data: fd, onUploadProgress })).unwrap();
-        toast.success('Product updated successfully');
+        const extraVariants = Array.isArray(product.variants) ? product.variants.slice(1) : [];
+        const syncedExtraCount = extraVariants.filter(ov => {
+          const attrs = typeof ov.attributes === 'string' ? (() => { try { return JSON.parse(ov.attributes); } catch { return {}; } })() : (ov.attributes || {});
+          const existingKeys = new Set(Object.keys(attrs).map(k => k.trim().toLowerCase()));
+          return validOptions.some(opt => !existingKeys.has(opt.name.trim().toLowerCase()));
+        }).length;
+
+        if (syncedExtraCount > 0) {
+          toast.success(`Product updated & new option(s) synced to ${syncedExtraCount} other variant(s)!`);
+        } else {
+          toast.success('Product updated successfully');
+        }
       } else {
         await dispatch(createProduct({ data: fd, onUploadProgress })).unwrap();
         toast.success('Product created successfully');
@@ -1185,6 +1196,26 @@ const ProductFormAdminPage = () => {
                   </div>
                   <span className="text-xs font-bold text-neutral-600 bg-neutral-100 px-2.5 py-1 rounded-full">{optionRows.length} Options</span>
                 </div>
+
+                {!isNew && Array.isArray(product?.variants) && product.variants.length > 1 && (() => {
+                  const extraVariants = product.variants.slice(1);
+                  const newKeys = optionRows
+                    .map(r => String(r.optionName || '').trim())
+                    .filter(Boolean)
+                    .filter(name => extraVariants.some(ov => {
+                      const attrs = typeof ov.attributes === 'string' ? (() => { try { return JSON.parse(ov.attributes); } catch { return {}; } })() : (ov.attributes || {});
+                      return !Object.keys(attrs).some(k => k.trim().toLowerCase() === name.toLowerCase());
+                    }));
+                  if (newKeys.length === 0) return null;
+                  return (
+                    <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                      <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+                      <span>
+                        <strong>Shopify-style Sync:</strong> New option ({newKeys.join(', ')}) will automatically apply its default value to <strong>{extraVariants.length}</strong> other existing variant(s) when you save.
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 <div className="space-y-4">
                   {optionRows.map((row) => {

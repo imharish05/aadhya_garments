@@ -30,12 +30,6 @@ import api from '../services/api';
 import { getImageUrl } from '../utils/imageUrl';
 import TopBar from './TopBar';
 
-const FALLBACK_CATEGORIES = [
-  { name: 'Ladies Wear', slug: 'ladies-wear' },
-  { name: "Men's Wear", slug: 'men-s-wear' },
-  { name: 'Kids Wear', slug: 'kids-wear' },
-];
-
 /** Typewriter effect for the search placeholder. */
 function useTypewriter(phrases, active) {
   const [text, setText] = useState('');
@@ -134,24 +128,29 @@ const Navbar = () => {
 
   // Dynamic Category Tree from backend
   const [categoryTree, setCategoryTree] = useState([]);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
 
   useEffect(() => {
     const fetchHeaderCategories = async () => {
       // '/categories/tree' returns each category WITH its subcategories.
       // (plain '/categories' is flat, so the dropdown had nothing to show)
       try {
-        const res = await api.get('/categories/tree');
-        if (res.data?.success && res.data.categories?.length > 0) {
-          setCategoryTree(res.data.categories.filter(c => c.isActive !== false));
-          return;
-        }
-      } catch {}
-      try {
-        const res = await api.get('/categories');
-        if (res.data?.success && res.data.categories?.length > 0) {
-          setCategoryTree(res.data.categories.filter(c => c.isActive !== false));
-        }
-      } catch {}
+        try {
+          const res = await api.get('/categories/tree');
+          if (res.data?.success && res.data.categories?.length > 0) {
+            setCategoryTree(res.data.categories.filter(c => c.isActive !== false));
+            return;
+          }
+        } catch {}
+        try {
+          const res = await api.get('/categories');
+          if (res.data?.success && res.data.categories?.length > 0) {
+            setCategoryTree(res.data.categories.filter(c => c.isActive !== false));
+          }
+        } catch {}
+      } finally {
+        setCategoriesLoaded(true);
+      }
     };
     fetchHeaderCategories();
   }, []);
@@ -371,7 +370,7 @@ const Navbar = () => {
 
   const cartCount = items.length;
   const wishlistCount = wishlistItems?.length || 0;
-  const displayCategories = categoryTree.length > 0 ? categoryTree : FALLBACK_CATEGORIES;
+  const displayCategories = categoriesLoaded ? categoryTree : [];
   const openCat = (key, immediate = false) => {
     if (searchOpen || Date.now() - searchClosedAt.current < 600) return;
     if (catTimer.current) clearTimeout(catTimer.current);
@@ -512,6 +511,13 @@ const Navbar = () => {
                 ref={stripRef}
                 className={`flex h-full items-center overflow-x-auto scroll-smooth scrollbar-hide [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto ${(canLeft || canRight) ? 'px-8' : ''}`}
               >
+                {!categoriesLoaded && (
+                  <li className="flex items-center gap-4 px-4" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map(n => (
+                      <span key={n} className="h-3.5 w-20 rounded-full bg-white/15 animate-pulse inline-block" />
+                    ))}
+                  </li>
+                )}
                 {catItems.map(cat => (
                   <li
                     key={cat.key}

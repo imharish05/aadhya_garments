@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft, MapPin, CreditCard, Package, Phone, Mail, Copy, Printer,
   RefreshCw, Check, AlertTriangle, Truck, ExternalLink, CheckCircle2,
@@ -272,6 +273,7 @@ const OrderDetailAdminPage = () => {
   // Modals for Double Confirmation & Cancel
   const [shipConfirmModalOpen, setShipConfirmModalOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [statusConfirmModal, setStatusConfirmModal] = useState(null);
   const [cancellingOrder, setCancellingOrder] = useState(false);
 
   const canUpdateOrder = checkPermission(admin, 'update_orders');
@@ -343,9 +345,7 @@ const OrderDetailAdminPage = () => {
   const handleStepClick = (targetStatus, label) => {
     if (updatingStatus) return;
     if (order.status === targetStatus) return;
-    if (window.confirm(`Update order status directly to "${label}"?`)) {
-      handleStatusUpdate(targetStatus);
-    }
+    setStatusConfirmModal({ targetStatus, label });
   };
 
   // Push order to Shiprocket
@@ -484,7 +484,54 @@ const OrderDetailAdminPage = () => {
           <RefreshCw size={36} className="animate-spin text-brand-gold" />
           <p className="text-sm font-semibold text-neutral-600">Loading order details...</p>
         </div>
-      </AdminLayout>
+        {/* FULFILLMENT STATUS CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {statusConfirmModal && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-neutral-100"
+            >
+              <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-3">
+                <Truck size={24} />
+              </div>
+              <h3 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">
+                Update Fulfillment Status?
+              </h3>
+              <p className="text-xs text-neutral-500 mt-2">
+                Are you sure you want to update order <span className="font-semibold text-neutral-700">#{order?.orderNumber || order?.id}</span> directly to <span className="font-bold text-neutral-800">"{statusConfirmModal.label}"</span>?
+              </p>
+
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={() => setStatusConfirmModal(null)}
+                  className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 rounded-xl cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={async () => {
+                    const nextStatus = statusConfirmModal.targetStatus;
+                    setStatusConfirmModal(null);
+                    await handleStatusUpdate(nextStatus);
+                  }}
+                  className="px-5 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-xl shadow cursor-pointer disabled:opacity-50"
+                >
+                  Confirm Update
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+    </AdminLayout>
     );
   }
 
@@ -500,7 +547,54 @@ const OrderDetailAdminPage = () => {
             <ArrowLeft size={16} /> Back to Orders
           </button>
         </div>
-      </AdminLayout>
+        {/* FULFILLMENT STATUS CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {statusConfirmModal && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-neutral-100"
+            >
+              <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-3">
+                <Truck size={24} />
+              </div>
+              <h3 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">
+                Update Fulfillment Status?
+              </h3>
+              <p className="text-xs text-neutral-500 mt-2">
+                Are you sure you want to update order <span className="font-semibold text-neutral-700">#{order?.orderNumber || order?.id}</span> directly to <span className="font-bold text-neutral-800">"{statusConfirmModal.label}"</span>?
+              </p>
+
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={() => setStatusConfirmModal(null)}
+                  className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 rounded-xl cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={async () => {
+                    const nextStatus = statusConfirmModal.targetStatus;
+                    setStatusConfirmModal(null);
+                    await handleStatusUpdate(nextStatus);
+                  }}
+                  className="px-5 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-xl shadow cursor-pointer disabled:opacity-50"
+                >
+                  Confirm Update
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+    </AdminLayout>
     );
   }
 
@@ -1567,6 +1661,53 @@ const OrderDetailAdminPage = () => {
           </div>
         </div>
       )}
+
+      {/* FULFILLMENT STATUS CONFIRMATION MODAL */}
+      <AnimatePresence>
+        {statusConfirmModal && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center border border-neutral-100"
+            >
+              <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-3">
+                <Truck size={24} />
+              </div>
+              <h3 className="font-playfair text-lg sm:text-xl font-semibold text-neutral-900">
+                Update Fulfillment Status?
+              </h3>
+              <p className="text-xs text-neutral-500 mt-2">
+                Are you sure you want to update order <span className="font-semibold text-neutral-700">#{order?.orderNumber || order?.id}</span> directly to <span className="font-bold text-neutral-800">"{statusConfirmModal.label}"</span>?
+              </p>
+
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={() => setStatusConfirmModal(null)}
+                  className="px-4 py-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 rounded-xl cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={async () => {
+                    const nextStatus = statusConfirmModal.targetStatus;
+                    setStatusConfirmModal(null);
+                    await handleStatusUpdate(nextStatus);
+                  }}
+                  className="px-5 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-xl shadow cursor-pointer disabled:opacity-50"
+                >
+                  Confirm Update
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
     </AdminLayout>
   );

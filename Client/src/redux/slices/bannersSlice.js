@@ -7,11 +7,11 @@ export const fetchBanners = createAsyncThunk('banners/fetch', async (type, { rej
 });
 
 const bannersSlice = createSlice({
-  name: 'banners', initialState: { items: [], loading: false, error: null }, reducers: {},
+  name: 'banners', initialState: { items: [], loading: false, loaded: false, error: null }, reducers: {},
   extraReducers: (builder) => {
     builder.addCase(fetchBanners.pending, (state) => { state.loading = true; })
-      .addCase(fetchBanners.fulfilled, (state, action) => { state.loading = false; state.items = action.payload; })
-      .addCase(fetchBanners.rejected, (state, action) => { state.loading = false; state.error = action.payload; });
+      .addCase(fetchBanners.fulfilled, (state, action) => { state.loading = false; state.loaded = true; state.items = action.payload; })
+      .addCase(fetchBanners.rejected, (state, action) => { state.loading = false; state.loaded = true; state.error = action.payload; });
   },
 });
 export default bannersSlice.reducer;

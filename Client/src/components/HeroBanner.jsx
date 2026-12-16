@@ -8,14 +8,8 @@ import { HeroBannerSkeleton } from './skeletons';
 
 const AUTOPLAY_INTERVAL = 4500;
 
-const FALLBACK_SLIDES = [
-  { id: 'fb-1', image: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?w=1920&q=85', alt: 'Twin A Apparels collection', ctaLink: '/products' },
-  { id: 'fb-2', image: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1920&q=85', alt: 'Twin A Apparels new arrivals', ctaLink: '/products' },
-  { id: 'fb-3', image: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=1920&q=85', alt: 'Twin A Apparels featured styles', ctaLink: '/products' },
-];
-
 const HeroBanner = () => {
-  const { items: allBanners, loading } = useSelector((s) => s.banners);
+  const { items: allBanners, loading, loaded } = useSelector((s) => s.banners);
   const [current, setCurrent] = useState(0);
 
   const slides = useMemo(() => {
@@ -23,7 +17,6 @@ const HeroBanner = () => {
       .filter((b) => b.type === 'HERO' && b.isActive !== false)
       .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0));
 
-    if (hero.length === 0) return FALLBACK_SLIDES;
     return hero.map((b, i) => ({
       id: b.id || `banner-${i}`,
       image: getImageUrl(b.image),
@@ -78,8 +71,12 @@ const HeroBanner = () => {
     touchEndX.current = null;
   };
 
-  if (loading) {
+  if (loading || !loaded) {
     return <HeroBannerSkeleton />;
+  }
+
+  if (slides.length === 0) {
+    return null;
   }
 
   return (

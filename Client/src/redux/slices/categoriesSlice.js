@@ -17,13 +17,13 @@ export const fetchCategories = createAsyncThunk('categories/fetchTree', async (_
 
 const categoriesSlice = createSlice({
   name: 'categories',
-  initialState: { items: [], loading: false, error: null },
+  initialState: { items: [], loading: false, loaded: false, error: null },
   reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(fetchCategories.pending, (state) => { state.loading = true; })
-      .addCase(fetchCategories.fulfilled, (state, action) => { state.loading = false; state.items = action.payload; })
-      .addCase(fetchCategories.rejected, (state, action) => { state.loading = false; state.error = action.payload; });
+      .addCase(fetchCategories.fulfilled, (state, action) => { state.loading = false; state.loaded = true; state.items = action.payload; })
+      .addCase(fetchCategories.rejected, (state, action) => { state.loading = false; state.loaded = true; state.error = action.payload; });
   },
 });
 export default categoriesSlice.reducer;
