@@ -45,6 +45,7 @@ const resolveColor = (name = '') => {
 const PRESET_OPTION_NAMES = [
   'Size',
   'Color',
+  'Double Color',
   'Age',
   'Pieces',
 ];

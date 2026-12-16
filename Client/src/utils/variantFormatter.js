@@ -57,7 +57,10 @@ export const formatVariantName = (rawVar) => {
 
     if (entries.length > 0) {
       return entries
-        .map(([k, v]) => (k.toLowerCase() === 'variant' ? String(v) : `${k}: ${v}`))
+        .map(([k, v]) => {
+          const cleanVal = String(v).replace(/\s*\(#[0-9a-f]{3,6}\)/gi, '').trim();
+          return k.toLowerCase() === 'variant' ? cleanVal : `${k}: ${cleanVal}`;
+        })
         .join(' · ');
     }
   }

@@ -11,6 +11,8 @@ import { checkPermission } from '../utils/rbac';
 import { getImageUrl } from '../utils/imageUrl';
 import { validateImageFile, validateImageDimensionsAndSize } from '../utils/fileValidation';
 import { safeBackdropProps } from '../utils/modalBackdrop';
+import ColorOptionEditor from '../components/ColorOptionEditor';
+import { isColorAttributeKey, isDoubleColorKey, resolveColorSwatch, formatColorDisplayLabel } from '../utils/colorUtils';
 
 const fmt = (v) => currencyJs(v, { symbol: '₹', precision: 0 }).format();
 
@@ -73,8 +75,8 @@ const VARIANT_PRESET_VALUES = {
 const VariantAttributeChips = ({ label, value, onChange, colorHex, suggestions = [] }) => {
   const [showInput, setShowInput] = useState(false);
   const [customInput, setCustomInput] = useState('');
-  const [colorPickerHex, setColorPickerHex] = useState(colorHex || '#e53e3e');
-  const isColor = label.toLowerCase() === 'color';
+  const isColor = isColorAttributeKey(label);
+  const isDoubleColor = isDoubleColorKey(label);
 
   // Resolve presets — case-insensitive + handle plural labels & partial matches
   const presets = useMemo(() => {
@@ -117,7 +119,15 @@ const VariantAttributeChips = ({ label, value, onChange, colorHex, suggestions =
         <span className="text-red-500 font-bold text-xs">*</span>
       </div>
 
-      {/* Chips row */}
+      {/* Color Editor or Chips row */}
+      {isColor ? (
+        <ColorOptionEditor
+          mode={isDoubleColor ? 'double' : 'single'}
+          value={value}
+          colorHex={colorHex}
+          onChange={onChange}
+        />
+      ) : (
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {/* + Add custom (dashed green) */}
         {showInput ? (
@@ -218,6 +228,7 @@ const VariantAttributeChips = ({ label, value, onChange, colorHex, suggestions =
           </button>
         )}
       </div>
+      )}
 
       {!value && (
         <p className="text-[11px] text-red-400 italic">Select or type a value above</p>
@@ -576,15 +587,16 @@ const VariantModal = ({ variant, variants = [], onClose, onSave, products, savin
                 ) : (
                   <div className="space-y-3">
                     {optionKeys.map(key => {
+                      const isColorKey = isColorAttributeKey(key);
                       return (
                         <VariantAttributeChips
                           key={key}
                           label={key}
                           value={attributes[key] || ''}
-                          colorHex={key.toLowerCase() === 'color' ? colorHex : null}
+                          colorHex={isColorKey ? colorHex : null}
                           onChange={(val, hex) => {
                             handleAttributeChange(key, val);
-                            if (key.toLowerCase() === 'color') setColorHex(hex || '');
+                            if (isColorKey) setColorHex(hex || '');
                           }}
                           suggestions={[]}
                         />
@@ -1358,13 +1370,18 @@ const VariantsAdminPage = () => {
                                 </td>
                                 <td className="px-4 py-3 text-neutral-800 font-medium text-xs">
                                   <div className="flex items-center gap-2">
-                                    {(variant.colorHex || variant.attributes?.Color || variant.attributes?.color) && (
-                                      <span
-                                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
-                                        style={{ background: variant.colorHex || resolveColor(variant.attributes?.Color || variant.attributes?.color) }}
-                                      />
-                                    )}
-                                    <span>{attributesStr || <span className="italic text-neutral-400">Default Variant</span>}</span>
+                                    {(() => {
+                                      const colorEntry = Object.entries(variant.attributes || {}).find(([k]) => isColorAttributeKey(k));
+                                      if (!variant.colorHex && !colorEntry) return null;
+                                      const swatch = resolveColorSwatch(colorEntry?.[1] || '', variant.colorHex, colorEntry?.[0] || '');
+                                      return (
+                                        <span
+                                          className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                                          style={{ background: swatch.background }}
+                                        />
+                                      );
+                                    })()}
+                                    <span>{attributesStr ? formatColorDisplayLabel(attributesStr) : <span className="italic text-neutral-400">Default Variant</span>}</span>
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">

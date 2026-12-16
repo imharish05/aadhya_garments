@@ -11,42 +11,7 @@ import { addLocal, openCart, setBuyNowItem } from '../redux/slices/cartSlice';
 import { toggleWishlistApi } from '../redux/slices/wishlistSlice';
 import { formatPrice } from '../utils/currency';
 import { isCartItemMatch, areVariantsEqual, getAttrCaseInsensitive } from '../utils/variantFormatter';
-
-// Color map resolver
-const resolveColor = (colorStr) => {
-  if (!colorStr) return '#C58837';
-  const c = String(colorStr).toLowerCase().trim();
-  const colorMap = {
-    black: '#111111',
-    white: '#FFFFFF',
-    red: '#E53E3E',
-    blue: '#3182CE',
-    green: '#38A169',
-    yellow: '#D69E2E',
-    gold: '#D4AF37',
-    silver: '#C0C0C0',
-    pink: '#ED64A6',
-    purple: '#805AD5',
-    orange: '#DD6B20',
-    grey: '#718096',
-    gray: '#718096',
-    brown: '#744210',
-    maroon: '#800000',
-    navy: '#000080',
-    olive: '#556B2F',
-    emerald: '#50C878',
-    beige: '#F5F5DC',
-    cream: '#FFFDD0',
-    teal: '#008080',
-    lavender: '#E6E6FA',
-    peach: '#FFDAB9',
-    burgundy: '#800020',
-    magenta: '#FF00FF',
-  };
-  if (colorMap[c]) return colorMap[c];
-  if (c.startsWith('#') || c.startsWith('rgb')) return colorStr;
-  return '#C58837';
-};
+import { isColorAttributeKey, resolveColorSwatch, formatColorDisplayLabel } from '../utils/colorUtils';
 
 // Extract option groups from product data when DB variants don't exist
 const getParsedOptionGroups = (prod) => {
@@ -573,14 +538,14 @@ const QuickViewModal = () => {
                     <div className="space-y-3">
                       {Object.entries(variantAttributeValues).map(([groupKey, values]) => {
                         if (!values || values.length === 0) return null;
-                        const isColor = groupKey.toLowerCase().includes('color') || groupKey.toLowerCase().includes('colour');
+                        const isColor = isColorAttributeKey(groupKey);
                         const selectedVal = selectedAttributes[groupKey];
 
                         return (
                           <div key={groupKey} className="space-y-1.5">
                             <div className="flex items-center justify-between text-xs">
                               <span className="font-bold text-neutral-800 uppercase text-[11px] tracking-wider">
-                                {groupKey}:{selectedVal && <span className="font-extrabold text-amber-900 capitalize ml-1">{selectedVal}</span>}
+                                {groupKey}:{selectedVal && <span className="font-extrabold text-amber-900 capitalize ml-1">{isColor ? formatColorDisplayLabel(selectedVal) : selectedVal}</span>}
                               </span>
                             </div>
 
@@ -612,6 +577,13 @@ const QuickViewModal = () => {
                                     ringStyle = 'border-dashed border-amber-400 opacity-80 hover:opacity-100 hover:scale-105 cursor-pointer';
                                   }
 
+                                  const displayVal = formatColorDisplayLabel(val);
+                                  const swatch = resolveColorSwatch(
+                                    val,
+                                    directVariantMatch?.colorHex || anyVariantWithVal?.colorHex,
+                                    groupKey
+                                  );
+
                                   return (
                                     <button
                                       key={i}
@@ -619,14 +591,14 @@ const QuickViewModal = () => {
                                       disabled={!directVariantMatch && !anyVariantWithVal}
                                       onClick={() => handleSelectAttribute(groupKey, val)}
                                       className={`relative p-0.5 rounded-full border-2 transition-all cursor-pointer ${ringStyle}`}
-                                      title={isOutOfStock ? `${val} — Out of stock` : (!directVariantMatch && anyVariantWithVal ? `Click to select variant with ${groupKey}: ${val}` : val)}
-                                      aria-label={`Select color ${val}`}
+                                      title={isOutOfStock ? `${displayVal} — Out of stock` : (!directVariantMatch && anyVariantWithVal ? `Click to select variant with ${groupKey}: ${displayVal}` : displayVal)}
+                                      aria-label={`Select color ${displayVal}`}
                                     >
                                       <span
                                         className="w-6 h-6 rounded-full inline-block flex items-center justify-center relative overflow-hidden"
                                         style={{
-                                          background: directVariantMatch?.colorHex || anyVariantWithVal?.colorHex || resolveColor(val),
-                                          boxShadow: 'inset 0 0 0 1.5px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12)'
+                                          background: swatch.background,
+                                          boxShadow: 'inset 0 0 0 1.5px rgba(0,0,0,0.22), 0 1px 3px rgba(0,0,0,0.12)'
                                         }}
                                       >
                                         {isOutOfStock && (
@@ -635,7 +607,7 @@ const QuickViewModal = () => {
                                           </span>
                                         )}
                                         {isSelected && (
-                                          <Check size={12} className={['white', 'cream', 'beige', 'yellow', 'gold'].includes(val.toLowerCase()) ? 'text-black' : 'text-white'} />
+                                          <Check size={12} className={swatch.isLight ? 'text-black' : 'text-white'} />
                                         )}
                                       </span>
                                     </button>

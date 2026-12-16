@@ -42,36 +42,11 @@ import ProductCard from '../components/ProductCard';
 import { formatPrice } from '../utils/currency';
 import { getPlaceholderSvg } from '../utils/placeholder';
 import { isCartItemMatch, areVariantsEqual, getAttrCaseInsensitive } from '../utils/variantFormatter';
+import { isColorAttributeKey, resolveColorSwatch, formatColorDisplayLabel } from '../utils/colorUtils';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
 import { fetchProductReviews, createReview, updateReview, deleteReview } from '../redux/slices/reviewsSlice';
-
-/** Map common color names → CSS color / gradient values for swatch circles */
-const COLOR_MAP = {
-  red: '#e53e3e', crimson: '#dc143c', maroon: '#800000', pink: '#f687b3', rose: '#f43f5e', magenta: '#d53f8c', hotpink: '#ff69b4', blush: '#ffb6c1',
-  blue: '#3b82f6', navy: '#1e3a8a', cobalt: '#0047ab', royal: '#4169e1', sky: '#38bdf8', cyan: '#06b6d4', teal: '#0d9488', aqua: '#00ffff',
-  green: '#22c55e', olive: '#6b8e23', mint: '#3eb489', emerald: '#10b981', forest: '#228b22', lime: '#84cc16', sage: '#9dc183',
-  yellow: '#f59e0b', gold: '#b8860b', amber: '#f59e0b', lemon: '#fff44f', mustard: '#ffdb58',
-  orange: '#f97316', coral: '#ff6b6b', salmon: '#fa8072', peach: '#ffcba4',
-  purple: '#9333ea', lavender: '#c4b5fd', violet: '#7c3aed', indigo: '#6366f1', mauve: '#9f8fba', plum: '#8b008b', lilac: '#c8a2c8', burgundy: '#800020',
-  brown: '#92400e', tan: '#d2b48c', beige: '#f5f5dc', caramel: '#c68642', chocolate: '#7b3f00', coffee: '#6f4e37',
-  black: '#111111', charcoal: '#374151', grey: '#9ca3af', gray: '#9ca3af', silver: '#c0c0c0', ash: '#b2beb5', steel: '#4682b4', neutral: '#d1d5db',
-  white: '#f9fafb', cream: '#fffdd0', ivory: '#fffff0', off: '#faf9f6', clear: 'linear-gradient(135deg,#e2e8f0 0%,#cbd5e1 100%)', 'pastel blue': '#90caf9',
-  multicolor: 'linear-gradient(135deg,#e53e3e 0%,#f59e0b 25%,#22c55e 50%,#3b82f6 75%,#9333ea 100%)',
-  multi: 'linear-gradient(135deg,#e53e3e 0%,#f59e0b 25%,#22c55e 50%,#3b82f6 75%,#9333ea 100%)',
-  printed: 'linear-gradient(135deg,#f687b3 0%,#f59e0b 33%,#38bdf8 66%,#22c55e 100%)',
-};
-
-/** Resolve a color name / value to a CSS background string */
-const resolveColor = (name = '') => {
-  const lower = name.toLowerCase().trim();
-  if (COLOR_MAP[lower]) return COLOR_MAP[lower];
-  for (const [key, val] of Object.entries(COLOR_MAP)) {
-    if (lower.includes(key)) return val;
-  }
-  return lower; // fallback — may be a valid CSS color
-};
 
 const ProductDetailsPage = () => {
   const { slug } = useParams();
@@ -976,13 +951,13 @@ const ProductDetailsPage = () => {
             {product.variants && product.variants.length > 0 && variantAttributeKeys.map(key => {
               const currentVal = selectedAttributes[key];
               const values = variantAttributeValues[key] || [];
-              const isColorKey = key.toLowerCase() === 'color' || key.toLowerCase() === 'colour';
+              const isColorKey = isColorAttributeKey(key);
 
               return (
                 <div key={key} className="space-y-2.5">
                   {/* Header: KEY: Value */}
                   <p className="font-extrabold text-sm text-neutral-900 tracking-wider uppercase">
-                    {key}: {currentVal && <span className="text-[#964B00] font-bold ml-1.5 normal-case">{currentVal}</span>}
+                    {key}: {currentVal && <span className="text-[#964B00] font-bold ml-1.5 normal-case">{isColorKey ? formatColorDisplayLabel(currentVal) : currentVal}</span>}
                   </p>
 
                   {isColorKey ? (
@@ -1001,10 +976,13 @@ const ProductDetailsPage = () => {
                           ? (directVariantMatch.stock !== undefined && parseInt(directVariantMatch.stock, 10) <= 0)
                           : (anyVariantWithVal && anyVariantWithVal.stock !== undefined ? parseInt(anyVariantWithVal.stock, 10) <= 0 : false);
                         const isSelected = String(currentVal || '').toLowerCase() === String(val).toLowerCase();
-                        const cssColor = directVariantMatch?.colorHex || anyVariantWithVal?.colorHex || resolveColor(val);
-                        const isGradient = cssColor.includes('gradient');
-                        const lowerVal = val.toLowerCase();
-                        const isLightColor = ['white', 'cream', 'beige', 'ivory', 'off', 'yellow', 'lemon'].some(c => lowerVal.includes(c)) || cssColor === '#f9fafb' || cssColor === '#ffffff';
+                        const displayVal = formatColorDisplayLabel(val);
+                        const swatch = resolveColorSwatch(
+                          val,
+                          directVariantMatch?.colorHex || anyVariantWithVal?.colorHex,
+                          key
+                        );
+                        const isLightColor = swatch.isLight;
 
                         return (
                           <button
@@ -1012,9 +990,9 @@ const ProductDetailsPage = () => {
                             type="button"
                             disabled={!directVariantMatch && !anyVariantWithVal}
                             onClick={() => handleSelectAttribute(key, val)}
-                            title={isOutOfStock ? `${val} — Out of stock` : (!directVariantMatch && anyVariantWithVal ? `Click to select variant with ${key}: ${val}` : val)}
+                            title={isOutOfStock ? `${displayVal} — Out of stock` : (!directVariantMatch && anyVariantWithVal ? `Click to select variant with ${key}: ${displayVal}` : displayVal)}
                             className="relative group focus-visible:outline-none cursor-pointer"
-                            aria-label={`Select ${key} ${val}`}
+                            aria-label={`Select ${key} ${displayVal}`}
                           >
                             <span
                               className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
@@ -1027,10 +1005,10 @@ const ProductDetailsPage = () => {
                                 className={`w-full h-full rounded-full flex items-center justify-center shadow-md relative overflow-hidden ${
                                   isOutOfStock && !isSelected ? 'opacity-40' : ''
                                 }`}
-                                style={isGradient
-                                  ? { background: cssColor, boxShadow: 'inset 0 0 0 1.5px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12)' }
-                                  : { backgroundColor: cssColor, boxShadow: 'inset 0 0 0 1.5px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12)' }
-                                }
+                                style={{
+                                  background: swatch.background,
+                                  boxShadow: 'inset 0 0 0 1.5px rgba(0,0,0,0.22), 0 1px 3px rgba(0,0,0,0.12)'
+                                }}
                               >
                                 {isOutOfStock && (
                                   <span className="absolute inset-0 rounded-full overflow-hidden">

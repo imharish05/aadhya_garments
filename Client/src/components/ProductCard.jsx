@@ -9,6 +9,7 @@ import { formatPrice } from '../utils/currency';
 import { getPlaceholderSvg } from '../utils/placeholder';
 import { getImageUrl } from '../utils/imageUrl';
 import { isCartItemMatch } from '../utils/variantFormatter';
+import { isColorAttributeKey, resolveColorSwatch, formatColorDisplayLabel } from '../utils/colorUtils';
 import { toast } from 'react-hot-toast';
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -17,27 +18,6 @@ import { toast } from 'react-hot-toast';
    Products with more than one variant show "Select options" (opens the
    product page); single-variant products add straight to cart.
 ──────────────────────────────────────────────────────────────────────────── */
-
-const COLOR_MAP = {
-  red: '#e53e3e', crimson: '#dc143c', maroon: '#800000', pink: '#f687b3', rose: '#f43f5e', magenta: '#d53f8c',
-  blue: '#3b82f6', navy: '#1e3a8a', cobalt: '#0047ab', royal: '#4169e1', sky: '#38bdf8', cyan: '#06b6d4', teal: '#0d9488',
-  green: '#22c55e', olive: '#6b8e23', mint: '#3eb489', emerald: '#10b981', forest: '#228b22', lime: '#84cc16',
-  yellow: '#f59e0b', gold: '#b8860b', amber: '#f59e0b', lemon: '#fff44f',
-  orange: '#f97316', coral: '#ff6b6b', salmon: '#fa8072',
-  purple: '#9333ea', lavender: '#c4b5fd', violet: '#7c3aed', indigo: '#6366f1', mauve: '#9f8fba', plum: '#8b008b', lilac: '#c8a2c8',
-  brown: '#92400e', tan: '#d2b48c', beige: '#f5f5dc', caramel: '#c68642',
-  black: '#111111', charcoal: '#374151', grey: '#9ca3af', gray: '#9ca3af', silver: '#c0c0c0', steel: '#4682b4', neutral: '#d1d5db',
-  white: '#f9fafb', cream: '#fffdd0', ivory: '#fffff0', off: '#faf9f6',
-  multicolor: 'linear-gradient(135deg,#e53e3e,#f59e0b,#22c55e,#3b82f6,#9333ea)',
-  multi: 'linear-gradient(135deg,#e53e3e,#f59e0b,#22c55e,#3b82f6,#9333ea)',
-};
-
-const resolveColor = (name = '') => {
-  const lower = String(name).toLowerCase().trim();
-  if (COLOR_MAP[lower]) return COLOR_MAP[lower];
-  for (const [key, val] of Object.entries(COLOR_MAP)) if (lower.includes(key)) return val;
-  return lower;
-};
 
 const parseJSON = (value, fallback) => {
   if (value === null || value === undefined) return fallback;
@@ -54,7 +34,7 @@ const attrsOf = v => {
 };
 
 const clean = v => v !== undefined && v !== null && v !== '' && v !== 'undefined' && v !== 'null';
-const isColorKey = k => ['color', 'colour', 'colors', 'colours'].includes(String(k).toLowerCase());
+const isColorKey = isColorAttributeKey;
 const singular = k => {
   const l = String(k).toLowerCase();
   if (l === 'sizes') return 'size';
@@ -274,14 +254,17 @@ const ProductCard = React.memo(({ product, index = 0, compactMobile = false }) =
           <div className="mt-2 flex items-center gap-2">
             {dots.length > 1 && (
               <span className="flex items-center" aria-hidden="true">
-                {dots.map((d, i) => (
-                  <span
-                    key={d.name}
-                    title={d.name}
-                    className="-ml-1 h-3.5 w-3.5 rounded-full border border-white ring-1 ring-black/15 first:ml-0"
-                    style={{ background: d.hex || resolveColor(d.name), zIndex: SHOW_DOTS - i }}
-                  />
-                ))}
+                {dots.map((d, i) => {
+                  const swatch = resolveColorSwatch(d.name, d.hex, 'color');
+                  return (
+                    <span
+                      key={d.name}
+                      title={formatColorDisplayLabel(d.name)}
+                      className="-ml-1 h-3.5 w-3.5 rounded-full border border-white ring-1 ring-black/15 first:ml-0"
+                      style={{ background: swatch.background, zIndex: SHOW_DOTS - i }}
+                    />
+                  );
+                })}
               </span>
             )}
             <p className="truncate font-inter text-[11px] font-medium text-[#7A5F28]">

@@ -13,32 +13,12 @@ import { createProduct, updateProduct, fetchAdminProducts } from '../redux/slice
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import { validateImageFile, validateImageDimensionsAndSize } from '../utils/fileValidation';
+import ColorOptionEditor from '../components/ColorOptionEditor';
+import { isColorAttributeKey, isDoubleColorKey, resolveSingleColor, parseDoubleColorParts } from '../utils/colorUtils';
 
-const COLOR_MAP = {
-  red: '#e53e3e', crimson: '#dc143c', maroon: '#800000', pink: '#f687b3', rose: '#f43f5e', magenta: '#d53f8c', hotpink: '#ff69b4', blush: '#ffb6c1',
-  blue: '#3b82f6', navy: '#1e3a8a', cobalt: '#0047ab', royal: '#4169e1', sky: '#38bdf8', cyan: '#06b6d4', teal: '#0d9488', aqua: '#00ffff',
-  green: '#22c55e', olive: '#6b8e23', mint: '#3eb489', emerald: '#10b981', forest: '#228b22', lime: '#84cc16', sage: '#9dc183',
-  yellow: '#f59e0b', gold: '#b8860b', amber: '#f59e0b', lemon: '#fff44f', mustard: '#ffdb58',
-  orange: '#f97316', coral: '#ff6b6b', salmon: '#fa8072', peach: '#ffcba4',
-  purple: '#9333ea', lavender: '#c4b5fd', violet: '#7c3aed', indigo: '#6366f1', mauve: '#9f8fba', plum: '#8b008b', lilac: '#c8a2c8', burgundy: '#800020',
-  brown: '#92400e', tan: '#d2b48c', beige: '#f5f5dc', caramel: '#c68642', chocolate: '#7b3f00', coffee: '#6f4e37',
-  black: '#111111', charcoal: '#374151', grey: '#9ca3af', gray: '#9ca3af', silver: '#c0c0c0', ash: '#b2beb5', steel: '#4682b4', neutral: '#d1d5db',
-  white: '#ffffff', cream: '#fffdd0', ivory: '#fffff0', off: '#faf9f6', clear: 'linear-gradient(135deg,#e2e8f0 0%,#cbd5e1 100%)', 'pastel blue': '#90caf9',
-  multicolor: 'linear-gradient(135deg,#e53e3e 0%,#f59e0b 25%,#22c55e 50%,#3b82f6 75%,#9333ea 100%)',
-  multi: 'linear-gradient(135deg,#e53e3e 0%,#f59e0b 25%,#22c55e 50%,#3b82f6 75%,#9333ea 100%)',
-};
+const resolveColor = (name = '') => resolveSingleColor(parseDoubleColorParts(name)[0] || name);
 
-const resolveColor = (name = '') => {
-  if (!name) return '#cccccc';
-  const lower = String(name).toLowerCase().trim();
-  if (COLOR_MAP[lower]) return COLOR_MAP[lower];
-  for (const [key, val] of Object.entries(COLOR_MAP)) {
-    if (lower.includes(key)) return val;
-  }
-  return lower;
-};
-
-const PRESET_OPTION_NAMES = ['Size', 'Color', 'Age', 'Pieces'];
+const PRESET_OPTION_NAMES = ['Size', 'Color', 'Double Color', 'Age', 'Pieces'];
 
 const PRESET_VALUES_BY_OPTION = {
   Size: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'FREE SIZE'],
@@ -313,7 +293,7 @@ const ProductFormAdminPage = () => {
               if (attrValueMap.size > 0) {
                 setOptionRows(Array.from(attrValueMap.entries()).map(([keyStr, valSet], i) => {
                   const valStr = Array.from(valSet).join(', ');
-                  const isSingleColor = keyStr.toLowerCase() === 'color' && valSet.size === 1;
+                  const isSingleColor = isColorAttributeKey(keyStr) && valSet.size === 1;
                   return {
                     id: Date.now() + i,
                     optionName: keyStr,
@@ -457,7 +437,7 @@ const ProductFormAdminPage = () => {
             .split(',')
             .map(v => v.trim())
             .filter(Boolean);
-      const isColorRow = String(r.optionName).trim().toLowerCase() === 'color';
+      const isColorRow = isColorAttributeKey(r.optionName);
       return {
         name: String(r.optionName).trim(),
         values: vals.length > 0 ? vals : ['Default'],
@@ -481,7 +461,7 @@ const ProductFormAdminPage = () => {
         let hasExplicitHex = false;
         combo.forEach(c => {
           attributes[c.name] = c.value;
-          if (c.name.toLowerCase() === 'color') {
+          if (isColorAttributeKey(c.name)) {
             hasExplicitHex = Boolean(c.hasExplicitSingleHex);
             resolvedComboColorHex = c.colorHex || resolveColor(c.value);
           }
@@ -1209,7 +1189,8 @@ const ProductFormAdminPage = () => {
                 <div className="space-y-4">
                   {optionRows.map((row) => {
                     const optName = String(row.optionName || '');
-                    const isColor = optName.toLowerCase() === 'color';
+                    const isColor = isColorAttributeKey(optName);
+                    const isDoubleColor = isDoubleColorKey(optName);
                     const selectedValue = Array.isArray(row.optionValue)
                       ? (row.optionValue[0] || '').trim()
                       : (String(row.optionValue || '').split(',')[0] || '').trim();
@@ -1257,10 +1238,13 @@ const ProductFormAdminPage = () => {
                           <OptionTypeSelect
                             value={row.optionName}
                             onChange={(val) => {
-                              const wasColor = String(row.optionName || '').toLowerCase() === 'color';
-                              const willBeColor = String(val || '').toLowerCase() === 'color';
+                              const wasColor = isColorAttributeKey(row.optionName);
+                              const willBeColor = isColorAttributeKey(val);
+                              const wasDouble = isDoubleColorKey(row.optionName);
+                              const willBeDouble = isDoubleColorKey(val);
                               updateOptionRow(row.id, 'optionName', val);
-                              if (wasColor && !willBeColor) {
+                              if ((wasColor && !willBeColor) || (wasDouble !== willBeDouble)) {
+                                updateOptionRow(row.id, 'optionValue', '');
                                 updateOptionRow(row.id, 'savedColorHex', null);
                               }
                             }}
@@ -1271,73 +1255,15 @@ const ProductFormAdminPage = () => {
                         {/* Presets & Values */}
                         <div className="pt-2 border-t border-neutral-100">
                           {isColor ? (
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between">
-                                <label className="text-[11px] font-semibold text-neutral-700">Select Garment Color</label>
-                                {selectedValue && (
-                                  <span className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1.5">
-                                    <span
-                                      className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                                      style={{ background: row.savedColorHex || resolveColor(selectedValue) }}
-                                    />
-                                    {selectedValue} ({row.savedColorHex || resolveColor(selectedValue)})
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Visual Color Swatches */}
-                              <div className="flex flex-wrap gap-2 pt-1">
-                                {presets.map((val) => {
-                                  const hex = resolveColor(val);
-                                  const isSelected = selectedValue.toLowerCase() === val.toLowerCase();
-                                  return (
-                                    <button
-                                      key={val}
-                                      type="button"
-                                      onClick={() => toggleValue(val, hex)}
-                                      className={`group relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
-                                        isSelected
-                                          ? 'border-brand-gold bg-amber-50/60 shadow-sm ring-1 ring-brand-gold'
-                                          : 'border-neutral-200 hover:border-neutral-300 bg-white hover:bg-neutral-50'
-                                      }`}
-                                    >
-                                      <span
-                                        className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0 shadow-xs"
-                                        style={{ background: hex }}
-                                      />
-                                      <span className={isSelected ? 'text-amber-950 font-bold' : 'text-neutral-700'}>{val}</span>
-                                      {isSelected && <Check size={12} className="text-amber-700 ml-0.5" />}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-
-                              {/* Custom Hex Code Picker */}
-                              <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
-                                <label className="text-[11px] font-semibold text-neutral-600 shrink-0">Custom Hex:</label>
-                                <div className="flex items-center gap-2 flex-1">
-                                  <input
-                                    type="color"
-                                    value={row.savedColorHex || (selectedValue ? resolveColor(selectedValue) : '#8B0000')}
-                                    onChange={(e) => {
-                                      const hex = e.target.value;
-                                      updateOptionRow(row.id, 'savedColorHex', hex);
-                                      if (!selectedValue) {
-                                        updateOptionRow(row.id, 'optionValue', 'Custom');
-                                      }
-                                    }}
-                                    className="w-8 h-8 rounded border border-neutral-300 cursor-pointer p-0.5 bg-white"
-                                  />
-                                  <input
-                                    type="text"
-                                    value={row.savedColorHex || ''}
-                                    onChange={(e) => updateOptionRow(row.id, 'savedColorHex', e.target.value)}
-                                    placeholder="#8B0000"
-                                    className="border border-neutral-300 px-2.5 py-1 text-xs rounded-md font-mono text-neutral-800 uppercase max-w-[100px] bg-white"
-                                  />
-                                </div>
-                              </div>
-                            </div>
+                            <ColorOptionEditor
+                              mode={isDoubleColor ? 'double' : 'single'}
+                              value={selectedValue}
+                              colorHex={row.savedColorHex}
+                              onChange={(nextVal, nextHex) => {
+                                updateOptionRow(row.id, 'optionValue', nextVal);
+                                updateOptionRow(row.id, 'savedColorHex', nextHex);
+                              }}
+                            />
                           ) : (
                             <div className="space-y-2">
                               <label className="block text-[11px] font-semibold text-neutral-700">
