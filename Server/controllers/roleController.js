@@ -99,6 +99,21 @@ const createRole = async (req, res) => {
   }
 };
 
+const isSuperAdminRoleRecord = (role) => {
+  if (!role) return false;
+  const normalized = String(role.name || '').toLowerCase().replace(/[\s_-]/g, '');
+  let perms = role.permissions || {};
+  if (typeof perms === 'string') {
+    try { perms = JSON.parse(perms); } catch (e) { perms = {}; }
+  }
+  return (
+    normalized === 'superadmin' ||
+    normalized === 'admin' ||
+    normalized === 'systemadmin' ||
+    perms?.all === true
+  );
+};
+
 /**
  * PUT /api/roles/:id - Update role permissions
  */
@@ -107,6 +122,9 @@ const updateRole = async (req, res) => {
     const role = await Role.findByPk(req.params.id);
     if (!role) {
       return res.status(404).json({ success: false, message: 'Role not found' });
+    }
+    if (isSuperAdminRoleRecord(role)) {
+      return res.status(403).json({ success: false, message: 'Cannot edit Super Admin system role' });
     }
 
     const { name, permissions } = req.body;
@@ -157,7 +175,7 @@ const deleteRole = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Role not found' });
     }
 
-    if (role.name === 'Super Admin') {
+    if (isSuperAdminRoleRecord(role)) {
       return res.status(403).json({ success: false, message: 'Cannot delete Super Admin system role' });
     }
 

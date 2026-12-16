@@ -13,6 +13,25 @@ const isValidAdminName = (name) => {
 
 const isValidEmail = (email) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(String(email || '').trim());
 
+const isSuperAdminAccount = (user) => {
+  if (!user) return false;
+  const roleName = typeof user.role === 'string' ? user.role : (user.role?.name || '');
+  const normalizedRole = String(roleName).toLowerCase().replace(/[\s_-]/g, '');
+  const email = String(user.email || '').toLowerCase().trim();
+  let perms = user.role?.permissions || user.permissions || {};
+  if (typeof perms === 'string') {
+    try { perms = JSON.parse(perms); } catch (e) { perms = {}; }
+  }
+  return (
+    normalizedRole === 'superadmin' ||
+    normalizedRole === 'admin' ||
+    normalizedRole === 'systemadmin' ||
+    perms?.all === true ||
+    email === 'admin@twinapparels.com' ||
+    email === 'admin@twinaapparels.com'
+  );
+};
+
 // GET /api/admin-users - Fetch all admin/staff users with their associated Role
 router.get('/', verifyAdmin, hasPermission('view_admin_users'), async (req, res) => {
   try {
@@ -92,9 +111,14 @@ router.post('/', verifyAdmin, hasPermission('manage_admin_users'), async (req, r
 // PUT /api/admin-users/:id - Update admin/staff user
 router.put('/:id', verifyAdmin, hasPermission('manage_admin_users'), async (req, res) => {
   try {
-    const user = await AdminUser.findByPk(req.params.id);
+    const user = await AdminUser.findByPk(req.params.id, {
+      include: [{ model: Role, as: 'role', attributes: ['id', 'name', 'permissions'] }]
+    });
     if (!user) {
       return res.status(404).json({ success: false, message: 'Staff user not found' });
+    }
+    if (isSuperAdminAccount(user)) {
+      return res.status(403).json({ success: false, message: 'Cannot edit Super Admin user' });
     }
 
     const { name, email, password, roleId, isActive } = req.body;
@@ -159,10 +183,16 @@ router.put('/:id', verifyAdmin, hasPermission('manage_admin_users'), async (req,
 router.delete('/:id', verifyAdmin, hasPermission('manage_admin_users'), async (req, res) => {
   try {
     const targetId = Number(req.params.id);
-    const user = await AdminUser.findByPk(targetId);
+    const user = await AdminUser.findByPk(targetId, {
+      include: [{ model: Role, as: 'role', attributes: ['id', 'name', 'permissions'] }]
+    });
 
     if (!user) {
       return res.status(404).json({ success: false, message: 'Staff user not found' });
+    }
+
+    if (isSuperAdminAccount(user)) {
+      return res.status(403).json({ success: false, message: 'Cannot delete Super Admin user' });
     }
 
     if (req.admin && req.admin.id === targetId) {

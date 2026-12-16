@@ -99,6 +99,17 @@ const RolesPermissionsAdminPage = () => {
     fetchRoles();
   }, []);
 
+  const isSuperAdminRole = (roleObj) => {
+    if (!roleObj) return false;
+    const normalized = String(roleObj.name || '').toLowerCase().replace(/[\s_-]/g, '');
+    return (
+      normalized === 'superadmin' ||
+      normalized === 'admin' ||
+      normalized === 'systemadmin' ||
+      roleObj.permissions?.all === true
+    );
+  };
+
   const fetchRoles = async () => {
     setLoading(true);
     try {
@@ -110,11 +121,12 @@ const RolesPermissionsAdminPage = () => {
             try { parsedPerms = JSON.parse(parsedPerms); } catch (e) { parsedPerms = {}; }
           }
           const roleDisplayName = (r.name && r.name.trim()) ? r.name.trim() : ((r.role_name && r.role_name.trim()) ? r.role_name.trim() : ((r.roleName && r.roleName.trim()) ? r.roleName.trim() : `Role #${r.id}`));
+          const normalizedPerms = parsedPerms || {};
           return {
             id: r.id,
             name: roleDisplayName,
-            permissions: parsedPerms || {},
-            isSystem: r.name === 'Super Admin' || r.name === 'Admin'
+            permissions: normalizedPerms,
+            isSystem: isSuperAdminRole({ name: roleDisplayName, permissions: normalizedPerms })
           };
         });
         setRoles(fetchedRoles);
@@ -262,7 +274,7 @@ const RolesPermissionsAdminPage = () => {
 
   // Count granted permissions for table badge
   const getPermissionsBadge = (roleObj) => {
-    if (roleObj.name === 'Super Admin' || roleObj.permissions?.all) {
+    if (isSuperAdminRole(roleObj)) {
       return <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-3 py-1 rounded-full">All (*)</span>;
     }
     let count = 0;
@@ -382,7 +394,7 @@ const RolesPermissionsAdminPage = () => {
 
                     {canManageRoles && (
                       <td className="py-4 px-4 text-right">
-                        {r.name === 'Super Admin' ? (
+                        {isSuperAdminRole(r) ? (
                           <span className="text-xs text-neutral-400 italic font-medium">System Default</span>
                         ) : (
                           <div className="flex items-center justify-end gap-2">

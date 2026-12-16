@@ -250,6 +250,23 @@ const AdminUsersAdminPage = () => {
     setShowEditModal(true);
   };
 
+  const isSuperAdminUser = (u) => {
+    if (!u) return false;
+    const roleObj = typeof u.role === 'object' ? u.role : roles.find(r => Number(r.id) === Number(u.roleId));
+    const roleName = typeof u.role === 'string' ? u.role : (roleObj?.name || '');
+    const normalizedRole = String(roleName).toLowerCase().replace(/[\s_-]/g, '');
+    const email = String(u.email || '').toLowerCase().trim();
+    return (
+      normalizedRole === 'superadmin' ||
+      normalizedRole === 'admin' ||
+      normalizedRole === 'systemadmin' ||
+      roleObj?.permissions?.all === true ||
+      u.permissions?.all === true ||
+      email === 'admin@twinapparels.com' ||
+      email === 'admin@twinaapparels.com'
+    );
+  };
+
   const getRoleBadge = (roleName) => {
     const normalized = String(roleName || '').toLowerCase().replace(/[\s_-]/g, '');
     if (normalized === 'superadmin' || normalized === 'admin') {
@@ -358,6 +375,7 @@ const AdminUsersAdminPage = () => {
               ) : filteredUsers.map(u => {
                 const roleObj = typeof u.role === 'object' ? u.role : roles.find(r => Number(r.id) === Number(u.roleId));
                 const roleName = typeof u.role === 'string' ? u.role : (roleObj?.name || 'Staff User');
+                const isSuperAdmin = isSuperAdminUser(u);
 
                 return (
                   <tr key={u.id} className="hover:bg-neutral-50/70 transition-colors">
@@ -380,10 +398,10 @@ const AdminUsersAdminPage = () => {
 
                     <td className="py-3.5 px-4 text-center">
                       <button
-                        onClick={() => canManageAdminUsers && handleToggleStatus(u)}
-                        disabled={!canManageAdminUsers}
+                        onClick={() => canManageAdminUsers && !isSuperAdmin && handleToggleStatus(u)}
+                        disabled={!canManageAdminUsers || isSuperAdmin}
                         className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors flex items-center gap-1 mx-auto ${
-                          canManageAdminUsers ? 'cursor-pointer' : 'cursor-not-allowed opacity-80'
+                          canManageAdminUsers && !isSuperAdmin ? 'cursor-pointer' : 'cursor-not-allowed opacity-80'
                         } ${
                           u.isActive 
                             ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' 
@@ -397,22 +415,26 @@ const AdminUsersAdminPage = () => {
 
                     {canManageAdminUsers && (
                       <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => openEditModal(u)}
-                            className="p-1.5 text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 rounded-lg"
-                            title="Edit User"
-                          >
-                            <Edit3 size={15} />
-                          </button>
-                          <button
-                            onClick={() => { setSelectedUser(u); setShowDeleteModal(true); }}
-                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg"
-                            title="Delete User"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
+                        {isSuperAdmin ? (
+                          <span className="text-xs text-neutral-400 italic font-medium">System Default</span>
+                        ) : (
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => openEditModal(u)}
+                              className="p-1.5 text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 rounded-lg"
+                              title="Edit User"
+                            >
+                              <Edit3 size={15} />
+                            </button>
+                            <button
+                              onClick={() => { setSelectedUser(u); setShowDeleteModal(true); }}
+                              className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                              title="Delete User"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     )}
                   </tr>
