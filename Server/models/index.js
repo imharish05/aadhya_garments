@@ -34,6 +34,8 @@ const TrendingCache     = require('./TrendingCache');
 const SiteSetting       = require('./SiteSetting');
 const InventoryMovementLog = require('./InventoryMovementLog');
 const ContactEnquiry    = require('./ContactEnquiry');
+const EmailCampaign     = require('./EmailCampaign');
+const EmailQueue        = require('./EmailQueue');
 
 // ── Associations ─────────────────────────────────────────────────────────────
 
@@ -112,6 +114,12 @@ Customer.hasMany(SupportTicket,    { foreignKey: 'customerId', as: 'tickets' });
 SupportTicket.belongsTo(Customer,  { foreignKey: 'customerId', as: 'customer' });
 SupportTicket.belongsTo(Order,     { foreignKey: 'orderId', as: 'order' });
 
+// EmailCampaign ↔ EmailQueue ↔ Customer
+EmailCampaign.hasMany(EmailQueue, { foreignKey: 'campaignId', as: 'queueItems', onDelete: 'CASCADE' });
+EmailQueue.belongsTo(EmailCampaign, { foreignKey: 'campaignId', as: 'campaign', onDelete: 'CASCADE' });
+Customer.hasMany(EmailQueue, { foreignKey: 'customerId', as: 'emailQueueItems', onDelete: 'CASCADE' });
+EmailQueue.belongsTo(Customer, { foreignKey: 'customerId', as: 'customer', onDelete: 'CASCADE' });
+
 module.exports = {
   sequelize,
   Role, AdminUser, Customer, CustomerAddress,
@@ -122,5 +130,5 @@ module.exports = {
   Wishlist,
   SupportTicket, Banner,
   Review, MarketingMessage, SearchKeyword, TrendingCache, SiteSetting, InventoryMovementLog,
-  ContactEnquiry,
+  ContactEnquiry, EmailCampaign, EmailQueue,
 };

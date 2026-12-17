@@ -1958,6 +1958,212 @@ const sendLowStockAdminAlert = async (lowStockItems = []) => {
   }
 };
 
+let promoTransporter = null;
+
+const createPromoTransporter = () => {
+  if (!promoTransporter) {
+    const user = process.env.PROMO_EMAIL_USER || process.env.EMAIL_USER;
+    const pass = process.env.PROMO_EMAIL_PASS || process.env.EMAIL_PASS;
+    promoTransporter = nodemailer.createTransport({
+      service: 'gmail',
+      pool: true,
+      maxConnections: 1,
+      maxMessages: 50,
+      rateDelta: 1000,
+      rateLimit: 2,
+      auth: { user, pass },
+    });
+  }
+  return promoTransporter;
+};
+
+const escapeHtml = (str = '') => String(str)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+/**
+ * Send Promotional Showcase Email (Best Sellers / New Arrivals) via dedicated rate-limited transporter.
+ */
+const sendPromoShowcaseEmail = async ({
+  to,
+  customerName = 'Valued Customer',
+  type = 'best_sellers',
+  subject,
+  introMessage = '',
+  products = [],
+  coupon = null,
+  unsubscribeUrl = '',
+}) => {
+  const transporter = createPromoTransporter();
+  const logoAtt = getBrandLogoAttachment();
+  const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const badgeLabel = type === 'new_arrivals'
+    ? 'NEW ARRIVALS'
+    : type === 'coupon'
+    ? 'EXCLUSIVE OFFER'
+    : 'BEST SELLERS';
+  const defaultTitle = type === 'new_arrivals'
+    ? 'Just Dropped For You'
+    : type === 'coupon'
+    ? 'A Special Gift Just For You'
+    : 'Customer Favorites & Best Sellers';
+  const fromEmail = process.env.PROMO_EMAIL_USER || process.env.EMAIL_USER;
+
+  let couponCardHtml = '';
+  if (type === 'coupon' && coupon) {
+    const offerText = coupon.type === 'PERCENT'
+      ? `${Number(coupon.value || 0)}% OFF`
+      : coupon.type === 'FREE_SHIPPING'
+      ? 'FREE SHIPPING'
+      : `₹${Number(coupon.value || 0).toLocaleString('en-IN')} OFF`;
+    const minOrder = Number(coupon.minOrderValue || 0);
+    const expiryStr = coupon.validUntil
+      ? new Date(coupon.validUntil).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      : '';
+    couponCardHtml = `
+      <div style="margin:0 0 24px;padding:22px 20px;background-color:#FAF7F0;border:2px dashed #C9A24B;border-radius:12px;text-align:center;">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.16em;color:#996822;text-transform:uppercase;">
+          Use Promo Code At Checkout
+        </p>
+        <p style="margin:0 0 10px;font-size:26px;font-weight:800;letter-spacing:0.14em;color:#111827;font-family:monospace;">
+          ${escapeHtml(coupon.code)}
+        </p>
+        <p style="margin:0 0 6px;font-size:18px;font-weight:700;color:#996822;">
+          ${escapeHtml(offerText)}
+        </p>
+        ${coupon.description ? `<p style="margin:0 0 8px;font-size:13px;color:#4B5563;">${escapeHtml(coupon.description)}</p>` : ''}
+        <p style="margin:0;font-size:11px;color:#6B7280;">
+          ${minOrder > 0 ? `Min. order &#8377;${minOrder.toLocaleString('en-IN')} &bull; ` : ''}
+          ${expiryStr ? `Valid until ${escapeHtml(expiryStr)}` : ''}
+        </p>
+      </div>
+    `;
+  }
+
+  const attachments = logoAtt ? [logoAtt] : [];
+
+  const productCardsHtml = (products || []).slice(0, 6).map((p, idx) => {
+    const price = Number(p.price || 0);
+    const comparePrice = p.comparePrice ? Number(p.comparePrice) : null;
+    const productUrl = `${clientUrl}/products/${encodeURIComponent(p.slug || p.id)}`;
+    const rawImg = p.imagePath || p.imageUrl || '';
+    let imgSrc = '';
+
+    if (rawImg) {
+      if (/^https?:\/\//i.test(rawImg) && !rawImg.includes('localhost') && !rawImg.includes('127.0.0.1')) {
+        imgSrc = rawImg;
+      } else {
+        // Resolve local file in Server/uploads or Client/public so Gmail renders it via CID even from localhost
+        const relPath = rawImg.replace(/^https?:\/\/[^/]+/i, '').replace(/^\/+/, '');
+        const candidatePaths = [
+          path.join(__dirname, '..', relPath),
+          path.join(__dirname, '../../Client/public', relPath),
+        ];
+        const localFile = candidatePaths.find(fp => fs.existsSync(fp));
+        if (localFile) {
+          const cid = `promo-prod-${p.id || idx}-${Date.now()}`;
+          attachments.push({
+            filename: path.basename(localFile),
+            content: fs.readFileSync(localFile),
+            cid,
+          });
+          imgSrc = `cid:${cid}`;
+        } else if (/^https?:\/\//i.test(rawImg)) {
+          imgSrc = rawImg;
+        }
+      }
+    }
+
+    return `
+      <tr>
+        <td style="padding:12px 0;border-bottom:1px solid #E5E7EB;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FFFFFF;border-radius:10px;">
+            <tr>
+              ${imgSrc ? `
+                <td width="92" style="vertical-align:top;padding-right:14px;">
+                  <a href="${productUrl}" style="text-decoration:none;">
+                    <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.name)}" width="88" height="104" style="width:88px;height:104px;object-fit:cover;border-radius:8px;border:1px solid #E5E7EB;display:block;" />
+                  </a>
+                </td>
+              ` : ''}
+              <td style="vertical-align:middle;">
+                <p style="margin:0 0 4px;font-family:${SANS_SERIF_FONT};font-size:15px;font-weight:700;color:#111827;">
+                  <a href="${productUrl}" style="color:#111827;text-decoration:none;">${escapeHtml(p.name)}</a>
+                </p>
+                <p style="margin:0 0 10px;font-family:${SANS_SERIF_FONT};font-size:14px;font-weight:700;color:#996822;">
+                  &#8377;${price.toLocaleString('en-IN')}
+                  ${comparePrice && comparePrice > price ? `<span style="margin-left:8px;font-size:12px;color:#9CA3AF;text-decoration:line-through;font-weight:400;">&#8377;${comparePrice.toLocaleString('en-IN')}</span>` : ''}
+                </p>
+                <a href="${productUrl}" style="display:inline-block;padding:7px 16px;background-color:#111827;color:#DFC481;font-family:${SANS_SERIF_FONT};font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;text-decoration:none;border-radius:999px;">
+                  Shop Now &rarr;
+                </a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  const mailOptions = {
+    from: `"Twin A Apparels" <${fromEmail}>`,
+    to,
+    subject: subject || defaultTitle,
+    attachments,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <body style="margin:0;padding:0;background-color:#F8F7F4;font-family:${SANS_SERIF_FONT};">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F8F7F4;padding:24px 12px;">
+          <tr>
+            <td align="center">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E5E7EB;">
+                ${getBrandHeaderHtml(badgeLabel)}
+                <tr>
+                  <td style="padding:32px 32px 24px;">
+                    <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.16em;color:#996822;text-transform:uppercase;">
+                      ${badgeLabel}
+                    </p>
+                    <h1 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#111827;line-height:1.3;">
+                      Hi ${escapeHtml(customerName)},
+                    </h1>
+                    <p style="margin:0 0 20px;font-size:14px;color:#4B5563;line-height:1.6;">
+                      ${introMessage ? escapeHtml(introMessage) : `Explore our curated ${badgeLabel.toLowerCase()} handpicked for your wardrobe.`}
+                    </p>
+
+                    ${couponCardHtml}
+
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                      ${productCardsHtml}
+                    </table>
+
+                    <div style="text-align:center;margin-top:28px;">
+                      <a href="${clientUrl}/products" style="display:inline-block;padding:12px 28px;background-color:#C9A24B;color:#000000;font-size:12px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;text-decoration:none;border-radius:999px;">
+                        Explore Full Collection
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background-color:#FAFAFA;padding:18px 32px;border-top:1px solid #E5E7EB;text-align:center;font-size:11px;color:#9CA3AF;">
+                    <p style="margin:0 0 6px;">&copy; ${new Date().getFullYear()} Twin A Apparels. All rights reserved.</p>
+                    ${unsubscribeUrl ? `<p style="margin:0;"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#6B7280;text-decoration:underline;">Unsubscribe from promotional emails</a></p>` : ''}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `,
+  };
+
+  return transporter.sendMail(mailOptions);
+};
+
 module.exports = {
   sendOtpEmail,
   sendFraudOtpEmail,
@@ -1971,6 +2177,7 @@ module.exports = {
   sendWelcomeEmail,
   sendPasswordChangedEmail,
   sendLowStockAdminAlert,
+  sendPromoShowcaseEmail,
 };
 
 

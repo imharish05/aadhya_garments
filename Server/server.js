@@ -191,6 +191,9 @@ const start = async () => {
 
     await safeAddColumn('ALTER TABLE Customers ADD COLUMN passwordResetToken VARCHAR(128) NULL DEFAULT NULL');
     await safeAddColumn('ALTER TABLE Customers ADD COLUMN passwordResetExpiry DATETIME NULL DEFAULT NULL');
+    await safeAddColumn('ALTER TABLE Customers ADD COLUMN emailOptIn BOOLEAN NOT NULL DEFAULT TRUE');
+    await safeAddColumn('ALTER TABLE Customers ADD COLUMN unsubscribeToken VARCHAR(64) NULL DEFAULT NULL');
+    await safeAddColumn('ALTER TABLE EmailCampaigns ADD COLUMN couponId INT NULL DEFAULT NULL');
 
     await safeAddColumn("ALTER TABLE Banners ADD COLUMN badgeText VARCHAR(50) NULL");
     await safeAddColumn("ALTER TABLE Banners ADD COLUMN countdown DATETIME NULL");
@@ -254,6 +257,14 @@ const start = async () => {
       require('./jobs/searchJob');
     } catch (jobErr) {
       console.warn('⚠️ Background jobs note:', jobErr.message);
+    }
+
+    // 3.7 Resume any interrupted promotional email queue once on boot (no cron polling)
+    try {
+      const { resumePendingEmailCampaigns } = require('./services/emailCampaignService');
+      await resumePendingEmailCampaigns();
+    } catch (emailQueueErr) {
+      console.warn('⚠️ Email campaign resume note:', emailQueueErr.message);
     }
 
     // 4. Start server

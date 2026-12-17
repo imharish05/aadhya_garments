@@ -196,5 +196,94 @@ const createTicket = async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 };
 
-module.exports = { getAll, getOne, getWishlist, toggleWishlist, syncWishlist, getTickets, createTicket };
+const sendCampaignMail = async (req, res) => {
+  try {
+    const { enqueueCustomerCampaign } = require('../services/emailCampaignService');
+    const { type, subject, message, customerIds, sendToAll, productIds, couponId } = req.body || {};
+
+    if (!['best_sellers', 'new_arrivals', 'coupon'].includes(type)) {
+      return res.status(400).json({ success: false, message: 'Invalid campaign type. Choose best_sellers, new_arrivals, or coupon.' });
+    }
+
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const campaign = await enqueueCustomerCampaign({
+      type,
+      subject,
+      message,
+      customerIds,
+      sendToAll: Boolean(sendToAll),
+      productIds,
+      couponId,
+      adminId: req.admin?.id || null,
+      baseUrl,
+    });
+
+    res.status(202).json({
+      success: true,
+      message: `Mail queued for ${campaign.totalRecipients} customer(s) and sending asynchronously.`,
+      campaign,
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message || 'Failed to queue campaign email' });
+  }
+};
+
+const getCampaigns = async (req, res) => {
+  try {
+    const { EmailCampaign } = require('../models');
+    const campaigns = await EmailCampaign.findAll({
+      order: [['createdAt', 'DESC']],
+      limit: 10,
+    });
+    res.json({ success: true, campaigns });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+const unsubscribeEmail = async (req, res) => {
+  try {
+    const token = String(req.query.token || '').trim();
+    if (!token) {
+      return res.status(400).send('<h3>Invalid unsubscribe link.</h3>');
+    }
+    const customer = await Customer.findOne({ where: { unsubscribeToken: token } });
+    if (!customer) {
+      return res.status(404).send('<h3>Unsubscribe link is invalid or expired.</h3>');
+    }
+    await customer.update({ emailOptIn: false });
+    const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    return res.send(`
+      <!DOCTYPE html>
+      <html>
+      <body style="font-family:sans-serif;background:#f8f7f4;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
+        <div style="background:#fff;padding:36px;border-radius:16px;max-width:440px;text-align:center;border:1px solid #e5e7eb;">
+          <h2 style="margin:0 0 12px;color:#111827;">Unsubscribed</h2>
+          <p style="color:#4b5563;font-size:14px;line-height:1.6;">
+            You have been unsubscribed from Twin A Apparels promotional emails. You will still receive important order updates.
+          </p>
+          <a href="${clientUrl}" style="display:inline-block;margin-top:20px;padding:10px 24px;background:#111827;color:#DFC481;text-decoration:none;border-radius:999px;font-size:12px;font-weight:700;">
+            Back to Store
+          </a>
+        </div>
+      </body>
+      </html>
+    `);
+  } catch (err) {
+    return res.status(500).send('<h3>Something went wrong. Please try again later.</h3>');
+  }
+};
+
+module.exports = {
+  getAll,
+  getOne,
+  getWishlist,
+  toggleWishlist,
+  syncWishlist,
+  getTickets,
+  createTicket,
+  sendCampaignMail,
+  getCampaigns,
+  unsubscribeEmail,
+};
 
